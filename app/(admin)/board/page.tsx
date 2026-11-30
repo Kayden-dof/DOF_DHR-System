@@ -10,6 +10,7 @@ import { Panel, Empty, Tag } from '@/components/ui';
 import { SubNav } from '../nav';
 import { boardNav } from '../sections';
 import { canOpen } from '@/lib/access';
+import { CONTRACTS_SQL, type CustomerContract } from '@/lib/customer-contract';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,6 +84,11 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   /* 제조번호 찾기는 추적 보고서가 그린다 (사용자 2026-11-27). 옛 주소로 오면 그리로 */
   const sn = ((await searchParams).sn || '').trim();
   if (sn) redirect(`/print/trace?sn=${encodeURIComponent(sn)}`);
+  /*
+   * 거래처 계약은 수주 화면을 여는 사람에게만 낸다 (사용자 2026-11-30 «경영에 뜨게»). 계약 단가는 돈 이야기라
+   * 수주를 못 여는 품질책임자에게는 원가 탭처럼 보이지 않게 한다.
+   */
+  const canOrders = canOpen('/shipping/orders', user.seat, user.screens);
 
   const d = await withUser(user, async (db) => ({
     today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
@@ -181,6 +187,9 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
         where so_status(o.id) in ('OPEN', 'PARTIAL')
         order by o.ship_by nulls last, o.ordered_on, o.customer_po_no, l.seq, i.code`),
 
+    /* 거래처 계약 (0184). 셈은 lib/customer-contract 한 곳 (시험 47) */
+    contracts: canOrders ? await db.rows<CustomerContract>(CONTRACTS_SQL) : [],
+
     /*
      * 달별 수입 · 지출 (사용자 2026-11-27 «출고기준으로 수입을 잡아야» · «생산에 따른 자재지출과 발주 입고에
      * 따른 자재 지출이 구분되어야»). 셈은 v_board_money 한 곳에서 (0178).
@@ -261,7 +270,6 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
    */
   const canShip = canOpen('/shipping/ship', user.seat, user.screens);
   const thisMoney = d.money.find((m) => m.month.slice(0, 7) === thisMonth);
-  const canOrders = canOpen('/shipping/orders', user.seat, user.screens);
   /* 주문서 수. 줄이 아니라 주문서를 센다 - 현황의 «출고할 수주» 와 같다 */
   const orderCount = new Set(d.orders.map((o) => o.order_id)).size;
   const late = d.orders.some((o) => o.days_left !== null && o.days_left < 0);
@@ -350,7 +358,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
     <PageShell
       section="경영"
       title="경영 현황"
-      lede="출고할 수주와 오늘 · 이번 주 · 달별, 수입 · 지출 순서로 놓았습니다."
+      lede="출고할 수주 · 거래처 계약과 오늘 · 이번 주 · 달별, 수입 · 지출 순서로 놓았습니다."
       stats={<StatStrip items={stats} />}
       nav={<SubNav items={boardNav(hasRole(user, 'SYS_ADMIN', 'PROD_MGR', 'VIEWER'))} />}
     >
@@ -402,6 +410,59 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
                     ) : <span className="text-faint">-</span>}
                   </td>
                   <td className="td font-mono text-xs">{o.batches ?? <span className="text-faint">-</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+      </div>
+      )}
+
+      {/* 거래처 계약 (0184). 계약 정보가 있는 거래처가 없으면 판을 내지 않는다 */}
+      {d.contracts.length > 0 && (
+      <div id="board-contracts" className="scroll-mt-6">
+      <Panel title="거래처 계약" note={`${d.contracts.length}곳 · 단가는 개당 · VAT 별도`}
+             action={<Link href="/shipping/orders" className="text-xs font-semibold text-brand hover:underline">수주</Link>}>
+        <div className="qd-table-scroll">
+          <table className="qd-table qd-table--hangul">
+            <thead>
+              <tr>
+                <th className="th">거래처</th>
+                <th className="th">계약일</th>
+                <th className="th">종료 예정</th>
+                <th className="th">계약 형명 · 단가</th>
+                <th className="th">계약 메모</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.contracts.map((c) => (
+                <tr key={c.id}>
+                  <td className="td font-semibold">{c.name}</td>
+                  <td className="td tnum">{c.contract_on ? fmtDate(c.contract_on) : <span className="text-faint">-</span>}</td>
+                  <td className="td tnum">
+                    {c.contract_until ? (
+                      <>
+                        {fmtDate(c.contract_until)}
+                        <div className={`text-xs ${c.days_left !== null && c.days_left < 0 ? 'text-warn' : 'text-faint'}`}>
+                          {dueText(c.days_left)}
+                        </div>
+                      </>
+                    ) : <span className="text-xs text-faint">정한 날 없음</span>}
+                  </td>
+                  <td className="td">
+                    {c.prices.length === 0 ? <span className="text-xs text-faint">형명 제한 없음</span> : (
+                      <ul className="space-y-0.5">
+                        {c.prices.map((p) => (
+                          <li key={p.code} className="flex items-baseline justify-between gap-4" title={p.name}>
+                            <span className="font-mono text-sm">{p.code}</span>
+                            <span className="tnum text-sm">{won(String(p.unit_price))}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                  <td className="td max-w-[28rem] text-xs leading-relaxed text-muted">{c.contract_note ?? ''}</td>
                 </tr>
               ))}
             </tbody>
