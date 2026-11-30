@@ -229,6 +229,32 @@ export async function updateItem(_p: FormState, form: FormData): Promise<FormSta
         await db.rows(`update item set product_codes = $2 where id = $1`, [id, picked.length ? picked : null]);
       }
 
+      /*
+       * 구성표 밖 사용량 (0185 · 사용자 2026-11-30 «넣어 줘»). 칸이 있던 폼에서만 고친다. 기준을 «없음» 으로
+       * 두면 걷는다. 같은 값이면 고치지 않는다 - 이름만 고쳤는데 감사추적에 줄이 늘지 않게.
+       */
+      if (form.has('off_bom_shown')) {
+        const basis = String(form.get('off_bom_basis') ?? '').trim();
+        if (basis === '') {
+          await db.rows(
+            `update item set off_bom_qty = null, off_bom_basis = null, off_bom_per = 1, off_bom_round = false
+              where id = $1 and off_bom_basis is not null`, [id]);
+        } else {
+          if (basis !== 'UNIT' && basis !== 'BATCH') throw new Error('구성표 밖 사용량의 기준을 다시 고르십시오');
+          const q = num(form.get('off_bom_qty'));
+          if (q === null || !Number.isFinite(q) || q <= 0) throw new Error('구성표 밖 사용량은 0 보다 큰 숫자로 적으십시오');
+          const per = basis === 'UNIT' ? (num(form.get('off_bom_per')) ?? 1) : 1;
+          if (!Number.isFinite(per) || per <= 0) throw new Error('«제품 몇 개당» 은 0 보다 큰 숫자로 적으십시오');
+          const round = basis === 'UNIT' && form.get('off_bom_round') === 'on';
+          await db.rows(
+            `update item set off_bom_qty = $2, off_bom_basis = $3, off_bom_per = $4, off_bom_round = $5
+              where id = $1
+                and (off_bom_qty, off_bom_basis, off_bom_per, off_bom_round)
+                    is distinct from ($2::numeric, $3::text, $4::numeric, $5::boolean)`,
+            [id, q, basis, per, round]);
+        }
+      }
+
       if (form.has('alt_uom')) {
         const altUom = String(form.get('alt_uom') ?? '').trim();
         const altRatio = num(form.get('alt_ratio'));

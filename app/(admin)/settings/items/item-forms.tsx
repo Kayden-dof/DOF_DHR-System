@@ -51,6 +51,72 @@ export interface ItemRow {
   product_codes: string[] | null;
   /** 구성표 · 판 원료 · 원액 원료로 잡히는 제품 (lib/item-products.ts) */
   bom_products?: string[];
+  /** 구성표 밖 사용량 (0185) - 기준 UNIT · BATCH, 사용량, 제품 몇 개당, 배치마다 올림 */
+  off_bom_qty?: string | null;
+  off_bom_basis?: string | null;
+  off_bom_per?: string | null;
+  off_bom_round?: boolean;
+}
+
+/** 구성표 밖 사용량을 한 줄로 (0185). 없으면 null. 이 파일('use client') 안에서만 부른다 */
+function offBomLabel(it: Pick<ItemRow, 'off_bom_qty' | 'off_bom_basis' | 'off_bom_per' | 'off_bom_round' | 'usage_uom'>) {
+  if (!it.off_bom_basis || !it.off_bom_qty) return null;
+  const q = `${num(it.off_bom_qty)} ${it.usage_uom}`;
+  if (it.off_bom_basis === 'BATCH') return `배치당 ${q}`;
+  const per = Number(it.off_bom_per ?? 1);
+  return per > 1
+    ? `제품 ${num(per)}개당 ${q}${it.off_bom_round ? ' (배치마다 올림)' : ''}`
+    : `제품 1개당 ${q}`;
+}
+
+/*
+ * 구성표 밖 사용량 칸 (0185 · 사용자 2026-11-30 «넣어 줘»). 서면 구성표에 없는 자재(멸균 박스 · 봉인라벨 ·
+ * 단상자 · 이산화탄소 등)를 소요 · 부족과 수주 알림에 넣는다. 고른 기준에 따라 칸을 보인다.
+ */
+function OffBomFields({ uid, it }: { uid: string; it: ItemRow }) {
+  const [basis, setBasis] = useState(it.off_bom_basis ?? '');
+  return (
+    <fieldset className="sm:col-span-2">
+      <legend className="label">구성표 밖 사용량</legend>
+      <input type="hidden" name="off_bom_shown" value="1" />
+      <div className="grid gap-3 pt-1 sm:grid-cols-4">
+        <div>
+          <label className="label" htmlFor={`${uid}-ob-basis`}>기준</label>
+          <select id={`${uid}-ob-basis`} name="off_bom_basis" value={basis}
+                  onChange={(e) => setBasis(e.target.value)} className="input">
+            <option value="">없음</option>
+            <option value="UNIT">제품 개수에 따라</option>
+            <option value="BATCH">배치마다</option>
+          </select>
+        </div>
+        {basis !== '' && (
+          <div>
+            <label className="label" htmlFor={`${uid}-ob-qty`}>사용량 ({it.usage_uom})</label>
+            <input id={`${uid}-ob-qty`} name="off_bom_qty" type="number" step="any" min="0" required
+                   defaultValue={it.off_bom_qty ? Number(it.off_bom_qty) : ''} className="input tnum" />
+          </div>
+        )}
+        {basis === 'UNIT' && (
+          <>
+            <div>
+              <label className="label" htmlFor={`${uid}-ob-per`}>제품 몇 개당</label>
+              <input id={`${uid}-ob-per`} name="off_bom_per" type="number" step="any" min="0.0001"
+                     defaultValue={it.off_bom_per ? Number(it.off_bom_per) : 1} className="input tnum" />
+            </div>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink">
+              <input type="checkbox" name="off_bom_round" defaultChecked={it.off_bom_round ?? false}
+                     className="size-4 accent-brand" />
+              배치마다 올림
+            </label>
+          </>
+        )}
+      </div>
+      <p className="mt-1 text-xs leading-relaxed text-faint">
+        쓰는 제품에 고른 제품의 일정 계획 · 진행 중 지시 · 수주 알림에 이 양을 더합니다. 그 제품 구성표에 이미 든 자재는 구성표대로 셉니다.
+        박스처럼 배치끼리 나눠 쓰지 않는 것은 «배치마다 올림» 을 켭니다 (예: 제품 50개당 1, 320개 배치 7개).
+      </p>
+    </fieldset>
+  );
 }
 
 /* 100원 이상은 원 단위로, 그보다 작은 값(시약 g 단가 등)만 소수 둘째 자리까지 */
@@ -253,7 +319,10 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
     <>
       <tr className={it.is_active ? '' : 'opacity-55'}>
         <td className="td font-mono font-semibold">{it.code}</td>
-        <td className="td">{it.name}</td>
+        <td className="td">
+          {it.name}
+          {offBomLabel(it) && <div className="text-xs text-faint">구성표 밖 · {offBomLabel(it)}</div>}
+        </td>
         <td className="td">
           <Tag tone={it.type === 'FIN' ? 'brand' : 'quiet'}>{typeLabel(it.type)}</Tag>
           {!it.lot_tracked && <span className="ml-1.5 text-xs text-muted">로트 없음</span>}
@@ -443,6 +512,8 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
                   </p>
                 </fieldset>
               )}
+
+              {it.type !== 'FIN' && it.type !== 'SOLUTION' && it.type !== 'RAW' && <OffBomFields uid={uid} it={it} />}
 
               <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink">
                 <input type="checkbox" name="is_active" defaultChecked={it.is_active}
