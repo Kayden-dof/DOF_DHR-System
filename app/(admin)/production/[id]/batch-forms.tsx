@@ -589,7 +589,16 @@ export function ForceReasonForm({ recordId, woId, current }: {
   );
 }
 
-export function CancelForm({ id }: { id: string }) {
+export function CancelForm({ id, loaded = 0, lotNo, unit = '장', started = false }: {
+  id: string;
+  /** 이 지시가 원재료 로트에서 장입한 양 (0193 wo_loaded) */
+  loaded?: number;
+  lotNo?: string;
+  /** 장입 단위 (판의 load_unit) */
+  unit?: string;
+  /** 공정 기록이 있는가 - 있으면 되돌릴 장수를 0 에서 연다 */
+  started?: boolean;
+}) {
   /* 라벨과 입력을 잇는다 (4차 감사 G2). 같은 부품이 여러 번 그려져도 겹치지 않는다 */
   const uid = useId();
 
@@ -612,6 +621,19 @@ export function CancelForm({ id }: { id: string }) {
         <label className="label" htmlFor={`${uid}-cancelled_reason`}>취소 사유</label>
         <input id={`${uid}-cancelled_reason`} name="cancelled_reason" required autoComplete="off" className="input" />
       </div>
+      {loaded > 0 && (
+        <div className="mt-2">
+          <label className="label" htmlFor={`${uid}-unload`}>재고로 되돌릴 장수 ({unit})</label>
+          <input id={`${uid}-unload`} name="unload" type="number" min={0} max={loaded} step={1}
+                 defaultValue={started ? 0 : loaded} className="input tnum" />
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            장입한 원재료 <b className="tnum text-ink">{loaded}</b>{unit}
+            {lotNo && <> (로트 <span className="font-mono">{lotNo}</span>)</>} 가운데 뜯지 않고 남은 것만 적으십시오.
+            적은 만큼 그 로트 재고로 돌아가고, 0 이면 재고는 그대로입니다.
+            {started && ' 공정 기록이 있는 지시입니다.'}
+          </p>
+        </div>
+      )}
       <Msg state={state} />
       <div className="mt-3 flex gap-2">
         <button type="submit" disabled={pending} className="btn-danger">

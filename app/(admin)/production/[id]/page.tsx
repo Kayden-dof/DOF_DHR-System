@@ -57,6 +57,8 @@ interface Wo {
   prod_name: string; qa_name: string; device_master_id: string;
   /* 화면의 낱말이 제품에서 나온다 (0101). 갈림 공정 이름과 장입 단위 */
   split_op: string | null; load_unit: string | null;
+  /** 원재료 로트에서 장입한 양 · 공정 기록이 있는가 - 취소 창의 «재고로 되돌릴 장수» (0193) */
+  loaded: number; has_records: boolean;
 }
 interface DayRow {
   day_no: number; work_date: string; worker_id: string; worker_name: string;
@@ -128,7 +130,9 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
               ml.coa_no, ml.coa_date, s.name as supplier_name,
               up.full_name as prod_name, uq.full_name as qa_name,
               split_op_name(dm.id) as split_op, dm.load_unit,
-              coalesce(dm.product_name, i.name) as product_name
+              coalesce(dm.product_name, i.name) as product_name,
+              wo_loaded(wo.id, wo.material_lot_id)::float8 as loaded,
+              exists (select 1 from process_record pr where pr.work_order_id = wo.id) as has_records
          from work_order wo
          join device_master dm on dm.id = wo.device_master_id
          join item i on i.id = dm.item_id
@@ -963,7 +967,10 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                 편철 표지
               </Link>
             )}
-            {active && !readOnly && <CancelForm id={wo.id} />}
+            {active && !readOnly && (
+              <CancelForm id={wo.id} loaded={wo.loaded} lotNo={wo.raw_lot_no}
+                          unit={wo.load_unit ?? '장'} started={wo.has_records} />
+            )}
           </div>
         </div>
       </Panel>

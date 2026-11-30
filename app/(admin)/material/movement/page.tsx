@@ -184,7 +184,8 @@ export default async function MovementPage() {
                       <td className="td tnum text-muted">{fmtDateTime(m.registered_at)}</td>
                       <td className="td">
                         <Tag tone={q > 0 ? 'ok' : m.type === 'SOLUTION' ? 'info' : 'warn'}>
-                          {label(m.type)}
+                          {/* 장입 되돌림은 같은 유형의 양수 줄이다 (0193) */}
+                          {m.type === 'BATCH_LOAD' && q > 0 ? '장입 되돌림' : label(m.type)}
                         </Tag>
                       </td>
                       <td className="td">

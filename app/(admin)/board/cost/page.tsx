@@ -71,6 +71,8 @@ export default async function CostPage() {
                 where pl.work_order_id = wo.id) as lot_count
          from v_batch_cost bc
          join work_order wo on wo.id = bc.work_order_id
+        /* 취소한 지시는 원가가 아니다 (정밀 점검 I) */
+        where wo.status <> 'CANCELLED'
         order by wo.issued_at desc limit 50`),
     lots: await db.rows<LotCost>(
       `select c.product_lot_id, pl.lot_no, i.code as item_code, i.name as item_name,

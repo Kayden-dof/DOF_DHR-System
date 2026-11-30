@@ -317,18 +317,29 @@ export async function cancelWorkOrder(_p: FormState, form: FormData): Promise<Fo
     const id = String(form.get('id') ?? '');
     const reason = String(form.get('cancelled_reason') ?? '').trim();
     if (!reason) return { error: '취소 사유를 입력하십시오. 번호는 소멸하며 그 사유가 설명이 됩니다' };
+    /* 재고로 되돌릴 장수 (0193 · 정밀 점검 I). 뜯었는지는 시스템이 모르므로 취소하는 사람이 적는다 */
+    const rawBack = String(form.get('unload') ?? '').trim();
+    const back = rawBack === '' ? 0 : Number(rawBack);
+    if (!Number.isInteger(back) || back < 0) return { error: '재고로 되돌릴 장수는 0 이상의 정수로 적으십시오' };
 
-    const plans = await withActor(me.id, async (db) => {
+    const { plans, lotNo } = await withActor(me.id, async (db) => {
       await db.rows(`update work_order set status='CANCELLED', cancelled_reason=$2 where id=$1`,
                     [id, reason]);
-      /* 이 지시에 이은 배치 계획 - 지시 없는 계획으로 다시 센다 (0177 · 정밀 점검 E). 이음은 그대로 두고 알린다 */
-      return (await db.rows<{ label: string }>(
-        `select label from batch_plan where work_order_id = $1 order by start_on, label`, [id])).map((x) => x.label);
+      if (back > 0) await db.rows(`select unload_work_order($1, $2)`, [id, back]);
+      return {
+        /* 이 지시에 이은 배치 계획 - 지시 없는 계획으로 다시 센다 (0177 · 정밀 점검 E). 이음은 그대로 두고 알린다 */
+        plans: (await db.rows<{ label: string }>(
+          `select label from batch_plan where work_order_id = $1 order by start_on, label`, [id])).map((x) => x.label),
+        lotNo: await db.val<string>(
+          `select ml.lot_no from work_order wo join material_lot ml on ml.id = wo.material_lot_id where wo.id = $1`, [id]),
+      };
     });
     bump(id);
+    if (back > 0) revalidatePath('/material');
     return {
       ok: true,
       message: '작업 지시를 취소했습니다. 지시서번호와 배치번호는 소멸하며 재사용하지 않습니다.'
+        + (back > 0 ? ` 장입한 원재료 ${back}장을 로트 ${lotNo} 재고로 되돌렸습니다.` : '')
         + (plans.length ? ` 이 지시에 이은 배치 계획 ${plans.join(' · ')}는 지시 없는 계획으로 다시 셉니다.`
           + ' 생산 › 일정에서 새 지시를 내거나 이으십시오.' : ''),
     };
