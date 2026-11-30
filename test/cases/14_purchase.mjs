@@ -9,6 +9,7 @@
 // 더해 발주 수량에 닿았는지만 본다. 많이 들어와도 막지 않는다 (§2).
 // =============================================================================
 
+import { readFileSync } from 'node:fs';
 import { masterData as master, newMaterialLot, reverify } from '../fixtures.mjs';
 
 /** 발주 하나. 수량은 사용 단위다 (§4.2) */
@@ -285,6 +286,33 @@ export default [
     t.eq(await t.val(`select restore_po($1)`, [full]), 'RECEIVED', '다 받은 발주는 입고 완료로');
 
     await t.rejects(() => t.val(`select restore_po($1)`, [po]), { message: '취소된 발주가 아닙니다' });
+  },
+},
+
+{
+  id: 'PO-11', expect: '통과',
+  name: '최소 재고선 옛 이관(0171 · 0172)을 다시 돌려도 사람이 정한 선을 덮지 않는다 (배포 재실행 · 2026-11-30)',
+  async run(t) {
+    const m = await master(t);
+    const tag = Math.random().toString(36).slice(2, 7).toUpperCase();
+    const sol = await t.val(
+      `insert into item (code, name, type, shelf_life_months, purchase_uom, usage_uom, conversion)
+       values ($1, '시험 원액 PO-11', 'SOLUTION', 12, 'L', 'L', 1) returning id`, [`SL-T11${tag}`]);
+    await t.rows(`update item set min_stock = 7, min_stock_manual = true where id = $1`, [m.reagent2]);
+    await t.rows(`update item set min_stock = 5, min_stock_manual = true where id = $1`, [sol]);
+    const file = (f) => readFileSync(new URL(`../../db/migrations/${f}`, import.meta.url), 'utf8');
+    try {
+      /* 배포(deploy:db)는 이관을 처음부터 다시 돌린다 - 그때 이 둘의 맨 끝 자료 고침이 다시 돈다 */
+      await t.exec(file('0171_min_stock_standard_batch.sql'));
+      await t.exec(file('0172_min_stock_not_in_house.sql'));
+    } finally {
+      /* 셈 함수를 마지막 정의로 되돌린다 */
+      await t.exec(file('0175_min_stock_manual.sql'));
+      await t.exec(file('0176_solution_recipe.sql'));
+    }
+    t.eq(Number(await t.val(`select min_stock from item where id = $1`, [m.reagent2])), 7, '구성표 품목에 직접 정한 선이 남는가');
+    t.eq(Number(await t.val(`select min_stock from item where id = $1`, [sol])), 5, '원액에 직접 정한 선이 남는가');
+    await t.rows(`update item set is_active = false where id = $1`, [sol]);
   },
 },
 

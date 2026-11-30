@@ -181,7 +181,17 @@ end $fn$;
 comment on function suggest_min_stock(int) is
   '최소 재고선: 표준 배치 20장 소요 x 4 (포장재는 가장 작은 형명, 원액 원료는 지난 제조 비율)를 min_stock 으로. 그 밖은 사용량 셈을 제안값으로. 자체 생산(원액 · 완제품)은 두지 않는다 (0172)';
 
-update item
-   set min_stock = null, min_stock_auto = null, min_stock_basis = null
- where type in ('SOLUTION', 'FIN')
-   and (min_stock is not null or min_stock_auto is not null or min_stock_basis is not null);
+/*
+ * 처음 적용할 때만 (2026-11-30 고침). 배포마다 다시 돌면 사람이 정한 원액 · 완제품의 선(min_stock_manual · 0175)까지
+ * 비운다. 그 칸이 이미 있으면 이 옮겨 심기는 끝난 것이다 - 0171 의 다시 셈과 같은 규율.
+ */
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'item' and column_name = 'min_stock_manual') then
+    update item
+       set min_stock = null, min_stock_auto = null, min_stock_basis = null
+     where type in ('SOLUTION', 'FIN')
+       and (min_stock is not null or min_stock_auto is not null or min_stock_basis is not null);
+  end if;
+end $$;

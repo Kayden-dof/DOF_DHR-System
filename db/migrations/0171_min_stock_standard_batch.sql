@@ -166,4 +166,15 @@ end $fn$;
 comment on function suggest_min_stock(int) is
   '최소 재고선: 표준 배치 20장 소요 x 4 (포장재는 가장 작은 형명, 원액 원료는 지난 제조 비율)를 min_stock 으로. 그 밖은 사용량 셈을 제안값으로 (0171)';
 
-select suggest_min_stock(90);
+/*
+ * 처음 적용할 때만 한 번 다시 센다 (2026-11-30 고침). 배포(deploy:db)는 이관을 처음부터 다시 돌리는데, 그때마다
+ * 이 줄이 이 파일의 옛 셈(사람이 정한 선을 모른다)으로 모든 선을 다시 썼다 - 11-30 운영에서 PM-004 300 · PM-006
+ * 1000 이 2000 으로 덮였다. 사람이 정한 선 칸(min_stock_manual · 0175)이 이미 있으면 그 뒤의 셈이 선을 맡는다.
+ */
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'item' and column_name = 'min_stock_manual') then
+    perform suggest_min_stock(90);
+  end if;
+end $$;
