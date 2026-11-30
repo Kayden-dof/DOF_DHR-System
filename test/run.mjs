@@ -56,6 +56,7 @@ const SECTIONS = {
   '41_po_number.mjs':    '[0163] 발주번호도 채번 규칙으로',
   '42_order_plan.mjs':   '[0164] 주문에서 생산 계획 · 자재 소요',
   '43_order_plan_lib.mjs': '[0164] 배치 나누기 · 날짜 놓기',
+  '46_production_queue.mjs': '[개요] 생산 차례 · 여유 · 가속',
   '44_force_issue.mjs':  '[0165] 관리자 강제 투입',
   '45_solution_check.mjs': '[점검 C] 원료 차감과 PBS 제조기록서 대조',
   '40_sales_order.mjs':  '[0159] 수주 장부 · 출고는 주문 줄로 · 형명 일괄 검토',

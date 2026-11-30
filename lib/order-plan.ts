@@ -128,6 +128,27 @@ export function oneBatchMax(perSheet: number | null, sheetMin: number | null, sh
   return null;
 }
 
+/**
+ * 한 배치 자리 (구역 개요 · 2026-11-30). 그날 시작하는 배치가 언제 멸균을 보내고(workEndOn) 언제 끝나며(lastOn)
+ * 다음 배치를 언제 시작하는가(next). 제안(proposeBatches)과 생산 차례(lib/production-queue.ts)가 같은 셈을 쓴다.
+ *   시간표가 있으면   앞 배치 멸균 발송 다음 근무일에 다음 배치
+ *   간격만 알면       gapDays 근무일 뒤에 다음 배치, 끝나는 날도 그날로 본다
+ *   둘 다 없으면      셋 다 null
+ */
+export function nextSlot(startOn: string, t: { steps: Step[] | null; startMin: number; gapDays: number | null },
+  cal: WorkCalendar): { workEndOn: string | null; lastOn: string | null; next: string | null } {
+  const plan = t.steps && t.steps.length ? planBatch(t.steps, startOn, t.startMin, cal) : null;
+  if (plan) {
+    const workEndOn = addDays(startOn, dayIndex(Math.max(0, plan.sendEnd - 1)));
+    return { workEndOn, lastOn: addDays(startOn, dayIndex(Math.max(0, plan.last - 1))), next: nextWorkday(addDays(workEndOn, 1), cal) };
+  }
+  if (t.gapDays != null) {
+    const next = addWorkdays(startOn, t.gapDays, cal);
+    return { workEndOn: null, lastOn: next, next };
+  }
+  return { workEndOn: null, lastOn: null, next: null };
+}
+
 export function proposeBatches(input: ProposeInput): Proposal {
   const { units, perSheet, sheetMin, sheetMax, sampleTiers, steps, startMin, calendar, today, dueOn, gapDays } = input;
   if (!(units > 0)) return { ok: false, reason: 'no-units' };
@@ -142,14 +163,10 @@ export function proposeBatches(input: ProposeInput): Proposal {
   let startOn = first;
   sheetList.forEach((sheets, i) => {
     const b: ProposedBatch = { sheets, units: sheets * perSheet, samples: sm[i], startOn, workEndOn: null, lastOn: null };
-    const plan = hasSteps ? planBatch(steps!, startOn, startMin, calendar) : null;
-    if (plan) {
-      b.workEndOn = addDays(startOn, dayIndex(Math.max(0, plan.sendEnd - 1)));
-      b.lastOn = addDays(startOn, dayIndex(Math.max(0, plan.last - 1)));
-      startOn = nextWorkday(addDays(b.workEndOn, 1), calendar);
-    } else if (gapDays != null) {
-      startOn = addWorkdays(startOn, gapDays, calendar);
-    }
+    const s = nextSlot(startOn, { steps, startMin, gapDays }, calendar);
+    /* 시간표가 있는 판만 배치의 끝날을 적는다 - 간격만 아는 판은 지금처럼 비워 둔다 */
+    if (s.workEndOn) { b.workEndOn = s.workEndOn; b.lastOn = s.lastOn; }
+    if (s.next) startOn = s.next;
     batches.push(b);
   });
 
