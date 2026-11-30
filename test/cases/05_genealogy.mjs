@@ -344,7 +344,7 @@ export default [
          from v_product_lot_cost where work_order_id=$1 order by product_lot_id`, [b.wo.id]);
     t.eq(lots.length, 2, '제품 로트 수');
     const shared = lots.reduce((s, r) => s + Number(r.shared_cost), 0);
-    t.eq(Math.round(shared), 410000, '배치 공통분이 생산 수량 비율로 배분된다');
+    t.eq(Math.round(shared), 410000, '배치 공통분이 로트들에 남김없이 배분된다 (면적 몫 · 0192)');
 
     const spend = await t.val(
       `select count(*)::int from v_material_spend where item_id=$1`, [m.raw]);

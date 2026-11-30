@@ -14,6 +14,8 @@ import { num } from '@/lib/fmt';
 export interface LotOpt {
   id: string; lot_no: string; item_code: string; item_name: string;
   usage_uom: string; qty_available: string;
+  /** 이 로트가 투입되어 있는 진행 중 배치 (재고 증감 화면만 채운다) */
+  in_batches?: string[] | null;
 }
 export interface WoOpt { id: string; batch_no: string; wo_no: string }
 export interface SolutionItemOpt {
@@ -139,8 +141,15 @@ export function MovementForm({ lots, orders, fix, lotless = [], receive }: {
       <p className="mt-3 rounded-md bg-canvas px-3 py-2 text-xs leading-relaxed text-muted">
         {meta?.note ?? '유형을 고르면 무엇이 바뀌는지 여기 나옵니다.'}
         {type === 'RETURN' &&
-          ' 개봉 후 반납이 안 되는 건은 공정 폐기로 처리하십시오.'}
+          ' 개봉 후 반납이 안 되는 건은 공정 폐기로 처리하십시오. 배치에 투입한 자재는 그 투입을 적은 작업자가 현장 화면의 투입 줄 «정정» › «넣지 말았어야 함» 으로 반납합니다 - 여기서 기록하면 재고만 늘고 제조기록서와 원가에는 다 쓴 것으로 남습니다.'}
       </p>
+      {type === 'RETURN' && lot?.in_batches && lot.in_batches.length > 0 && (
+        <p className="mt-2 rounded-md border border-warn/40 bg-warn-bg px-3 py-2 text-xs leading-relaxed text-ink">
+          <b className="font-mono">{lot.lot_no}</b> 은(는) 진행 중인 배치{' '}
+          <b className="font-mono">{lot.in_batches.join(' · ')}</b> 에 투입되어 있습니다.
+          그 배치에서 남은 양이면 여기서 기록하지 말고 현장 화면의 투입 줄 «정정» › «넣지 말았어야 함» 으로 되돌리십시오.
+        </p>
+      )}
 
       <Msg state={state} />
       <div className="mt-3">

@@ -85,14 +85,13 @@ export default async function CoverSheet({ params, searchParams }: {
       head,
       /*
        * 투입 줄은 반납을 뺀 양으로, 전량 반납한 줄은 빼고 (사용자 2026-11-20 «염화나트륨 중복 표기» -
-       * 292.2 g 줄을 전량 반납했는데 293 g 줄과 함께 두 줄로 나갔다). 반납은 stock_movement RETURN.
+       * 292.2 g 줄을 전량 반납했는데 293 g 줄과 함께 두 줄로 나갔다). 순 투입은 v_issue_net 한 곳 (0192).
        */
       materials: await db.rows<MatRow>(
         `select item_code, item_name, lot_no, qty, operation_name, product_lot_id, day_no, attempt,
                 product_lot_no, usage_uom
            from (select i.code as item_code, i.name as item_name, ml.lot_no,
-                        mi.qty - coalesce((select sum(sm.qty) from stock_movement sm
-                                            where sm.material_issue_id = mi.id and sm.type = 'RETURN'), 0) as qty,
+                        (select n.net_qty from v_issue_net n where n.material_issue_id = mi.id) as qty,
                         op.name as operation_name, pr.product_lot_id, pr.day_no, pr.attempt,
                         (select lot_no from product_lot pl where pl.id = pr.product_lot_id) as product_lot_no,
                         i.usage_uom

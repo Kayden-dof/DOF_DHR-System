@@ -38,7 +38,14 @@ export default async function MovementPage() {
   const d = await withActor(user.id, async (db) => ({
     lots: await db.rows<LotOpt>(
       `select ml.id, ml.lot_no, i.code as item_code, i.name as item_name,
-              i.usage_uom, ml.qty_available
+              i.usage_uom, ml.qty_available,
+              /* 이 로트가 투입되어 있는 진행 중 배치 - «반납» 을 고르면 기록 화면으로 안내한다 (0192) */
+              (select array_agg(distinct wo.batch_no order by wo.batch_no)
+                 from v_issue_net n
+                 join process_record pr on pr.id = n.process_record_id
+                 join work_order wo on wo.id = pr.work_order_id
+                where n.material_lot_id = ml.id and n.net_qty > 0
+                  and wo.status in ('ISSUED','IN_PROCESS','CUT')) as in_batches
          from material_lot ml join item i on i.id = ml.item_id
         where ml.status in ('AVAILABLE','CONSUMED')
         order by i.code, ml.lot_no`),

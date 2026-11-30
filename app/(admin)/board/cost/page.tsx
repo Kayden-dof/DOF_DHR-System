@@ -91,14 +91,18 @@ export default async function CostPage() {
      * 기록 수(시각 없음 · 단가 없음)는 기록이 배치 하나에 속하므로 더해도
      * 맞지만, 셋을 한 자리에서 세는 편이 다음에 또 헷갈리지 않는다.
      */
-    gaps: await db.one<{ untimed: number; no_rate: number; no_equip: number; no_pick: number }>(
+    gaps: await db.one<{ untimed: number; no_rate: number; no_equip: number; no_pick: number; no_price: number }>(
       `select (select count(*)::int from v_process_cost where not timed) as untimed,
               /* 시각을 적고 쓴 설비를 아직 고르지 않은 줄 (0179) */
               (select count(*)::int from v_br_time where not equip_set) as no_pick,
               (select count(*)::int from v_process_cost
                 where timed and labour_rate is null)                     as no_rate,
               (select count(distinct equipment_id)::int from v_process_cost
-                where equipment_id is not null and equip_rate is null)   as no_equip`),
+                where equipment_id is not null and equip_rate is null)   as no_equip,
+              /* 단가 없는 자재 로트가 든 배치 (0192) - 그 로트 몫은 0원으로 잡힌다 */
+              (select count(distinct work_order_id)::int from v_cost_no_price) as no_price`),
+    noPriceLots: await db.rows<{ lot_no: string; item_name: string }>(
+      `select distinct lot_no, item_name from v_cost_no_price order by lot_no limit 6`),
     /*
      * 형명별 개당 원가(v_item_cost · 전 기간)와 판매 단가(v_sales_price · 주문 줄 가중 평균, VAT 별도).
      * 아직 만들지 않은 형명도 단가가 있으면 줄을 낸다 - cm² 당으로 다른 형명의 원가와 견줄 수 있다.
@@ -150,8 +154,8 @@ export default async function CostPage() {
         * §8.5 와 같은 규율이다.
         */}
       {(() => {
-        const { untimed = 0, no_rate: noRate = 0, no_equip: noEquip = 0, no_pick: noPick = 0 } = d.gaps ?? {};
-        if (!untimed && !noRate && !noEquip && !noPick) return null;
+        const { untimed = 0, no_rate: noRate = 0, no_equip: noEquip = 0, no_pick: noPick = 0, no_price: noPrice = 0 } = d.gaps ?? {};
+        if (!untimed && !noRate && !noEquip && !noPick && !noPrice) return null;
         return (
           <div className="card border-warn/40 bg-warn-bg p-4">
             <h3 className="text-xs font-semibold text-ink">원가에서 빠진 것</h3>
@@ -181,6 +185,20 @@ export default async function CostPage() {
                   <b className="tnum">{noEquip}</b>대.{' '}
                   <Link href="/equipment" className="underline">설비</Link>
                   에서 넣습니다.
+                </li>
+              )}
+              {noPrice > 0 && (
+                <li>
+                  · 단가가 없는 자재 로트가 든 배치 <b className="tnum">{noPrice}</b>건. 그 로트 몫은 0원으로 잡힙니다.
+                  자재 로트에서 그 로트를 고쳐 단가를 넣습니다:{' '}
+                  {d.noPriceLots.map((l, i) => (
+                    <React.Fragment key={l.lot_no}>
+                      {i > 0 && ' · '}
+                      <Link href={`/material?q=${encodeURIComponent(l.lot_no)}`} className="underline">
+                        {l.item_name} <span className="font-mono">{l.lot_no}</span>
+                      </Link>
+                    </React.Fragment>
+                  ))}
                 </li>
               )}
             </ul>
@@ -237,7 +255,7 @@ export default async function CostPage() {
 
       <Panel
         title="제품 로트별 원가"
-        note="배치 공통분은 생산 수량 비율로 배분합니다"
+        note="배치 공통분은 조각 면적에 비례해 나눕니다"
       >
         {d.lots.length === 0 ? (
           <Empty hint="재단에서 제조번호가 붙어야 배치 원가가 로트별로 나뉩니다.">
@@ -400,8 +418,12 @@ export default async function CostPage() {
             · <b className="text-ink">원재료</b>는 로트 단가 x 장입 수량입니다.
           </li>
           <li>
-            · <b className="text-ink">배치 단위 공정 자재</b>는 배치 전체에 걸리므로 제품 로트에
-            생산 수량 비율로 배분합니다.
+            · <b className="text-ink">배치 단위 공정 자재</b>는 원재료와 함께 배치 전체에 걸리므로
+            제품 로트에 <b className="text-ink">조각 면적(형명 넓이 x 생산 수량)</b>에 비례해 나눕니다.
+            경영 현황의 제품코드별 원가도 같은 몫입니다. 넓이를 모르는 형명이 섞인 배치는 생산 수량으로 나눕니다.
+          </li>
+          <li>
+            · 공정 자재는 <b className="text-ink">반납을 뺀 양</b>으로 셉니다. 제조기록서 결과 칸 · 편철 표지와 같은 양입니다.
           </li>
           <li>
             · <b className="text-ink">제품 로트 단위 공정 자재</b>는 이미 로트별로 갈려 있어 그대로 붙습니다.
