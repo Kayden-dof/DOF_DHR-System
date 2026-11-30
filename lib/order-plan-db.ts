@@ -33,11 +33,8 @@ export async function pickPlates(db: Db, itemIds: string[]): Promise<ItemPlate[]
             coalesce(d.product_code, di.code) || ' ' || d.revision as dm_label,
             model_per_sheet(d.id, i.id) as per_sheet, d.sheet_min, d.sheet_max
        from item i
-       left join lateral (
-         select dm.* from device_master dm
-          where dm_effective(dm.id) and exists (select 1 from dm_models(dm.id) m where m.id = i.id)
-          order by dm.effective_from desc, (model_per_sheet(dm.id, i.id) is not null) desc, dm.id
-          limit 1) d on true
+       /* 그 형명이 드는 현행 판 - order_plan_lines 와 같은 함수 (0196 dm_for_item) */
+       left join device_master d on d.id = dm_for_item(i.id)
        left join item di on di.id = d.item_id
       where i.id = any($1::uuid[])
       order by i.code`, [ids]);

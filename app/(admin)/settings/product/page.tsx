@@ -81,10 +81,8 @@ export default async function ProductSetupPage() {
               coalesce(dm.product_code, i.code) as product_code,
               coalesce(dm.product_name, i.name) as product_name,
 
-              /* 발행할 수 있는가. 화면이 따로 셈하지 않고 DB 가 막는 조건 그대로다 (0061) */
-              (dm.verified_at is not null and dm.status = 'ACTIVE'
-               and dm.effective_from is not null
-               and dm.effective_from <= (timezone('Asia/Seoul', now()))::date) as issuable,
+              /* 발행할 수 있는가 - 시행 중이고 그 제품의 현행. DB 가 막는 조건 그대로다 (0061 · 0196) */
+              dm_is_current(dm.id) as issuable,
 
               (select count(*)::int from dmr_operation o
                 where o.device_master_id = dm.id) as ops,

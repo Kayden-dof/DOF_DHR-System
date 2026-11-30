@@ -160,16 +160,6 @@ export default [
       await reverify(t, dm, m.admin);
       return { dm, op, rev };
     };
-    const r00 = await dmOf('Rev.TL8');
-    const r01 = await dmOf('Rev.TL9');
-    const doc = (rev, cur, dm) => t.val(
-      `insert into mfg_doc (product_code, op_code, kind, doc_no, title, revision, is_current,
-                            device_master_id, form, registered_by)
-       values ('TL-BR', 'WS-TL-BR-01', 'BR', 'F706-TL-BR-01', '양식', $1, $2, $3, $4::jsonb, $5)
-       returning id`, [rev, cur, dm, FORM, m.admin]);
-    const cur = await doc('Rev.00', true, null);
-    const bound = await doc('Rev.01', false, r01.dm);
-
     const record = async (s) => {
       const raw = await newMaterialLot(t, m, m.raw, { thickness_band: '0510', qty: 50 });
       const wo = await t.val(
@@ -184,10 +174,21 @@ export default [
       await t.setActor(null);
       return pr;
     };
+    const r00 = await dmOf('Rev.TL8');
+    /* Rev.TL8 지시는 Rev.TL9 가 시행되기 전에 낸다 - 시행 뒤에는 지난 개정이라 발행이 거부된다 (0196 · 사용자 «막기») */
+    const p00 = await record(r00);
+    const r01 = await dmOf('Rev.TL9');
+    const doc = (rev, cur, dm) => t.val(
+      `insert into mfg_doc (product_code, op_code, kind, doc_no, title, revision, is_current,
+                            device_master_id, form, registered_by)
+       values ('TL-BR', 'WS-TL-BR-01', 'BR', 'F706-TL-BR-01', '양식', $1, $2, $3, $4::jsonb, $5)
+       returning id`, [rev, cur, dm, FORM, m.admin]);
+    const cur = await doc('Rev.00', true, null);
+    const bound = await doc('Rev.01', false, r01.dm);
+
     const p01 = await record(r01);
     t.eq(await brFormOfRecord(t, p01, bound), true, 'Rev.01 지시: 판에 묶인 개정안 칸은 받는다');
     t.eq(await brFormOfRecord(t, p01, cur), false, 'Rev.01 지시: 화면에 없는 Rev.00 현행 양식 칸은 막는다');
-    const p00 = await record(r00);
     t.eq(await brFormOfRecord(t, p00, cur), true, '묶인 양식이 없는 판: 현행 양식 칸은 받는다');
     t.eq(await brFormOfRecord(t, p00, bound), false, '묶인 양식이 없는 판: 다른 판에 묶인 양식 칸은 막는다');
   },

@@ -40,6 +40,8 @@ interface PlanRowDb {
   line_cancelled: boolean;
   /** 같은 주문 줄에 걸렸는데 어느 계획에도 이어지지 않은 지시들 (덮인 개수 · 소요를 두 번 셀 수 있다) */
   loose: string | null;
+  /** 계획의 판이 지금 현행이 아니면 그 까닭 (작성 중 · 시행 전 · 지난 개정 · 0196) - 지시로 낼 수 없다 */
+  dm_state: string | null;
 }
 
 interface OrderLineDb {
@@ -66,7 +68,16 @@ async function readOrderPlan(db: Db, cal: WorkCalendar) {
             to_char(coalesce((select min(pr.work_date) from process_record pr where pr.work_order_id = wo.id),
                              timezone('Asia/Seoul', wo.issued_at)::date), 'YYYY-MM-DD') as start_on
        from work_order wo where wo.status in ('ISSUED', 'IN_PROCESS', 'CUT')`) : [];
-  return { lines, dmInfo, running };
+  /* 현행 판이 없어 제안하지 못하는 열린 주문 줄 - 말없이 빠지지 않게 형명마다 센다 (정밀 점검 G · 0196) */
+  const unplated = await db.rows<{ item_code: string; n: number }>(
+    `select i.code as item_code, count(*)::int as n
+       from sales_order_line l
+       join sales_order o on o.id = l.sales_order_id
+       join item i on i.id = l.item_id
+      where l.cancelled_at is null and o.cancelled_at is null and so_line_left(l.id) > 0
+        and dm_for_item(l.item_id) is null
+      group by i.code order by i.code`);
+  return { lines, dmInfo, running, unplated };
 }
 
 export default async function PlanPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
@@ -83,6 +94,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
               p.work_order_id as wo, wo.wo_no, wo.batch_no, wo.device_master_id as wo_dm, wo.status::text as wo_status,
               p.note,
               coalesce(sl.cancelled_at is not null or so.cancelled_at is not null, false) as line_cancelled,
+              /* 판이 지금 현행이 아니면 (정밀 점검 G · 0196) - 지시 발행이 거부한다. 자재 소요에는 그대로 센다 */
+              case when dm.verified_at is null or dm.status <> 'ACTIVE' then '작성 중'
+                   when not dm_effective(dm.id) then '시행 전'
+                   when not dm_is_current(dm.id) then '지난 개정' end as dm_state,
               /* 같은 주문 줄에 걸렸는데 어느 계획에도 이어지지 않은 살아 있는 지시 (지시가 없는 계획에만) */
               case when p.work_order_id is null or wo.status = 'CANCELLED' then
                 (select string_agg(distinct w2.batch_no, ' · ')
@@ -101,8 +116,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       `select device_master_id as dm, steps from dmr_timeline`);
     const dms = await db.rows<DmOption>(
       `select dm.id, coalesce(dm.product_code, i.code) || ' ' || dm.revision as label,
+              /* 지시 발행과 같은 판정 (0196) - 오늘은 서울 날짜, 지난 개정도 가른다 */
               case when dm.verified_at is null or dm.status <> 'ACTIVE' then '작성 중'
-                   when dm.effective_from is null or dm.effective_from > current_date then '시행 전'
+                   when not dm_effective(dm.id) then '시행 전'
+                   when not dm_is_current(dm.id) then '지난 개정'
                    else '' end as note
          from dmr_timeline t join device_master dm on dm.id = t.device_master_id
          join item i on i.id = dm.item_id
@@ -194,10 +211,24 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       <Panel title="주문에서 계획" note={orderLines.length ? `줄 ${orderLines.length}` : undefined}>
         {!d.order ? (
           <Empty hint="화면을 새로 고쳐도 같으면 시스템관리자에게 알리십시오. 아래 배치 계획은 그대로 쓸 수 있습니다.">주문에서 계획을 읽지 못했습니다</Empty>
-        ) : orderLines.length === 0 ? (
+        ) : orderLines.length === 0 && d.order.unplated.length === 0 ? (
           <Empty hint="주문이 들어오고 그 형명이 드는 제품표준서 판이 시행 중이면 여기에 제안이 나옵니다.">계획을 올릴 주문 줄이 없습니다</Empty>
         ) : (
-          <OrderPlan lines={orderLines} calendar={d.cal} today={d.today} occupied={occupied} writable={writable} />
+          <>
+            {orderLines.length > 0 && (
+              <OrderPlan lines={orderLines} calendar={d.cal} today={d.today} occupied={occupied} writable={writable} />
+            )}
+            {d.order.unplated.length > 0 && (
+              <div className="px-4 py-3">
+                <p className="qd-notice block" data-tone="warning" role="note">
+                  그 형명이 드는 현행 제품표준서 판이 없어 계획을 제안하지 못한 주문 줄{' '}
+                  <b className="tnum">{d.order.unplated.reduce((a, x) => a + x.n, 0)}</b>건
+                  ({d.order.unplated.map((x) => `${x.item_code} ${x.n}건`).join(' · ')}).
+                  판이 작성 중이거나 시행 전이면, 시행되는 날부터 여기에 나옵니다.
+                </p>
+              </div>
+            )}
+          </>
         )}
       </Panel>
 
@@ -220,7 +251,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                       <span className="font-mono">{p.label}</span>{cur?.id === p.id && <> <Tag tone="info">보는 중</Tag></>}
                       {p.line_cancelled && <> <Tag tone="warn">주문 취소</Tag></>}
                     </Td>
-                    <Td>{p.dm_label}</Td>
+                    <Td>
+                      {p.dm_label}
+                      {p.dm_state && (!p.wo || p.wo_status === 'CANCELLED') && <> <Tag tone="warn">{p.dm_state}</Tag></>}
+                    </Td>
                     <Td nowrap>{p.sheets == null ? '-' : <span className="tnum">{p.sheets}장</span>}</Td>
                     <Td nowrap><span className="tnum">{md(p.start_on)} {hhmm(p.start_min)}</span></Td>
                     <Td nowrap>{pl ? <span className="tnum">{md(addDays(p.start_on, dayIndex(pl.sendEnd)))} {hhmm(pl.sendEnd)}</span> : '시간표 없음'}</Td>
@@ -254,18 +288,23 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                  <span className="inline-flex items-center gap-2">
                    {plan && <Link href={`/print/batch-plan/${cur.id}`} className="btn-ghost">일정표 인쇄</Link>}
                    {/* 계획에서 지시를 낸다 - 판 · 장수 · 예정 개수 · 주문 줄을 채우고, 발행하면 이 계획에 잇는다 (정밀 점검 E) */}
-                   {writable && (!cur.wo || cur.wo_status === 'CANCELLED') && !cur.line_cancelled && (
+                   {writable && (!cur.wo || cur.wo_status === 'CANCELLED') && !cur.line_cancelled && !cur.dm_state && (
                      <Link href={`/production?plan=${cur.id}`} className="btn-primary">이 계획으로 지시 발행</Link>
                    )}
                    {writable && <DeletePlan id={cur.id} label={cur.label} wo={cur.wo_no} />}
                  </span>
                )}>
-          {(cur.line_cancelled || cur.wo_status === 'CANCELLED' || cur.loose) && (
+          {(cur.line_cancelled || cur.wo_status === 'CANCELLED' || cur.loose
+            || (cur.dm_state && (!cur.wo || cur.wo_status === 'CANCELLED'))) && (
             <div className="px-4 pt-3">
               <p className="qd-notice block" data-tone="warning" role="note">
                 {cur.line_cancelled && <>이 계획의 주문이 취소됐습니다. 자재 소요에서는 빠졌고, 이 배치를 만들지 않으면 계획을 지우십시오. </>}
                 {cur.wo_status === 'CANCELLED' && <>이은 작업 지시 {cur.wo_no} 가 취소됐습니다. 이 계획은 지시 없는 계획으로 다시 셉니다. 새 지시를 내거나 이으십시오. </>}
-                {cur.loose && <>이 주문 줄에는 계획에 잇지 않은 지시 {cur.loose} 가 걸려 있습니다. 같은 배치면 아래에서 그 지시를 이으십시오. 잇지 않으면 덮인 개수 · 자재 소요를 두 번 셉니다.</>}
+                {cur.loose && <>이 주문 줄에는 계획에 잇지 않은 지시 {cur.loose} 가 걸려 있습니다. 같은 배치면 아래에서 그 지시를 이으십시오. 잇지 않으면 덮인 개수 · 자재 소요를 두 번 셉니다. </>}
+                {cur.dm_state && (!cur.wo || cur.wo_status === 'CANCELLED') && (
+                  <>이 계획의 판 {cur.dm_label} 은(는) 지금 {cur.dm_state} 이라 지시로 낼 수 없습니다. 자재 소요에는 그대로 셉니다.
+                    판이 다시 시행되면 그대로 내고, 새 개정이 현행이면 아래에서 계획의 판을 그 개정으로 바꾸십시오.</>
+                )}
               </p>
             </div>
           )}

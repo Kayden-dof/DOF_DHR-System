@@ -21,7 +21,7 @@ const minOf = (v: FormDataEntryValue | null) => {
   return Number.isFinite(h) ? h * 60 + (m || 0) : NaN;
 };
 
-const NOT_LIVE = '시행 중인 제품표준서 판만 고를 수 있습니다. 시행 전 판은 제품표준서에서 시행일을 정한 뒤 고르십시오';
+const NOT_LIVE = '현행 제품표준서 판만 고를 수 있습니다. 시행 전 판은 제품표준서에서 시행일을 정한 뒤, 지난 개정은 현행 개정으로 고르십시오';
 
 /* 저장한 계획의 주문 줄이 지시에 살아 있게 걸렸는가. 줄이나 지시가 없으면 null (할 말이 없다) */
 async function lineHung(db: Db, planId: string): Promise<boolean | null> {
@@ -61,10 +61,8 @@ export async function savePlan(_p: FormState, form: FormData): Promise<FormState
                from batch_plan where id = $1::uuid`, [id])
         : undefined;
       if (dm !== before?.dm) {
-        const live = await db.val<boolean>(
-          `select verified_at is not null and status = 'ACTIVE'
-                  and effective_from is not null and effective_from <= (timezone('Asia/Seoul', now()))::date
-             from device_master where id = $1::uuid`, [dm]);
+        /* 지시 발행과 같은 판정 - 시행 중이고 그 제품의 현행 (0196) */
+        const live = await db.val<boolean>(`select dm_is_current($1::uuid)`, [dm]);
         if (!live) throw new Error(NOT_LIVE);
       }
       if (id) {
@@ -126,7 +124,7 @@ export async function addPlansFromOrder(_p: FormState, form: FormData): Promise<
     const n = await withActor(user.id, async (db) => {
       /* 같은 줄을 동시에 올리는 제출은 줄을 세운다 (오래된 화면 · 두 탭) */
       await db.val(`select pg_advisory_xact_lock(hashtext('order-plan:' || $1))`, [lineId]);
-      if (!(await db.val<boolean>(`select dm_effective($1::uuid)`, [dm]))) throw new Error(NOT_LIVE);
+      if (!(await db.val<boolean>(`select dm_is_current($1::uuid)`, [dm]))) throw new Error(NOT_LIVE);
       const row = await db.one<{
         po: string; item_code: string; due_on: string | null; dm_id: string; left_qty: number; covered: number;
         per_sheet: number | null; sheet_min: number | null; sheet_max: number | null;

@@ -101,13 +101,10 @@ export default async function SettingsHome() {
               (select count(*)::int from app_user u
                 where not exists (select 1 from user_role r where r.user_id = u.id)) as no_role,
               /*
-               * 발행할 수 있는 표준서. 세 가지가 모두 서야 한다 (0061).
+               * 발행할 수 있는 표준서 - 시행 중이고 그 제품의 현행 (0061 · 0196).
                * 화면이 따로 셈하지 않고 DB 가 막는 조건을 그대로 쓴다.
                */
-              (select count(*)::int from device_master
-                where verified_at is not null and status = 'ACTIVE'
-                  and effective_from is not null
-                  and effective_from <= (timezone('Asia/Seoul', now()))::date) as dmr_issuable`),
+              (select count(*)::int from device_master where dm_is_current(id)) as dmr_issuable`),
     drift: await schemaDrift(db),
     backup: await db.one<{ n: number; days: number; who: string }>(
       `select count(*)::int as n,

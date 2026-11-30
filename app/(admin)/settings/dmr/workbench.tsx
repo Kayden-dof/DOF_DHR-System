@@ -37,16 +37,19 @@ interface DmRow {
   load_unit: string | null;
   item_code: string; item_name: string;
   op_count: number; bom_count: number; wo_count: number;
-  /** 작업 지시 발행이 받아 주는 개정인가 (0061 의 세 조건) */
+  /** 시행 중인가 (0061 의 세 조건 · dm_effective) */
   in_force: boolean;
+  /** 그 제품의 현행인가 - 지시 발행이 받아 주는 개정 (0196 dm_is_current) */
+  is_current: boolean;
 }
 
 /* ---------------------------------------------------------------------------
    개정의 상태 (사용자 2026-11-11 «Rev 몇이 현행본이고 몇 개가 지나갔는지»)
 
    작업 지시 발행이 묻는 규칙(0061)을 그대로 읽는다. 시스템이 새로 판정하지 않는다.
-     현행      서면 대조 확인 · ACTIVE · 시행일이 오늘 이전인 개정 가운데 가장 나중 것
-     지난 개정  같은 조건이지만 더 나중 개정이 시행된 것
+     현행      서면 대조 확인 · ACTIVE · 시행일이 오늘 이전인 개정 가운데 가장 나중 것 (DB dm_is_current ·
+               시행일이 같으면 개정 번호가 큰 것, Rev.10 > Rev.9)
+     지난 개정  같은 조건이지만 더 나중 개정이 시행된 것 - 지시를 낼 수 없다 (0196 · 사용자 «막기»)
      시행 전    확인은 끝났으나 시행일이 비었거나 아직 오지 않은 것
      작성 중    서면 대조 확인 전
 --------------------------------------------------------------------------- */
@@ -61,11 +64,8 @@ function revState(m: DmRow, currentId: string | null): {
 
 /** 제품의 열쇠. 제품 코드가 없으면 대표 형명 */
 const keyOf = (m: DmRow) => m.product_code ?? m.item_code;
-/** 그 제품의 현행본: 받아 주는 개정 가운데 시행일 · 개정이 가장 나중 것 */
-const currentOf = (revs: DmRow[]) => revs
-  .filter((m) => m.in_force)
-  .sort((a, b) => (b.effective_from ?? '').localeCompare(a.effective_from ?? '')
-                  || b.revision.localeCompare(a.revision))[0] ?? null;
+/** 그 제품의 현행본 - 지시 발행과 같은 판정을 DB 에서 읽는다 (0196 dm_is_current) */
+const currentOf = (revs: DmRow[]) => revs.find((m) => m.is_current) ?? null;
 
 type Search = Promise<{ dm?: string }>;
 
@@ -117,8 +117,7 @@ export async function DmrWorkbench({
                  join dmr_operation o on o.id = b.operation_id
                 where o.device_master_id = dm.id) as bom_count,
               (select count(*)::int from work_order w where w.device_master_id = dm.id) as wo_count,
-              (dm.verified_at is not null and dm.status = 'ACTIVE' and dm.effective_from is not null
-               and dm.effective_from <= (timezone('Asia/Seoul', now()))::date) as in_force
+              dm_effective(dm.id) as in_force, dm_is_current(dm.id) as is_current
          from device_master dm
          join item i on i.id = dm.item_id
          left join app_user u on u.id = dm.verified_by

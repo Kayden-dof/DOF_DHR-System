@@ -125,7 +125,8 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
               dm.product_code, dm.product_name, dm.sheet_min, dm.sheet_max,
               (select count(*)::int from dmr_operation o where o.device_master_id = dm.id) as op_count,
               /* 화면의 낱말이 제품에서 나온다 (0101) */
-              split_op_name(dm.id) as split_op, dm.load_unit
+              split_op_name(dm.id) as split_op, dm.load_unit,
+              dm_is_current(dm.id) as issuable
          from device_master dm join item i on i.id = dm.item_id
         order by i.code, dm.revision desc`),
     rawLots: await db.rows<RawLotOpt>(

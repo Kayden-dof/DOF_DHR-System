@@ -16,6 +16,8 @@ export interface DmOpt {
   product_code: string | null; product_name: string | null;
   sheet_min: number | null; sheet_max: number | null;
   verified_at: Date | null; op_count: number;
+  /** 지시를 낼 수 있는가 - 시행 중이고 그 제품의 현행 (0196 dm_is_current · 발행 트리거와 같은 판정) */
+  issuable: boolean;
   /** 갈림 공정 이름. 갈림이 없으면 null (0101) */
   split_op: string | null;
   /** 장입 수량의 단위. 비면 숫자만 보여 준다 */
@@ -85,7 +87,8 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
   const [units, setUnits] = useState(fromPlan?.units ? String(fromPlan.units) : '');
   const plannedUnits = Number(units) || 0;
 
-  const ready = masters.filter((m) => m.verified_at);
+  /* 현행 판만 고른다 - 작성 중 · 시행 전 · 지난 개정은 DB 가 발행을 거부한다 (0061 · 0196) */
+  const ready = masters.filter((m) => m.verified_at && m.issuable);
   /*
    * 고를 것이 하나뿐일 때만 미리 고른다 (UI/UX 검수 2026-11-11). 여럿이면 목록
    * 첫 줄이 말없이 들어서지 않게 «선택하십시오» 로 둔다.
@@ -170,7 +173,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
               <Unblock fix={fixes?.dmr}
                        why={masters.length === 0
                          ? '등록된 제품표준서가 없습니다.'
-                         : '서면 대조가 확인된 제품표준서가 없습니다.'}
+                         : '시행 중인 현행 제품표준서가 없습니다.'}
                        todo={masters.length === 0 ? '제품표준서 등록하기' : '제품표준서 서면 확인하기'} />
             )}
             {rawLots.length === 0 && (
