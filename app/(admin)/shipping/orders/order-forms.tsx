@@ -12,17 +12,25 @@ import { daysUntilKST } from '@/lib/kst';
 
 /** area 는 형명의 한 장 면적(cm² · item_area_cm2). 단가를 거래처 cm² 단가로 미리 채울 때 쓴다 */
 export interface ModelOpt { id: string; code: string; name: string; udi: string | null; area: number | null }
+/** 거래처의 계약 형명 · 개당 단가 (원 · VAT 별도 · 0184) */
+export interface ContractPrice { item_id: string; code: string; unit_price: number }
 export interface CustomerOpt {
   id: string; name: string; biz_no: string | null; contact_name: string | null; contact_phone: string | null;
   contact_email: string | null; address: string | null; note: string; is_active: boolean;
-  /** cm² 당 기본 단가 (원 · VAT 별도 · 0178) */
+  /** cm² 당 기본 단가 (원 · VAT 별도 · 0178). 계약 형명이 없을 때만 쓴다 */
   price_per_cm2: number | null;
+  /** 계약일 · 종료 예정일 · 계약 메모 (0184) */
+  contract_on: string | null; contract_until: string | null; contract_note: string | null;
+  /** 계약 형명. 한 줄이라도 있으면 계약 형명만 받는 거래처로 본다 */
+  prices: ContractPrice[];
 }
 export interface OrderHead {
   id: string; customer_po_no: string; customer_name: string; ordered_on: string;
   ship_to: string | null; due_on: string | null; ship_by: string | null; note: string;
   /** 그 거래처의 cm² 당 기본 단가 */
   price_per_cm2: number | null;
+  /** 그 거래처의 계약 형명 · 계약 메모 (0184) */
+  contract: ContractPrice[]; contract_note: string | null;
 }
 export interface LineRow {
   id: string; code: string; name: string; qty: number; shipped: number; left: number; cancelled: boolean;
@@ -34,24 +42,36 @@ export interface LineRow {
 const byArea = (rate: number | null, area: number | null | undefined) =>
   rate && area ? String(Math.round(rate * area)) : '';
 
+/*
+ * 미리 채울 단가 (0184). 계약 형명이 있는 거래처는 그 계약 단가로 - 계약에 없는 형명은 비운다 (cm² 셈으로
+ * 채우면 계약에 없는 값이 계약 단가처럼 보인다). 계약 형명이 없는 거래처는 종전대로 cm² 단가 x 면적.
+ */
+const fillPrice = (contract: ContractPrice[], rate: number | null, itemId: string, area: number | null | undefined) => {
+  if (contract.length === 0) return byArea(rate, area);
+  const p = contract.find((x) => x.item_id === itemId);
+  return p ? String(p.unit_price) : '';
+};
+
 /* ---------------------------------------------------------------------------
    형명 줄 하나. «형명 · UDI» 칸에 형명 코드 · UDI-DI · 라벨 바코드를 넣으면 그 형명을 고른다
    (재단과 같은 셈 · lib/model-find.ts)
 --------------------------------------------------------------------------- */
-function LineInput({ k, models, rate, onRemove }: {
-  k: number; models: ModelOpt[]; rate: number | null; onRemove?: () => void;
+function LineInput({ k, models, rate, contract, onRemove }: {
+  k: number; models: ModelOpt[]; rate: number | null; contract: ContractPrice[]; onRemove?: () => void;
 }) {
   const uid = useId();
   const [find, setFind] = useState('');
   const [itemId, setItemId] = useState('');
   /*
-   * 단가 (0178). 사람이 적지 않은 동안은 거래처 cm² 단가 x 형명 면적으로 채우고, 사람이 적은 값은 덮지 않는다
-   * (출고 마감일 칸과 같은 규칙).
+   * 단가 (0178 · 0184). 사람이 적지 않은 동안은 계약 단가(없으면 거래처 cm² 단가 x 형명 면적)로 채우고,
+   * 사람이 적은 값은 덮지 않는다 (출고 마감일 칸과 같은 규칙).
    */
   const [unitPrice, setUnitPrice] = useState('');
   const [own, setOwn] = useState(false);
   const area = models.find((m) => m.id === itemId)?.area;
-  useEffect(() => { if (!own) setUnitPrice(byArea(rate, area)); }, [rate, area, own]);
+  useEffect(() => { if (!own) setUnitPrice(fillPrice(contract, rate, itemId, area)); }, [contract, rate, itemId, area, own]);
+  /* 계약 형명만 받는 거래처에 계약에 없는 형명 - 알리기만 한다 (계약은 서면으로 바뀔 수 있다) */
+  const outside = itemId !== '' && contract.length > 0 && !contract.some((x) => x.item_id === itemId);
   const found = find ? findModel(find, models) : undefined;
   /*
    * 찾기 칸과 고른 형명이 어긋나지 않게 (수주 검토 M8): 맞는 형명이 있으면 고르고, 글을 고쳐 맞는 것이
@@ -87,6 +107,11 @@ function LineInput({ k, models, rate, onRemove }: {
       {find && !found && (
         <p className="text-xs text-warn sm:col-start-2 sm:row-start-2">맞는 형명이 없습니다.</p>
       )}
+      {outside && (
+        <p className="text-xs text-warn sm:col-start-2 sm:row-start-2">
+          계약에 없는 형명입니다 · 계약 형명 {contract.map((x) => x.code).join(' · ')}
+        </p>
+      )}
       <div>
         <label className="label" htmlFor={`${uid}-qty`}>수량</label>
         <input id={`${uid}-qty`} name={`line_qty_${k}`} type="number" min="1" step="1" className="input tnum" />
@@ -105,13 +130,15 @@ function LineInput({ k, models, rate, onRemove }: {
 }
 
 /** 새 형명 줄 여럿. start 줄로 시작하고 «줄 더하기» 로 늘린다 */
-function LinesEditor({ models, start, rate }: { models: ModelOpt[]; start: number; rate: number | null }) {
+function LinesEditor({ models, start, rate, contract }: {
+  models: ModelOpt[]; start: number; rate: number | null; contract: ContractPrice[];
+}) {
   const [keys, setKeys] = useState<number[]>(() => Array.from({ length: start }, (_, i) => i));
   const [next, setNext] = useState(start);
   return (
     <div className="space-y-2">
       {keys.map((k) => (
-        <LineInput key={k} k={k} models={models} rate={rate}
+        <LineInput key={k} k={k} models={models} rate={rate} contract={contract}
                    onRemove={keys.length > 1 || start === 0 ? () => setKeys(keys.filter((x) => x !== k)) : undefined} />
       ))}
       <button type="button" onClick={() => { setKeys([...keys, next]); setNext(next + 1); }}
@@ -294,6 +321,28 @@ function StockNote({ stock }: { stock: StockCheck | null }) {
   );
 }
 
+/* 계약 형명이 없는 거래처 - 렌더마다 새 배열을 만들지 않게 하나를 쓴다 */
+const NO_CONTRACT: ContractPrice[] = [];
+
+/* 고른 거래처의 계약 - 계약일 · 종료 예정일 · 계약 형명 · 메모 (0184). 계약 정보가 없으면 그리지 않는다 */
+function ContractNote({ c, today }: { c: CustomerOpt; today: string }) {
+  if (!c.contract_on && !c.contract_until && c.prices.length === 0 && !c.contract_note) return null;
+  const ended = c.contract_until != null && c.contract_until < today;
+  return (
+    <p className="mt-3 text-xs leading-relaxed text-muted">
+      <b className="text-ink">계약</b>
+      {c.contract_on && <> · {fmtDate(c.contract_on)}</>}
+      {c.contract_until
+        ? <> ~ {fmtDate(c.contract_until)}{ended && <span className="ml-1 font-semibold text-warn">종료 예정일 지남</span>}</>
+        : c.contract_on && <> · 종료 예정일 없음</>}
+      {c.prices.length > 0 && (
+        <> · 계약 형명 {c.prices.map((p) => `${p.code} ${p.unit_price.toLocaleString()}원`).join(', ')}</>
+      )}
+      {c.contract_note && <> · {c.contract_note}</>}
+    </p>
+  );
+}
+
 /* ---------------------------------------------------------------------------
    주문 등록
 --------------------------------------------------------------------------- */
@@ -307,6 +356,7 @@ export function NewOrderForm({ customers, models, today }: {
   const ship = useOrderEstimate();
   useEffect(() => { if (state.ok) { setGen((g) => g + 1); setCustomer(''); } }, [state]);
   const live = customers.filter((c) => c.is_active);
+  const picked = live.find((c) => c.id === customer);
 
   return (
     <form key={gen} action={action} onChange={ship.onChange}>
@@ -356,9 +406,12 @@ export function NewOrderForm({ customers, models, today }: {
           <input id={`${uid}-note`} name="note" autoComplete="off" placeholder="결제조건 · 특기사항" className="input" />
         </div>
       </div>
+      {picked && <ContractNote c={picked} today={today} />}
       <h3 className="mb-2 mt-5 text-sm font-semibold text-ink">형명 줄</h3>
-      <LinesEditor models={models} start={1} rate={live.find((c) => c.id === customer)?.price_per_cm2 ?? null} />
-      <p className="mt-2 text-xs text-muted">단가는 VAT 별도입니다. 거래처에 cm² 당 단가가 있으면 형명 면적으로 채웁니다.</p>
+      <LinesEditor models={models} start={1} rate={picked?.price_per_cm2 ?? null} contract={picked?.prices ?? NO_CONTRACT} />
+      <p className="mt-2 text-xs text-muted">
+        단가는 VAT 별도입니다. 거래처에 계약 형명이 있으면 계약 단가로, 없으면 cm² 당 단가 x 형명 면적으로 채웁니다.
+      </p>
       <ShipByNote est={ship.est?.shipBy ?? null} />
       <StockNote stock={ship.est?.stock ?? null} />
       <Msg state={state} />
@@ -418,6 +471,9 @@ export function EditOrder({ order, lines, models }: { order: OrderHead; lines: L
                 <label htmlFor={`${uid}-${l.id}`} className="text-sm">
                   <span className="font-mono">{l.code}</span> · {l.name}
                   {l.shipped > 0 && <span className="ml-2 text-xs text-muted">출고 {num(l.shipped)}</span>}
+                  {order.contract.length > 0 && !order.contract.some((p) => p.code === l.code) && (
+                    <span className="ml-2 text-xs text-warn">계약에 없는 형명</span>
+                  )}
                 </label>
                 {/* 넘게 나간 줄은 지금 수량이 하한이다 - 늘리는 것만 받는다 (DB 도 같다) */}
                 <input id={`${uid}-${l.id}`} name={`qty_${l.id}`} type="number"
@@ -429,7 +485,7 @@ export function EditOrder({ order, lines, models }: { order: OrderHead; lines: L
             ))}
           </div>
           <h3 className="mb-2 mt-5 text-sm font-semibold text-ink">줄 더하기</h3>
-          <LinesEditor models={models} start={0} rate={order.price_per_cm2} />
+          <LinesEditor models={models} start={0} rate={order.price_per_cm2} contract={order.contract} />
           <ShipByNote est={ship.est?.shipBy ?? null} />
           <StockNote stock={ship.est?.stock ?? null} />
           <p className="mt-3 text-xs leading-relaxed text-muted">이미 나간 양보다 적게 줄일 수 없습니다.</p>
@@ -491,7 +547,45 @@ export function CancelLineButton({ id, code }: { id: string; code: string }) {
 /* ---------------------------------------------------------------------------
    거래처 등록 · 고치기
 --------------------------------------------------------------------------- */
-export function CustomerButton({ customer, label }: { customer?: CustomerOpt; label: string }) {
+/*
+ * 계약 형명 · 개당 단가 줄 (0184). 줄을 빼고 저장하면 그 형명이 계약에서 빠진다 (감사추적에 남는다).
+ * 폼이 이 칸을 그렸다는 표시(cp_shown)가 있을 때만 서버가 계약 형명을 맞춘다.
+ */
+function ContractRows({ models, initial }: { models: ModelOpt[]; initial: ContractPrice[] }) {
+  const uid = useId();
+  const [rows, setRows] = useState(() => initial.map((p, i) => ({ k: i, item: p.item_id, price: String(p.unit_price) })));
+  const [next, setNext] = useState(initial.length);
+  const set = (k: number, patch: Partial<{ item: string; price: string }>) =>
+    setRows(rows.map((r) => (r.k === k ? { ...r, ...patch } : r)));
+  return (
+    <div className="sm:col-span-2">
+      <input type="hidden" name="cp_shown" value="1" />
+      <p className="label">계약 형명 · 개당 단가 (원 · VAT 별도)</p>
+      <div className="space-y-2">
+        {rows.map((r) => (
+          <div key={r.k} className="grid items-center gap-2 sm:grid-cols-[1fr_9rem_auto]">
+            <select name={`cp_item_${r.k}`} value={r.item} aria-label="계약 형명"
+                    onChange={(e) => set(r.k, { item: e.target.value })} className="input">
+              <option value="">형명을 고르십시오</option>
+              {models.map((m) => <option key={m.id} value={m.id}>{m.code} · {m.name}</option>)}
+            </select>
+            <input name={`cp_price_${r.k}`} value={r.price} inputMode="numeric" autoComplete="off" aria-label="개당 단가"
+                   onChange={(e) => set(r.k, { price: e.target.value })} placeholder="개당 단가" className="input tnum" />
+            <button type="button" onClick={() => setRows(rows.filter((x) => x.k !== r.k))} className="qd-text-action">줄 빼기</button>
+          </div>
+        ))}
+      </div>
+      <button type="button" id={`${uid}-add`} onClick={() => { setRows([...rows, { k: next, item: '', price: '' }]); setNext(next + 1); }}
+              className="qd-text-action mt-2">계약 형명 더하기</button>
+      <p className="mt-1 text-xs leading-relaxed text-muted">
+        계약 형명이 하나라도 있으면 주문 줄 단가를 계약 단가로 채우고, 계약에 없는 형명은 수주 창에서 알립니다.
+        비워 두면 cm² 당 기본 단가로 채웁니다.
+      </p>
+    </div>
+  );
+}
+
+export function CustomerButton({ customer, label, models }: { customer?: CustomerOpt; label: string; models: ModelOpt[] }) {
   const uid = useId();
   const [state, action, pending] = useActionState<FormState, FormData>(saveCustomer, {});
   const { open, setOpen } = useDialog(state);
@@ -517,12 +611,28 @@ export function CustomerButton({ customer, label }: { customer?: CustomerOpt; la
             <div>
               <label className="label" htmlFor={`${uid}-rate`}>cm² 당 기본 단가 (원 · VAT 별도)</label>
               <input id={`${uid}-rate`} name="price_per_cm2" inputMode="numeric" autoComplete="off"
-                     defaultValue={c?.price_per_cm2 ?? ''} className="input tnum" />
+                     defaultValue={c?.price_per_cm2 ?? ''} placeholder="계약 형명이 없을 때 씁니다" className="input tnum" />
             </div>
             <div>
               <label className="label" htmlFor={`${uid}-note`}>메모</label>
               <input id={`${uid}-note`} name="note" defaultValue={c?.note ?? ''} className="input" />
             </div>
+            <div>
+              <label className="label" htmlFor={`${uid}-con`}>계약일</label>
+              <input id={`${uid}-con`} name="contract_on" type="date" defaultValue={c?.contract_on ?? ''} className="input tnum" />
+            </div>
+            <div>
+              <label className="label" htmlFor={`${uid}-cuntil`}>계약 종료 예정일</label>
+              <input id={`${uid}-cuntil`} name="contract_until" type="date" defaultValue={c?.contract_until ?? ''}
+                     className="input tnum" />
+              <p className="mt-1 text-xs text-muted">계약서에 정해진 날이 없으면 비우고 계약 메모에 적습니다.</p>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor={`${uid}-cnote`}>계약 메모</label>
+              <textarea id={`${uid}-cnote`} name="contract_note" rows={2} defaultValue={c?.contract_note ?? ''}
+                        placeholder="정산 조건 · 계약서에 있으나 형명으로 등록하지 않은 크기 같은 것" className="input" />
+            </div>
+            <ContractRows models={models} initial={c?.prices ?? NO_CONTRACT} />
             {c && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="is_active" defaultChecked={c.is_active} /> 쓰는 거래처

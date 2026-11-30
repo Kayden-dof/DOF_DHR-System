@@ -23,6 +23,13 @@ export const metadata = { title: '수주' };
    주문 · 출고 · 남은 수량은 출고 기록에서 센다 (so_line_left).
 --------------------------------------------------------------------------- */
 
+/* 거래처의 계약 형명 · 개당 단가 (0184). 형명 코드 순 */
+const CONTRACT_JSON = (customerId: string) =>
+  `coalesce((select json_agg(json_build_object('item_id', p.item_id, 'code', i.code, 'unit_price', p.unit_price::float8)
+                             order by i.code)
+               from customer_item_price p join item i on i.id = p.item_id
+              where p.customer_id = ${customerId}), '[]'::json)`;
+
 const STATUS: Record<string, { label: string; tone: string }> = {
   OPEN: { label: '접수', tone: 'info' },
   PARTIAL: { label: '일부 출고', tone: 'warn' },
@@ -48,7 +55,8 @@ export default async function SalesOrdersPage() {
     orders: await db.rows<OrderRow>(
       `select o.id, o.customer_po_no, c.name as customer_name, o.ordered_on::text as ordered_on,
               o.ship_to, o.due_on::text as due_on, o.ship_by::text as ship_by, o.note, o.cancel_reason, so_status(o.id) as status,
-              c.price_per_cm2::float8 as price_per_cm2,
+              c.price_per_cm2::float8 as price_per_cm2, c.contract_note,
+              ${CONTRACT_JSON('c.id')} as contract,
               coalesce((
                 select json_agg(json_build_object(
                          'id', l.id, 'code', i.code, 'name', i.name, 'qty', l.qty, 'unit_price', l.unit_price,
@@ -76,7 +84,9 @@ export default async function SalesOrdersPage() {
         order by o.ordered_on desc, o.created_at desc`),
     customers: await db.rows<CustomerOpt>(
       `select id, name, biz_no, contact_name, contact_phone, contact_email, address, note, is_active,
-              price_per_cm2::float8 as price_per_cm2
+              price_per_cm2::float8 as price_per_cm2,
+              contract_on::text as contract_on, contract_until::text as contract_until, contract_note,
+              ${CONTRACT_JSON('customer.id')} as prices
          from customer order by is_active desc, name`),
     models: await db.rows<ModelOpt>(
       /* 쓰지 않음으로 바꾼 형명도 재고가 남았으면 주문받는다 - 출고 검토도 받는다 (0168) */
@@ -125,20 +135,21 @@ export default async function SalesOrdersPage() {
         </Panel>
       )}
 
-      <Panel title="거래처" action={viewer ? undefined : <CustomerButton label="거래처 등록" />}>
+      <Panel title="거래처" note="계약 형명이 있는 거래처는 주문 줄 단가를 계약 단가로 채우고, 계약에 없는 형명을 알립니다"
+             action={viewer ? undefined : <CustomerButton label="거래처 등록" models={d.models} />}>
         {d.customers.length === 0 ? (
           <Empty hint="주문 등록에서 새 거래처를 고르거나 거래처 등록으로 넣습니다.">등록된 거래처가 없습니다.</Empty>
         ) : (
           <div className="qd-table-scroll">
-            <table className="qd-table qd-table--hangul" data-grow="5">
+            <table className="qd-table qd-table--hangul" data-grow="6">
               <thead>
                 <tr>
                   <th className="th">상호</th>
                   <th className="th">사업자등록번호</th>
-                  <th className="th">담당자</th>
-                  <th className="th">연락처</th>
-                  <th className="th">주소</th>
-                  <th className="th text-right">cm² 당 단가</th>
+                  <th className="th">담당자 · 연락처</th>
+                  <th className="th">계약</th>
+                  <th className="th">판매 단가 (VAT 별도)</th>
+                  <th className="th">계약 메모</th>
                   <th className="th" />
                 </tr>
               </thead>
@@ -147,15 +158,41 @@ export default async function SalesOrdersPage() {
                   <tr key={c.id} className={c.is_active ? '' : 'text-faint'}>
                     <td className="td text-sm">
                       {c.name}{!c.is_active && <span className="ml-2"><Tag tone="faint">쓰지 않음</Tag></span>}
+                      {c.address && <div className="text-xs text-faint">{c.address}</div>}
                     </td>
                     <td className="td font-mono text-sm">{c.biz_no ?? ''}</td>
-                    <td className="td text-sm">{c.contact_name ?? ''}</td>
-                    <td className="td text-sm">{[c.contact_phone, c.contact_email].filter(Boolean).join(' · ')}</td>
-                    <td className="td text-sm">{c.address ?? ''}</td>
-                    <td className="td tnum text-right text-sm">
-                      {c.price_per_cm2 == null ? '' : `${c.price_per_cm2.toLocaleString()}원`}
+                    <td className="td text-sm">
+                      {[c.contact_name, c.contact_phone, c.contact_email].filter(Boolean).join(' · ')}
                     </td>
-                    <td className="td text-right">{!viewer && <CustomerButton customer={c} label="고치기" />}</td>
+                    <td className="td tnum text-sm">
+                      {c.contract_on || c.contract_until ? (
+                        <>
+                          {c.contract_on ? fmtDate(c.contract_on) : '계약일 미기재'}
+                          <div className="text-xs text-muted">
+                            {c.contract_until ? `종료 예정 ${fmtDate(c.contract_until)}` : '종료 예정일 없음'}
+                            {c.contract_until && c.contract_until < (d.today ?? '') && <span className="ml-1 text-warn">지남</span>}
+                          </div>
+                        </>
+                      ) : <span className="text-faint">-</span>}
+                    </td>
+                    <td className="td text-sm">
+                      {c.prices.length > 0 ? (
+                        <details>
+                          <summary className="cursor-pointer">계약 형명 {c.prices.length}종</summary>
+                          <ul className="mt-1 space-y-0.5 text-xs">
+                            {c.prices.map((p) => (
+                              <li key={p.item_id} className="tnum">
+                                <span className="font-mono">{p.code}</span> · {p.unit_price.toLocaleString()}원
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : c.price_per_cm2 != null ? (
+                        <span className="tnum">cm² 당 {c.price_per_cm2.toLocaleString()}원</span>
+                      ) : <span className="text-faint">-</span>}
+                    </td>
+                    <td className="td max-w-[28rem] text-xs text-muted">{c.contract_note ?? ''}</td>
+                    <td className="td text-right">{!viewer && <CustomerButton customer={c} label="고치기" models={d.models} />}</td>
                   </tr>
                 ))}
               </tbody>
@@ -209,7 +246,12 @@ function OrderCard({ o, viewer, models }: { o: OrderRow; viewer: boolean; models
             {o.lines.map((l) => (
               <tr key={l.id} className={l.cancelled ? 'text-faint' : ''}>
                 <td className="td">
-                  <div className="font-mono text-sm">{l.code}</div>
+                  <div className="font-mono text-sm">
+                    {l.code}
+                    {o.contract.length > 0 && !o.contract.some((p) => p.code === l.code) && (
+                      <span className="ml-2"><Tag tone="warn">계약 밖</Tag></span>
+                    )}
+                  </div>
                   <div className="text-xs text-faint">{l.name}</div>
                 </td>
                 <td className="td tnum text-right">{l.qty.toLocaleString()}</td>

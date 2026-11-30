@@ -370,15 +370,56 @@ export async function saveCustomer(_p: FormState, form: FormData): Promise<FormS
     const id = txt(form.get('id'));
     const vals = [name, txt(form.get('biz_no')), txt(form.get('contact_name')), txt(form.get('contact_phone')),
                   txt(form.get('contact_email')), txt(form.get('address')), String(form.get('note') ?? '').trim(),
-                  price(form.get('price_per_cm2')) || null];
-    await withActor(me.id, (db) => id
-      ? db.rows(
-          `update customer set name = $2, biz_no = $3, contact_name = $4, contact_phone = $5,
-                  contact_email = $6, address = $7, note = $8, price_per_cm2 = $9, is_active = $10
-            where id = $1`, [id, ...vals, form.get('is_active') === 'on'])
-      : db.rows(
-          `insert into customer (name, biz_no, contact_name, contact_phone, contact_email, address, note, price_per_cm2, created_by)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [...vals, me.id]));
+                  price(form.get('price_per_cm2')) || null,
+                  /* 계약일 · 종료 예정일 · 계약 메모 (0184) */
+                  txt(form.get('contract_on')), txt(form.get('contract_until')), txt(form.get('contract_note'))];
+
+    /*
+     * 계약 형명 · 개당 단가 (0184 · 사용자 2026-11-30 «시덴코 태그를 달고 넣어주면»). 폼이 그 칸을 그렸을 때만
+     * (cp_shown) 맞춘다 - 칸이 없는 폼이 계약 형명을 지우지 않게. 줄을 빼고 저장하면 계약에서 빠진다.
+     */
+    const shown = form.has('cp_shown');
+    const contract: { item: string; price: number }[] = [];
+    for (const [k, v] of form.entries()) {
+      const m = k.match(/^cp_item_(\d+)$/);
+      if (!m) continue;
+      const item = String(v);
+      const p = price(form.get(`cp_price_${m[1]}`));
+      if (!item) {
+        if (p != null) return { error: '계약 단가를 적은 줄에 형명을 고르십시오' };
+        continue;
+      }
+      if (!UUID.test(item)) return { error: '계약 형명을 다시 고르십시오' };
+      if (p == null) return { error: '계약 형명의 개당 단가를 적으십시오' };
+      if (contract.some((x) => x.item === item)) return { error: '같은 형명이 계약 형명에 두 번 있습니다' };
+      contract.push({ item, price: p });
+    }
+
+    await withActor(me.id, async (db) => {
+      const cid = id
+        ? (await db.rows<{ id: string }>(
+            `update customer set name = $2, biz_no = $3, contact_name = $4, contact_phone = $5,
+                    contact_email = $6, address = $7, note = $8, price_per_cm2 = $9,
+                    contract_on = $10::date, contract_until = $11::date, contract_note = $12, is_active = $13
+              where id = $1 returning id`, [id, ...vals, form.get('is_active') === 'on']))[0]?.id
+        : await db.val<string>(
+            `insert into customer (name, biz_no, contact_name, contact_phone, contact_email, address, note, price_per_cm2,
+                                   contract_on, contract_until, contract_note, created_by)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10::date,$11,$12) returning id`, [...vals, me.id]);
+      if (!cid) throw new Error('거래처를 찾을 수 없습니다');
+      if (!shown) return;
+      /* 빠진 형명은 지우고, 단가가 바뀐 줄만 고친다 - 감사추적에 손댄 줄만 남게 */
+      await db.rows(
+        `delete from customer_item_price where customer_id = $1 and not (item_id = any($2::uuid[]))`,
+        [cid, contract.map((x) => x.item)]);
+      for (const x of contract) {
+        await db.rows(
+          `insert into customer_item_price (customer_id, item_id, unit_price, created_by) values ($1,$2,$3,$4)
+           on conflict (customer_id, item_id) do update set unit_price = excluded.unit_price
+            where customer_item_price.unit_price is distinct from excluded.unit_price`,
+          [cid, x.item, x.price, me.id]);
+      }
+    });
     bump();
     return { ok: true, message: id ? `거래처 ${name}을(를) 고쳤습니다.` : `거래처 ${name}을(를) 등록했습니다.` };
   } catch (e) {
