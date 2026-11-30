@@ -16,6 +16,7 @@ import type { Db } from './db';
 import { tidySteps } from './timeline-db';
 import { addDays, isOff, type Step, type WorkCalendar } from './timeline';
 import { firstStepMin, type ProposedBatch, type SampleTier } from './order-plan';
+import { queueOrders, type QueueHeld, type QueueLine, type QueueResult, type QueueTimeline } from './production-queue';
 
 /** 형명이 드는 시행 중인 판. 판이 없으면 dm 이 null, 장당 개수를 모르면 per_sheet 가 null */
 export interface ItemPlate {
@@ -124,6 +125,84 @@ export async function loadDmPlanInputs(db: Db, dmIds: string[], cal: WorkCalenda
       for (let day = r.gap_from; day <= r.gap_to; day = addDays(day, 1)) if (!isOff(day, cal)) defaultGap++;
     }
     out.set(r.dm, { sized: r.sized, tiers: r.tiers, steps, startMin: firstStepMin(steps), defaultGap });
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------------------------
+   생산 차례 읽기 (구역 개요 · 2026-11-30). 생산 개요가 보이고, 자재 개요가 그 차례로 모자람을 센다.
+
+     줄       «주문에서 계획» 의 제안 대상 줄(order_plan_lines) + 출고 마감 · 판의 제품
+     잡힌 것  진행 중 지시(ISSUED · IN_PROCESS · CUT - 시작일은 첫 기록일, 없으면 발행일 · 일정 탭과 같은 값)와
+              지시 없는(또는 이은 지시가 취소된) 배치 계획. 지시가 이어진 계획은 지시로 한 번만 센다.
+     시간표   loadDmPlanInputs - 배치 제안 · 출고 마감일 제안과 같은 값
+--------------------------------------------------------------------------- */
+export async function loadProductionQueue(db: Db, cal: WorkCalendar, today: string): Promise<{
+  lines: QueueLine[]; held: QueueHeld[]; result: QueueResult;
+}> {
+  const lines = (await db.rows<{
+    line_id: string; order_id: string; customer_po_no: string; customer_name: string; item_id: string; item_code: string;
+    dm: string | null; product: string | null; ship_by: string | null;
+    left_qty: number; covered: number; fg_stock: number;
+    per_sheet: number | null; sheet_min: number | null; sheet_max: number | null;
+  }>(
+    `select f.line_id::text, f.order_id::text, f.customer_po_no, f.customer_name, f.item_id::text, f.item_code,
+            f.dm_id::text as dm, coalesce(dm.product_code, dm.item_id::text) as product,
+            to_char(o.ship_by, 'YYYY-MM-DD') as ship_by, f.left_qty, f.covered, f.fg_stock,
+            f.per_sheet, f.sheet_min, f.sheet_max
+       from order_plan_lines() f
+       join sales_order o on o.id = f.order_id
+       left join device_master dm on dm.id = f.dm_id`)).map((r): QueueLine => ({
+    lineId: r.line_id, orderId: r.order_id, poNo: r.customer_po_no, customer: r.customer_name,
+    itemId: r.item_id, itemCode: r.item_code, dm: r.dm, product: r.product, shipBy: r.ship_by,
+    leftQty: r.left_qty, covered: r.covered, fgStock: r.fg_stock,
+    perSheet: r.per_sheet, sheetMin: r.sheet_min, sheetMax: r.sheet_max,
+  }));
+
+  const heldRows = await db.rows<{
+    kind: 'PLAN' | 'WO'; label: string; dm: string; product: string; start_on: string; start_min: number | null; line_ids: string[];
+  }>(
+    `select 'WO' as kind, wo.batch_no as label, wo.device_master_id::text as dm,
+            coalesce(dm.product_code, dm.item_id::text) as product,
+            to_char(coalesce((select min(pr.work_date) from process_record pr where pr.work_order_id = wo.id),
+                             timezone('Asia/Seoul', wo.issued_at)::date), 'YYYY-MM-DD') as start_on,
+            null::int as start_min,
+            coalesce((select array_agg(x.sales_order_line_id::text) from work_order_so_line x
+                       where x.work_order_id = wo.id and x.unlinked_at is null), '{}') as line_ids
+       from work_order wo join device_master dm on dm.id = wo.device_master_id
+      where wo.status in ('ISSUED', 'IN_PROCESS', 'CUT')
+     union all
+     select 'PLAN', p.label, p.device_master_id::text, coalesce(dm.product_code, dm.item_id::text),
+            to_char(p.start_on, 'YYYY-MM-DD'), p.start_min,
+            case when p.sales_order_line_id is null then '{}'::text[] else array[p.sales_order_line_id::text] end
+       from batch_plan p
+       join device_master dm on dm.id = p.device_master_id
+       left join work_order wo on wo.id = p.work_order_id
+      where p.work_order_id is null or wo.status = 'CANCELLED'`);
+
+  const inputs = await loadDmPlanInputs(db, [...lines.map((l) => l.dm ?? ''), ...heldRows.map((h) => h.dm)], cal);
+  const timelines = new Map<string, QueueTimeline>();
+  for (const [dm, v] of inputs) timelines.set(dm, { steps: v.steps, startMin: v.startMin, gapDays: v.defaultGap, tiers: v.tiers });
+  const held: QueueHeld[] = heldRows.map((h) => ({
+    kind: h.kind, label: h.label, dm: h.dm, product: h.product, startOn: h.start_on,
+    startMin: h.start_min ?? timelines.get(h.dm)?.startMin ?? firstStepMin(null), lineIds: h.line_ids,
+  }));
+  return { lines, held, result: queueOrders({ lines, held, timelines, calendar: cal, today }) };
+}
+
+/**
+ * 생산 차례에 넣은 배치를 수주 자재 셈(order_material_check)의 가상 배치로 (자재 개요). 모두 «다른 주문(OTHER)» 이다 -
+ * 이 주문(THIS)이 없으면 함수가 모든 품목을 돌려준다 (0188). 날짜를 못 센 배치는 오늘로 둔다.
+ */
+export function queueVirtualBatches(lines: QueueLine[], result: QueueResult, today: string): VirtualBatch[] {
+  const byId = new Map(lines.map((l) => [l.lineId, l]));
+  const out: VirtualBatch[] = [];
+  for (const o of result.lines) {
+    const l = byId.get(o.lineId);
+    if (!l?.dm || o.batches.length === 0) continue;
+    out.push(...virtualBatches(l.dm, l.itemId,
+      o.batches.map((b) => ({ sheets: b.sheets, units: b.units, samples: 0, startOn: b.startOn ?? today, workEndOn: b.workEndOn, lastOn: b.lastOn })),
+      'OTHER'));
   }
   return out;
 }

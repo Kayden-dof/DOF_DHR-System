@@ -3,15 +3,14 @@ import { requireUser, blocksScreen } from '@/lib/session';
 import Denied from '@/components/denied';
 import { isViewerOnly } from '@/lib/roles';
 import { withUser } from '@/lib/db';
+import { loadPurchaseForms } from '@/lib/purchase-forms-db';
 import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
 import { fmtDate, num } from '@/lib/fmt';
 import { Panel, Empty, Tag } from '@/components/ui';
-import { NewOrder, CancelOrder,
-         type OrderRow, type ItemOpt, type SupplierOpt } from './order-forms';
-import ReceiveForm, { type ItemOpt as ReceiveItemOpt,
-                      type OrderOpt } from '../receive-form';
+import { NewOrder, CancelOrder, type OrderRow } from './order-forms';
+import ReceiveForm from '../receive-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,39 +51,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
          join app_user u on u.id = po.ordered_by
         order by po.ordered_at desc, po.po_no desc
         limit 200`),
-    /*
-     * 발주할 수 있는 품목. 완제품과 원액은 사 오는 것이 아니다 - 완제품은
-     * 재단에서, 원액은 원료로 만든다 (재고 증감 화면의 원액 제조).
-     */
-    items: await db.rows<ItemOpt>(
-      `select id, code, name, usage_uom, type::text as type, default_supplier_id,
-              purchase_uom, conversion, alt_uom, alt_ratio
-         from item
-        where is_active and type not in ('FIN', 'SOLUTION') order by type, code`),
-    suppliers: await db.rows<SupplierOpt>(
-      /* 승인된 공급자가 먼저 (UI/UX 검수 2026-11-11). 전에는 status desc 라
-       * SUSPENDED · PENDING 이 맨 위에 와서 기본값으로 골라졌다 */
-      `select id, name, status from supplier order by (status = 'APPROVED') desc, name`),
-    /*
-     * 입고 폼이 쓰는 품목 정보는 발주 폼이 쓰는 것과 다르다 - 구매 단위와
-     * 환산율이 필요하다. 폼을 복제하지 않는 대신 자료를 한 벌 더 읽는다.
-     *
-     * 원액은 뺀다. 입고하지 않고 만드는 것이라, 고를 수 없는 것은 보이지
-     * 않는다 (자재 로트 화면의 입고 등록과 같다).
-     */
-    receiveItems: await db.rows<ReceiveItemOpt>(
-      `select id, code, name, type::text as type, purchase_uom, usage_uom, conversion,
-              shelf_life_months
-         from item where is_active and type <> 'SOLUTION' order by type, code`),
-    receiveOrders: await db.rows<OrderOpt>(
-      `select id, po_no, item_id, supplier_id, qty, unit_price,
-              po_received(id) as received
-         from purchase_order where status = 'ORDERED' order by ordered_at desc`),
+    /* 발주 · 입고 창의 자료 - 자재 개요와 같은 질의 (lib/purchase-forms-db.ts) */
+    ...(await loadPurchaseForms(db)),
     alerts: await db.rows<{ id: string; code: string; name: string; usage_uom: string;
       on_hand: string; on_order: string; min_stock: string; lead_days: number | null }>(
       `select id, code, name, usage_uom, on_hand, on_order, min_stock, lead_days
          from v_reorder_alert order by code`),
-    today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
   }));
 
   /*
