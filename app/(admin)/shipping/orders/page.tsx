@@ -60,6 +60,7 @@ export default async function SalesOrdersPage() {
               coalesce((
                 select json_agg(json_build_object(
                          'id', l.id, 'code', i.code, 'name', i.name, 'qty', l.qty, 'unit_price', l.unit_price,
+                         'free_qty', l.free_qty,
                          'shipped', so_line_shipped(l.id), 'left', so_line_left(l.id),
                          'cancelled', l.cancelled_at is not null,
                          'batches', (select string_agg(wo.batch_no, ', ' order by wo.batch_no)
@@ -235,6 +236,7 @@ function OrderCard({ o, viewer, models }: { o: OrderRow; viewer: boolean; models
               <th className="th">형명</th>
               <th className="th text-right">주문</th>
               <th className="th text-right">개당 단가</th>
+              <th className="th text-right">금액</th>
               <th className="th text-right">출고</th>
               <th className="th text-right">남음</th>
               <th className="th">배치</th>
@@ -254,9 +256,17 @@ function OrderCard({ o, viewer, models }: { o: OrderRow; viewer: boolean; models
                   </div>
                   <div className="text-xs text-faint">{l.name}</div>
                 </td>
-                <td className="td tnum text-right">{l.qty.toLocaleString()}</td>
+                <td className="td tnum text-right">
+                  {l.qty.toLocaleString()}
+                  {l.free_qty > 0 && <div className="text-xs text-faint">무상 {l.free_qty.toLocaleString()}</div>}
+                </td>
                 <td className="td tnum text-right">
                   {l.unit_price == null ? <span className="text-faint">-</span> : `${Number(l.unit_price).toLocaleString()}원`}
+                </td>
+                {/* 금액 = (주문 - 무상) x 개당 단가 (0191) */}
+                <td className="td tnum text-right">
+                  {l.unit_price == null ? <span className="text-faint">-</span>
+                    : `${Math.round((l.qty - l.free_qty) * Number(l.unit_price)).toLocaleString()}원`}
                 </td>
                 <td className="td tnum text-right">{l.shipped.toLocaleString()}</td>
                 <td className={`td tnum text-right font-semibold ${l.left < 0 ? 'text-warn' : ''}`}>

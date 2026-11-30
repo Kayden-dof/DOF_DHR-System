@@ -635,4 +635,46 @@ export default [
   },
 },
 
+{
+  id: 'SF-01', expect: '통과',
+  name: '무상 수량은 금액에서 빠진다 - 출고 금액은 줄에 고르게 나눈 단가로, 판매 단가도 같이 (0191 · 사용자 2026-11-30)',
+  async run(t) {
+    const m = await master(t);
+    const { lines } = await order(t, m, { po: 'SF01', lines: [['PD05050510', 30]] });
+    const line = lines.PD05050510;
+    /* 30개 가운데 10개가 초기 지원 무상 - 받는 돈은 20 x 3,000 = 60,000 */
+    await t.rows(`update sales_order_line set unit_price = 3000, free_qty = 10 where id = $1`, [line]);
+    const month = `date_trunc('month', current_date)::date`;
+    const revenue = () => t.val(
+      `select coalesce((select revenue from v_board_money where month = ${month}), 0)::numeric::text`);
+    const before = Number(await revenue());
+
+    const { lot } = await readyLot(t, m, { qty: 30 });
+    await ship(t, m, lot, line, 15);
+    t.eq(Number(await revenue()) - before, 30000, '절반이 나가면 받을 돈의 절반 (15 x 3,000 x 20/30)');
+    await ship(t, m, lot, line, 15);
+    t.eq(Number(await revenue()) - before, 60000, '다 나가면 (주문 - 무상) x 단가');
+    t.eq(await t.val(`select so_line_left($1)`, [line]), 0, '무상분도 출고할 수량에 든다');
+
+    const sp = await t.one(`select unit_price::numeric::text as p, qty from v_sales_price
+                             where item_id = (select id from item where code = 'PD05050510')`);
+    t.eq([Number(sp.p), sp.qty], [2000, 30], '판매 단가는 무상분까지 나눈 개당 값');
+  },
+},
+
+{
+  id: 'SF-02', expect: '거부',
+  name: '무상 수량은 0 이상 · 주문 수량 이하 (0191)',
+  async run(t) {
+    const m = await master(t);
+    const { lines } = await order(t, m, { po: 'SF02', lines: [['PD05050510', 5]] });
+    t.eq(await t.val(`select free_qty from sales_order_line where id = $1`, [lines.PD05050510]), 0, '적지 않으면 0');
+    await t.resolves(() => t.rows(`update sales_order_line set free_qty = 5 where id = $1`, [lines.PD05050510]));
+    await t.rejects(() => t.rows(`update sales_order_line set free_qty = 6 where id = $1`, [lines.PD05050510]),
+      { code: '23514' });
+    await t.rejects(() => t.rows(`update sales_order_line set free_qty = -1 where id = $1`, [lines.PD05050510]),
+      { code: '23514' });
+  },
+},
+
 ];

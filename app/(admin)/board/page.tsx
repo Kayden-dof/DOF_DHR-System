@@ -204,7 +204,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
     /* 이번 달 출고 금액의 내역. 출고 한 건마다 주문 줄 단가로 */
     monthShip: await db.rows<{ day: string; lot_no: string; customer: string; qty: number; won: string | null }>(
       `select sh.shipped_at::text as day, pl.lot_no, sh.customer_name as customer, sh.qty,
-              round(sh.qty * l.unit_price)::text as won
+              round(sh.qty * l.unit_price * (l.qty - l.free_qty) / l.qty)::text as won
          from shipment sh
          join product_lot pl on pl.id = sh.product_lot_id
          left join sales_order_line l on l.id = sh.sales_order_line_id
@@ -604,7 +604,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
         )}
         <div className="border-t border-line-soft bg-canvas px-4 py-3">
           <dl className="grid gap-x-6 gap-y-1.5 text-xs leading-relaxed sm:grid-cols-2">
-            <Def term="출고 금액">출고한 달에 잡습니다. 출고 수량에 주문 줄 단가를 곱한 값입니다. 입금과는 다릅니다.</Def>
+            <Def term="출고 금액">출고한 달에 잡습니다. 출고 수량에 주문 줄 단가를 곱한 값입니다. 무상 수량은 금액에서 뺍니다 (줄에 고르게 나눔). 입금과는 다릅니다.</Def>
             <Def term="출고분 원가">그 출고 제품의 원가입니다. 제품 로트의 개당 원가에 출고 수량을 곱합니다.</Def>
             <Def term="원가율">출고분 원가를 출고 금액으로 나눈 값입니다.</Def>
             <Def term="생산 투입 자재">그 달 제조번호가 붙은 제품에 들어간 자재 원가입니다.</Def>

@@ -36,6 +36,8 @@ export interface LineRow {
   id: string; code: string; name: string; qty: number; shipped: number; left: number; cancelled: boolean;
   /** 개당 단가 (원 · VAT 별도 · 0178) */
   unit_price: number | null;
+  /** 주문 수량 가운데 값을 받지 않는 수량 - 초기 지원 덤 같은 것 (0191). 금액 = (qty - free_qty) x 단가 */
+  free_qty: number;
 }
 
 /* 면적 x cm² 단가. 둘 중 하나라도 없으면 채우지 않는다 */
@@ -88,7 +90,7 @@ function LineInput({ k, models, rate, contract, onRemove }: {
    * 어긋났다. 좁은 화면(한 줄 한 칸)에서는 글이 형명 칸 바로 밑에 그대로 선다.
    */
   return (
-    <div className="grid items-end gap-2 sm:grid-cols-[12rem_1fr_7rem_9rem_auto]">
+    <div className="grid items-end gap-2 sm:grid-cols-[12rem_1fr_7rem_6rem_9rem_auto]">
       <div>
         <label className="label" htmlFor={`${uid}-find`}>형명 · UDI</label>
         <input id={`${uid}-find`} value={find} onChange={(e) => setFind(e.target.value)} autoComplete="off"
@@ -115,6 +117,11 @@ function LineInput({ k, models, rate, contract, onRemove }: {
       <div>
         <label className="label" htmlFor={`${uid}-qty`}>수량</label>
         <input id={`${uid}-qty`} name={`line_qty_${k}`} type="number" min="1" step="1" className="input tnum" />
+      </div>
+      <div>
+        <label className="label" htmlFor={`${uid}-free`}>무상</label>
+        <input id={`${uid}-free`} name={`line_free_${k}`} type="number" min="0" step="1" placeholder="0"
+               className="input tnum" />
       </div>
       <div>
         <label className="label" htmlFor={`${uid}-price`}>개당 단가 (원)</label>
@@ -464,10 +471,10 @@ export function EditOrder({ order, lines, models }: { order: OrderHead; lines: L
               <input id={`${uid}-note`} name="note" defaultValue={order.note} className="input" />
             </div>
           </div>
-          <h3 className="mb-2 mt-5 text-sm font-semibold text-ink">형명 줄 수량 · 개당 단가 (원 · VAT 별도)</h3>
+          <h3 className="mb-2 mt-5 text-sm font-semibold text-ink">형명 줄 수량 · 무상 · 개당 단가 (원 · VAT 별도)</h3>
           <div className="space-y-2">
             {lines.filter((l) => !l.cancelled).map((l) => (
-              <div key={l.id} className="grid items-center gap-2 sm:grid-cols-[1fr_7rem_9rem]">
+              <div key={l.id} className="grid items-center gap-2 sm:grid-cols-[1fr_7rem_7rem_9rem]">
                 <label htmlFor={`${uid}-${l.id}`} className="text-sm">
                   <span className="font-mono">{l.code}</span> · {l.name}
                   {l.shipped > 0 && <span className="ml-2 text-xs text-muted">출고 {num(l.shipped)}</span>}
@@ -479,6 +486,8 @@ export function EditOrder({ order, lines, models }: { order: OrderHead; lines: L
                 <input id={`${uid}-${l.id}`} name={`qty_${l.id}`} type="number"
                        min={Math.min(l.qty, Math.max(1, l.shipped))} step="1"
                        required defaultValue={l.qty} className="input tnum" />
+                <input name={`free_${l.id}`} type="number" min="0" step="1" aria-label={`${l.code} 무상 수량`}
+                       defaultValue={l.free_qty} placeholder="무상" className="input tnum" />
                 <input name={`price_${l.id}`} inputMode="numeric" autoComplete="off" aria-label={`${l.code} 개당 단가`}
                        defaultValue={l.unit_price ?? ''} placeholder="단가" className="input tnum" />
               </div>

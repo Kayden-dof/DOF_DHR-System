@@ -39,9 +39,21 @@ function price(v: FormDataEntryValue | null): number | null {
   return n;
 }
 
-type NewLine = { item: string; qty: number; price: number | null };
+type NewLine = { item: string; qty: number; price: number | null; free: number };
 
-/** 폼의 새 형명 줄 (line_item_<n> · line_qty_<n> · line_price_<n>). 형명을 고르지 않은 줄은 건너뛴다 */
+/*
+ * 무상 수량 (0191 · 사용자 2026-11-30 «무상 수량 칸»). 주문 수량 가운데 값을 받지 않는 수량 - 초기 지원 덤 같은 것.
+ * 비우면 0. 만들고 내보낼 수량은 그대로 주문 수량이고 금액만 (주문 - 무상) x 단가가 된다.
+ */
+function freeQty(v: FormDataEntryValue | null, qty: number): number {
+  const s = String(v ?? '').trim();
+  if (s === '') return 0;
+  const n = Number(s);
+  if (!Number.isInteger(n) || n < 0 || n > qty) throw new Error('무상 수량은 0 이상, 주문 수량 이하의 정수로 적으십시오');
+  return n;
+}
+
+/** 폼의 새 형명 줄 (line_item_<n> · line_qty_<n> · line_free_<n> · line_price_<n>). 형명을 고르지 않은 줄은 건너뛴다 */
 function newLines(form: FormData): NewLine[] {
   const out: NewLine[] = [];
   for (const [k, v] of form.entries()) {
@@ -56,7 +68,8 @@ function newLines(form: FormData): NewLine[] {
     }
     const qty = Number(form.get(`line_qty_${m[1]}`) ?? 0);
     if (!Number.isInteger(qty) || qty <= 0) throw new Error('형명 줄의 수량은 1 이상의 정수로 적으십시오');
-    out.push({ item: String(v), qty, price: price(form.get(`line_price_${m[1]}`)) });
+    out.push({ item: String(v), qty, price: price(form.get(`line_price_${m[1]}`)),
+               free: freeQty(form.get(`line_free_${m[1]}`), qty) });
   }
   return out;
 }
@@ -67,8 +80,8 @@ async function addLines(db: Db, orderId: string, lines: NewLine[]) {
   for (const l of lines) {
     seq += 1;
     await db.rows(
-      `insert into sales_order_line (sales_order_id, item_id, qty, seq, unit_price) values ($1,$2,$3,$4,$5)`,
-      [orderId, l.item, l.qty, seq, l.price]);
+      `insert into sales_order_line (sales_order_id, item_id, qty, seq, unit_price, free_qty) values ($1,$2,$3,$4,$5,$6)`,
+      [orderId, l.item, l.qty, seq, l.price, l.free]);
   }
 }
 
@@ -119,14 +132,22 @@ export async function updateOrder(_p: FormState, form: FormData): Promise<FormSt
         [id, po, String(form.get('ordered_on') ?? ''), txt(form.get('ship_to')),
          txt(form.get('due_on')), String(form.get('note') ?? '').trim(), txt(form.get('ship_by'))]);
       if (n.length === 0) throw new Error('취소된 주문은 고칠 수 없습니다');
+      /*
+       * 수량과 무상 수량(0191)은 한 UPDATE 로 같이 고친다 - 따로 고치면 «무상 <= 주문» 제약이 중간에 걸린다
+       * (1,100 · 무상 100 을 50 · 무상 0 으로 줄일 때). 바뀐 줄만 고친다.
+       */
       for (const [k, v] of form.entries()) {
         const m = k.match(/^qty_(.+)$/);
         if (!m) continue;
         const qty = Number(v);
         if (!Number.isInteger(qty) || qty <= 0) throw new Error('주문 수량은 1 이상의 정수로 적으십시오');
+        /* 무상 칸이 없는 창(배포 전에 열어 둔 창)이면 지금 값을 둔다 - 0 으로 지우지 않게 */
+        const free = form.has(`free_${m[1]}`) ? freeQty(form.get(`free_${m[1]}`), qty) : null;
         await db.rows(
-          `update sales_order_line set qty = $3
-            where id = $1 and sales_order_id = $2 and qty <> $3 and cancelled_at is null`, [m[1], id, qty]);
+          `update sales_order_line set qty = $3, free_qty = coalesce($4::int, free_qty)
+            where id = $1 and sales_order_id = $2 and (qty <> $3 or free_qty <> coalesce($4::int, free_qty))
+              and cancelled_at is null`,
+          [m[1], id, qty, free]);
       }
       /* 줄 단가 (0178). 바뀐 줄만 고친다 - 감사추적에 손댄 줄만 남게 */
       for (const [k, v] of form.entries()) {
