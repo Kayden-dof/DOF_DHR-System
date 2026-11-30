@@ -826,6 +826,35 @@ export default [
 },
 
 {
+  id: 'OP-11', expect: '통과',
+  name: '수주 자재 셈 - 이 주문 배치가 없으면 일정의 계획이 쓰는 품목을 모두 돌려준다 (0188 · 자재 개요)',
+  async run(t) {
+    const m = await master(t);
+    await withScheme(t, async () => {
+      const old = await putInForce(t, m);
+      const mine = { plans: [], lines: [], wos: [], lots: [] };
+      try {
+        const p = await plan(t, m, { sheets: 5 });
+        mine.plans.push(p);
+        const planItems = await t.val(
+          `select count(distinct n.item_id)::int from material_needs(current_date, current_date + 365) n
+             join item i on i.id = n.item_id
+            where n.source = 'PLAN' and n.source_id = $1 and i.is_active`, [p]);
+        t.ok(planItems > 0, '계획이 쓰는 품목이 있다');
+        const all = await t.val(`select count(distinct item_id)::int from order_material_check('[]'::jsonb)`);
+        t.ok(all >= planItems, `이 주문 배치 없이 부르면 계획의 품목이 다 든다 (${all} >= ${planItems})`);
+        const { code } = await pickCode(t, m);
+        const it = await item(t, code);
+        const mineOnly = await t.val(`select count(*)::int from order_material_check($1::jsonb)`,
+          [JSON.stringify([{ dm: m.dm, item: it, sheets: 1, n: 1, kind: 'THIS' }])]);
+        const allRows = await t.val(`select count(*)::int from order_material_check('[]'::jsonb)`);
+        t.ok(mineOnly > 0 && mineOnly <= allRows, `이 주문 배치를 넘기면 그 배치가 쓰는 품목만 (${mineOnly} <= ${allRows})`);
+      } finally { await tidy(t, m, mine); await restoreDm(t, m, old); }
+    });
+  },
+},
+
+{
   id: 'OP-00', expect: '거부',
   name: '원료 품목 칸에는 원료(RAW) 품목만',
   async run(t) {
