@@ -200,6 +200,21 @@ export default [
 },
 
 {
+  id: 'FI-07', expect: '통과',
+  name: '안 잠긴 일차의 강제 투입은 forced 가 아니다 - 그날 처음 뽑는 기록서에 든다 (0194 · 정밀 점검 H)',
+  async run(t) {
+    const m = await master(t);
+    const s = await setup(t, m);
+    const id = (await force(t, s.mgr, s.pr, s.lot, 0.8))[0].id;
+    t.eq(await t.val(`select forced from material_issue where id = $1`, [id]), false, '안 잠긴 일차는 forced 아님');
+    t.eq(await t.val(
+      `select before_close from record_correction where process_record_id = $1 and field = 'material_issue'`, [s.pr]),
+      true, '정정 내역은 마감 전');
+    t.eq(await left(t, s.lot), 4.2, '재고에서 빠진다');
+  },
+},
+
+{
   id: 'FI-05', expect: '확인',
   name: '강제 투입은 인쇄 자료에 들지 않는다 (dayRecordPayload 질의에서 forced 를 뺀다)',
   async run(t) {

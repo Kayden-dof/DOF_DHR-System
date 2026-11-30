@@ -45,6 +45,8 @@ export interface Op {
          basis: string; required: string | null;
          /** 작업표준서가 범위로 준 양의 위쪽 끝 (0128). 범위가 아니면 required 와 같다 */
          required_max?: string | null;
+         /** 개당 자재의 개당 수량 (0194). 기록 안에서는 이 값 x 그 기록의 개수(units) */
+         per_unit?: string | number | null;
          /** 거짓이면 로트 없이 쓰는 소모품. 투입을 적지 않고 로트 칸은 공란이다 (0129) */
          lot_tracked?: boolean;
          /** 원액(20X PBS). 재고가 없으면 투입 화면에서 만든다 (사용자 2026-11-25) */
@@ -76,6 +78,8 @@ export interface Rec {
   product_lot_id: string | null; product_lot_no: string | null;
   started_at: Date | null; ended_at: Date | null;
   equipment_id: string | null; rework_qty: number | null; no_material_reason: string | null;
+  /** 이 기록의 개당 자재 개수 (0194 expected_units) */
+  units?: number | null;
   /** 이 기록에 쓴 설비 (대장 참조). 첫 설비 · 둘째부터 (0133) */
   equipment_ref?: string | null; extra_equipment_refs?: string[] | null;
   worker_id: string; worker_name: string;
@@ -1531,7 +1535,11 @@ function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarnDays }:
   const pool = all ? lots : listed;
   const lot = pool.find((l) => l.id === lotId);
   const bom = op.bom.find((b) => b.item_id === lot?.item_id);
-  const need = bom?.required ? Number(bom.required) : null;
+  /* 개당 자재는 이 기록의 개수로 (0194 expected_units). 공정 단위 값(required)은 그 배치의 개수다 */
+  const reqOf = (b: Op['bom'][number]): string | null =>
+    b.per_unit != null && rec.units != null ? String(Number(b.per_unit) * rec.units) : b.required;
+  const needRaw = bom ? reqOf(bom) : null;
+  const need = needRaw ? Number(needRaw) : null;
 
   /*
    * 이 공정에 무엇이 들어가는지 먼저 보인다 (사용자 요청 2026-09-01).
@@ -1569,11 +1577,11 @@ function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarnDays }:
                 <span className="ml-1.5 font-mono text-xs text-faint">{b.item_code}</span>
               </span>
               <span className="shrink-0 text-xs tnum">
-                {b.required !== null && b.required !== undefined && (
+                {reqOf(b) !== null && reqOf(b) !== undefined && (
                   <span className="text-muted">
-                    예상 {num(b.required)}
-                    {b.required_max != null && Number(b.required_max) > Number(b.required)
-                      ? `~${num(b.required_max)}` : ''} {b.usage_uom}{altSuffix(b.required, b)}
+                    예상 {num(reqOf(b))}
+                    {b.per_unit == null && b.required_max != null && Number(b.required_max) > Number(b.required)
+                      ? `~${num(b.required_max)}` : ''} {b.usage_uom}{altSuffix(reqOf(b), b)}
                   </span>
                 )}
                 {noLot ? (

@@ -352,6 +352,18 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
 
       <div ref={wrap} className="flex-1 overflow-auto px-2 py-3">
         {sheet.solutionCheck && sheet.solutionCheck.length > 0 && <SolutionCheckPanel rows={sheet.solutionCheck} />}
+        {sheet.unissued && sheet.unissued.length > 0 && (
+          <p className="mx-auto mb-3 max-w-3xl rounded-md border border-warn/40 bg-warn-bg px-3 py-2 text-sm leading-relaxed text-ink">
+            기록서에 적은{' '}
+            {sheet.unissued.map((u, i) => (
+              <span key={u.lot_no}>
+                {i > 0 && ' · '}<b>{u.item_name}</b> <span className="font-mono">{u.lot_no}</span>
+              </span>
+            ))}
+            {' '}이(가) 이 공정의 투입에 없습니다. 재고에서 빼려면 «자재 기록» 으로 투입을 남기십시오.
+            일차가 잠겼으면 생산관리자가 배치 화면의 «투입 더하기» 로 넣습니다.
+          </p>
+        )}
         {ro ? (
           <p className="mb-2 px-1 text-sm text-muted">
             {sheet.linked ? (

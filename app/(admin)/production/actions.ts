@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { withActor, dbMessage } from '@/lib/db';
 import { requireUser, hasRole } from '@/lib/session';
 import { PL_MANUAL_STATUS, type FormState } from '@/lib/forms';
-import { batchNoExample } from '@/lib/kst';
+import { batchNoExample, kstStamp } from '@/lib/kst';
 
 async function mgr() {
   const user = await requireUser();
@@ -40,9 +40,9 @@ const bump = (id?: string) => {
    (myRecords), 남의 것을 마감하는 자리는 배치 화면이다.
 
    ── 판정하지 않는다 ────────────────────────────────────────────────────
-   무엇이 옳은 종료 시각인지 정하지 않는다. `complete_process` 가 하던 대로
-   지금 시각을 찍을 뿐이고, **누가 왜 대신 찍었는지**가 감사추적에 남는다
-   (audit_log.reason · 0061). 사유는 비워 둘 수 없다.
+   무엇이 옳은 종료 시각인지 정하지 않는다. 현장 마감과 같이 사람이 적은 종료 일시로
+   `complete_process_at` 을 부르고(끝난 날의 일차로 옮김 · 0148), **누가 왜 대신 찍었는지**가
+   감사추적에 남는다 (audit_log.reason · 0061). 사유는 비워 둘 수 없다 (0194 · 전에는 지금 시각).
 --------------------------------------------------------------------------- */
 export async function endRecordForWorker(_p: FormState, form: FormData): Promise<FormState> {
   try {
@@ -51,20 +51,39 @@ export async function endRecordForWorker(_p: FormState, form: FormData): Promise
     const wo = String(form.get('work_order_id') ?? '');
     const why = txt(form.get('reason'));
     const noMat = txt(form.get('no_material_reason'));
+    /* 종료 일시 · 재포장은 현장 마감과 같이 받는다 (0194 · 정밀 점검 H - 전에는 지금 시각 · 일차 그대로) */
+    const endRaw = String(form.get('ended_at') ?? '').trim();
+    const ended = endRaw ? kstStamp(endRaw) : null;
+    const rework = String(form.get('rework_qty') ?? '').trim();
 
     if (!pr) return { error: '어느 기록인지 알 수 없습니다' };
     if (!why) return { error: '왜 대신 마감하는지 적으십시오' };
+    if (endRaw && !ended) return { error: '종료 일시를 다시 적으십시오' };
+    if (rework && (!Number.isInteger(Number(rework)) || Number(rework) < 0)) {
+      return { error: '재포장 수량은 0 이상의 정수로 적으십시오' };
+    }
 
-    await withActor(me.id, async (db) => {
+    const moved = await withActor(me.id, async (db) => {
+      const before = await db.val<number>(`select day_no from process_record where id = $1`, [pr]);
       if (noMat) {
         await db.rows(`update process_record set no_material_reason = $2 where id = $1`,
                       [pr, noMat]);
       }
-      await db.rows(`select complete_process($1)`, [pr]);
+      if (rework) {
+        await db.rows(`update process_record set rework_qty = $2 where id = $1`, [pr, Number(rework)]);
+      }
+      await db.rows(`select complete_process_at($1, $2::timestamptz)`, [pr, ended]);
+      const after = await db.val<number>(`select day_no from process_record where id = $1`, [pr]);
+      return { from: before, to: after };
     }, { reason: `대신 마감 · ${why}` });
 
     bump(wo);
-    return { ok: true, message: '공정을 마감했습니다. 누가 왜 대신 마감했는지 감사추적에 남았습니다.' };
+    return {
+      ok: true,
+      message: '공정을 마감했습니다.'
+        + (moved.to && moved.from && moved.to !== moved.from ? ` 끝난 날에 맞춰 ${moved.to}일차로 옮겼습니다.` : '')
+        + ' 누가 왜 대신 마감했는지 감사추적에 남았습니다.',
+    };
   } catch (e) {
     return { error: dbMessage(e) };
   }

@@ -106,6 +106,8 @@ export interface BrSheet {
   printed?: string[];
   /** 원액 제조 때 차감한 원료와 PBS 제조기록서에 적은 부여로트번호 · 결과를 품목마다 견준 것 */
   solutionCheck?: SolutionCheckRow[];
+  /** 기록서에 적었는데 이 기록의 투입에 없는 자재 로트 (0194 br_unissued_lots · 정밀 점검 H) */
+  unissued?: { lot_no: string; item_name: string }[];
 }
 
 interface FormRow { id: string; doc_no: string; title: string | null; form: BrForm }
@@ -496,6 +498,8 @@ export async function brSheet(db: Db, recordId: string, docId?: string | null): 
     linked: at > 0 && !!sol, solutionLot: sol?.info.lot_no ?? null, solutionLotId: sol?.lotId ?? null,
     cut: mainFilled.cut,
     solutionCheck: check,
+    unissued: await db.rows<{ lot_no: string; item_name: string }>(
+      `select lot_no, item_name from br_unissued_lots($1) order by lot_no`, [recordId]),
   };
 }
 

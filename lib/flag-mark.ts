@@ -15,6 +15,7 @@ export interface FlagRow { kind: string; detail: string; day_no: number | null; 
  *   (시스템 시작 · 종료 시각으로 짚던 시각 모순 · 종료 미기입은 0156 에서 뺐다 - 적힌 기록의 문제만)
  *   참조 불일치   그 로트가 적힌 칸
  *   기한 경과     그 로트가 적힌 칸 (유효기한이 지난 자재. 설비 밸리데이션 기한은 0162 에서 뺐다)
+ *   기록서 ≠ 투입 그 로트가 적힌 칸 (기록서에 적었는데 투입이 없는 로트 · 0194)
  */
 const OP = /[A-Z]{2,}-[A-Z0-9]+-\d+/g;
 const squash = (s?: string) => (s ?? '').replace(/[\s()·]/g, '').toLowerCase();
@@ -39,7 +40,7 @@ export function markFlags(pages: FormPage[], opCode: string, flags: FlagRow[]): 
         && (squash(c.lb).includes(name) || name.includes(squash(c.lb).split('결과')[0] || '\u0000'));
     } else if (f.kind === '기입 누락') {
       pick = (c) => c.k === 'lot' && (!c.v || c.v === '-');
-    } else if (f.kind === '참조 불일치' || f.kind === '기한 경과') {
+    } else if (f.kind === '참조 불일치' || f.kind === '기한 경과' || f.kind === '기록서 ≠ 투입') {
       pick = (c) => !!f.ref && (c.t ?? '').includes(f.ref);
     }
     if (!pick) continue;

@@ -75,8 +75,10 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
                     'basis', b.basis::text, 'lot_tracked', ci.lot_tracked,
                     /* 원액(20X PBS) - 재고가 없으면 투입 화면에서 만든다 (사용자 2026-11-25) */
                     'solution', ci.type = 'SOLUTION', 'shelf_life_months', ci.shelf_life_months,
-                    'required', required_qty(o.id, b.component_item_id, $2, 0),
-                    'required_max', required_qty_max(o.id, b.component_item_id, $2))
+                    /* 개당 자재의 개수는 expected_units 한 곳 (0194) - 공정 단위로는 그 배치의 개수 */
+                    'required', required_qty(o.id, b.component_item_id, $2, expected_units($4::uuid)),
+                    'required_max', required_qty_max(o.id, b.component_item_id, $2),
+                    'per_unit', case when b.basis = 'PER_UNIT' then b.qty_per_unit end)
                     order by ci.code)
                     from dmr_bom b join item ci on ci.id = b.component_item_id
                    where b.operation_id = o.id), '[]'::json) as bom,
@@ -121,12 +123,14 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
                    where li.print_op_code = o.code and li.is_active), '[]'::json) as label_items
            from dmr_operation o
           where o.device_master_id = $1 order by o.seq`,
-        [wo.device_master_id, wo.sheet_count, user.id]),
+        [wo.device_master_id, wo.sheet_count, user.id, wo.id]),
       records: await db.rows<Rec>(
         `select pr.id, pr.operation_id, pr.day_no, pr.attempt, pr.product_lot_id,
                 pr.work_date::text as work_date,
                 pl.lot_no as product_lot_no, pr.started_at, pr.ended_at,
                 pr.equipment_id, pr.rework_qty, pr.no_material_reason, pr.worker_id,
+                /* 이 기록의 개당 자재 개수 (0194 expected_units - 제품 로트면 생산 + 재포장) */
+                expected_units(pr.work_order_id, pr.product_lot_id, pr.rework_qty) as units,
                 pr.equipment_ref, pr.extra_equipment_refs,
                 u.full_name as worker_name,
                 coalesce((

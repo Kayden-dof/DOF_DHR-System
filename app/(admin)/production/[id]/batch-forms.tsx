@@ -16,6 +16,7 @@ import {
 } from '../actions';
 import { fixRecord } from '@/app/(work)/work/actions';
 import { num, chem } from '@/lib/fmt';
+import { nowLocalKST } from '@/lib/kst';
 
 export interface LotRow {
   id: string; lot_no: string; item_code: string; item_name: string;
@@ -804,12 +805,16 @@ export function RetrieveForm({ id, woId, label }: { id: string; woId: string; la
    왜 대신 마감하는지를 반드시 받는다. 그 문장이 audit_log.reason 에 남아
    나중에 "이 종료 시각은 누가 찍었나" 에 답한다.
 --------------------------------------------------------------------------- */
-export function EndForWorkerForm({ recordId, woId, label }: {
+export function EndForWorkerForm({ recordId, woId, label, takesRework = false }: {
   recordId: string; woId: string; label: string;
+  /** 재포장 수량을 받는 공정 (현장 마감과 같다) */
+  takesRework?: boolean;
 }) {
   const uid = useId();
   const [state, action, pending] = useActionState<FormState, FormData>(endRecordForWorker, {});
   const { open, setOpen } = useDialog(state);
+  /* 종료 일시는 현장 마감과 같이 사람이 적는다 (0194 · 정밀 점검 H). 처음 값은 연 때의 지금 */
+  const [now] = useState(() => nowLocalKST());
 
   return (
     <>
@@ -821,10 +826,23 @@ export function EndForWorkerForm({ recordId, woId, label }: {
         <form action={action} className="space-y-3">
           <input type="hidden" name="process_record_id" value={recordId} />
           <input type="hidden" name="work_order_id" value={woId} />
-          <Caution>
-            종료 시각은 <b>지금</b>으로 찍힙니다. 실제로 끝난 시각이 아니라면
-            그 사실을 아래 사유에 적으십시오.
-          </Caution>
+          <div>
+            <label className="label" htmlFor={`${uid}-end`}>종료 일시</label>
+            <input id={`${uid}-end`} name="ended_at" type="datetime-local" required
+                   defaultValue={now} max={now} className="input tnum" />
+            <p className="mt-1 text-xs leading-relaxed text-faint">
+              제조기록서에 적힌 종료 일시를 넣습니다. 끝난 날이 작업일보다 뒤면 현장 마감처럼 그 날의 일차로 옮깁니다.
+            </p>
+          </div>
+          {takesRework && (
+            <div>
+              <label className="label" htmlFor={`${uid}-rework`}>
+                재포장 수량 <span className="text-faint">(없으면 비워 둡니다)</span>
+              </label>
+              <input id={`${uid}-rework`} name="rework_qty" type="number" min={0} step={1}
+                     className="input tnum" />
+            </div>
+          )}
           <div>
             <label className="label" htmlFor={`${uid}-reason`}>왜 대신 마감하는가</label>
             <input id={`${uid}-reason`} name="reason" required autoComplete="off"

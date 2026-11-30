@@ -76,6 +76,8 @@ interface PrintRow {
 interface RecRow {
   id: string; day_no: number; work_date: string; attempt: number;
   operation_code: string; operation_name: string; after_cutting: boolean;
+  /** 재포장 수량을 받는 공정 - 대신 마감 창에 칸을 낸다 (0194) */
+  takes_rework: boolean;
   worker_name: string; rotation_name: string | null;
   /** 기록한 작업자 - 확인해 볼 항목에서 그 일차 기록서를 여는 데 쓴다 */
   worker_id: string;
@@ -181,7 +183,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           order by pr.day_no, u.full_name`, [id]),
       records: await db.rows<RecRow>(
         `select pr.id, pr.day_no, pr.work_date::text as work_date, pr.attempt,
-                o.code as operation_code, o.name as operation_name, o.after_cutting,
+                o.code as operation_code, o.name as operation_name, o.after_cutting, o.takes_rework,
                 u.full_name as worker_name, ru.full_name as rotation_name, pr.worker_id,
                 pr.started_at, pr.ended_at, pr.equipment_id, pr.rework_qty,
                 pr.no_material_reason, pl.lot_no as product_lot_no,
@@ -774,7 +776,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                         */}
                       {!r.ended_at && !readOnly && (
                         <EndForWorkerForm
-                          recordId={r.id} woId={wo.id}
+                          recordId={r.id} woId={wo.id} takesRework={r.takes_rework}
                           label={`${r.day_no}일차 · ${chem(r.operation_name)} · ${r.worker_name}`} />
                       )}
                     </td>
