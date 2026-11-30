@@ -7,6 +7,7 @@ import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
 import { Panel, Empty, Tag } from '@/components/ui';
 import { todayKST, daysUntilKST } from '@/lib/kst';
+import { bandLabel } from '@/lib/fmt';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,16 +24,6 @@ interface ShortRow {
 interface NeedRow {
   item_id: string; band: string | null; need_on: string; qty: string | null;
   unit_known: boolean; source: string; source_id: string | null; source_label: string;
-}
-
-/* 두께 구간 코드를 사람이 읽는 말로. 0510 → 0.5~1.0mm */
-function bandLabel(band: string | null) {
-  if (!band) return '구간 미정';
-  if (/^\d{4}$/.test(band)) {
-    const a = Number(band.slice(0, 2)) / 10, b = Number(band.slice(2)) / 10;
-    return `${a.toFixed(1)}~${b.toFixed(1)}mm`;
-  }
-  return band;
 }
 
 const num = (v: string | number | null | undefined) => Number(v ?? 0);

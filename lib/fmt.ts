@@ -64,3 +64,13 @@ export function num(v: number | string | null | undefined): string {
   if (!Number.isFinite(n)) return String(v);
   return n.toLocaleString('ko-KR', { maximumFractionDigits: 6 });
 }
+
+/* 원료 두께 구간 코드를 사람이 읽는 말로. 0510 → 0.5~1.0mm (자재 › 소요 · 부족 · 수주의 모자라는 자재) */
+export function bandLabel(band: string | null | undefined): string {
+  if (!band) return '구간 미정';
+  if (/^\d{4}$/.test(band)) {
+    const a = Number(band.slice(0, 2)) / 10, b = Number(band.slice(2)) / 10;
+    return `${a.toFixed(1)}~${b.toFixed(1)}mm`;
+  }
+  return band;
+}

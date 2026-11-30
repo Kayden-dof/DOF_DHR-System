@@ -2,11 +2,13 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import type { FormState } from '@/lib/forms';
-import { Msg } from '@/components/ui';
+import { Msg, Tag } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
 import { findModel } from '@/lib/model-find';
-import { createOrder, updateOrder, cancelOrder, cancelLine, saveCustomer, estimateShipBy, type ShipByEstimate } from './actions';
-import { num, fmtDate } from '@/lib/fmt';
+import { createOrder, updateOrder, cancelOrder, cancelLine, saveCustomer, estimateOrder, type ShipByEstimate, type OrderEstimate, type StockCheck } from './actions';
+import type { StockRow } from '@/lib/order-plan-db';
+import { num, fmtDate, bandLabel } from '@/lib/fmt';
+import { daysUntilKST } from '@/lib/kst';
 
 /** area 는 형명의 한 장 면적(cm² · item_area_cm2). 단가를 거래처 cm² 단가로 미리 채울 때 쓴다 */
 export interface ModelOpt { id: string; code: string; name: string; udi: string | null; area: number | null }
@@ -119,13 +121,14 @@ function LinesEditor({ models, start, rate }: { models: ModelOpt[]; start: numbe
 }
 
 /* ---------------------------------------------------------------------------
-   출고 마감일 제안 (0173 · 사용자 2026-11-26 «주문 수량 넣을 때 대략 계산되게»)
+   미리 셈 - 출고 마감일 제안 (0173 · 사용자 2026-11-26 «주문 수량 넣을 때 대략 계산되게») ·
+   모자라는 자재 (0182 · 사용자 2026-11-30 «수주 입력시에 알려주면»)
 
    형명 · 수량 칸이 바뀌면 잠깐 기다렸다가(형명 찾기 칸이 고른 형명을 채운 뒤) 폼에 적힌 줄을 읽어
-   서버에 묻는다 (estimateShipBy). 마지막 물음의 답만 받는다.
+   서버에 묻는다 (estimateOrder). 마지막 물음의 답만 받는다. 저장 전에도 보이고, 막지 않는다.
 --------------------------------------------------------------------------- */
-function useShipByEstimate() {
-  const [est, setEst] = useState<ShipByEstimate | null>(null);
+function useOrderEstimate() {
+  const [est, setEst] = useState<OrderEstimate | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const seq = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -147,7 +150,9 @@ function useShipByEstimate() {
         if (o && Number.isInteger(Number(v)) && Number(v) > 0) lines.push({ line: o[1], qty: Number(v) });
       }
       const my = ++seq.current;
-      const r = lines.length ? await estimateShipBy({ lines }) : null;
+      /* 고치기 창은 주문 id 를 넘긴다 - 그 주문의 지금 줄을 «다른 주문» 으로 두 번 세지 않게 */
+      const order = String(fd.get('id') ?? '') || undefined;
+      const r = lines.length ? await estimateOrder({ order, lines }) : null;
       if (my === seq.current) setEst(r);
     }, 600);
   };
@@ -194,6 +199,102 @@ function ShipByNote({ est }: { est: ShipByEstimate | null }) {
 }
 
 /* ---------------------------------------------------------------------------
+   모자라는 자재 (0182). 형명 줄 밑에 - 모자라는 품목 · 수량 · 발주 마감, 원액은 «자체 제조 필요».
+   모자라는 것이 없으면 «자재 충분» 한 줄. 셈 근거는 접어 둔다.
+--------------------------------------------------------------------------- */
+const q3 = (v: number) => v.toLocaleString('ko-KR', { maximumFractionDigits: 3 });
+const md = (d: string | null) => (d ? d.slice(5, 10) : '');
+
+function StockWhen({ r }: { r: StockRow }) {
+  if (r.type === 'SOLUTION') return <Tag tone="warn">자체 제조 필요</Tag>;
+  if (r.lead_days == null || !r.order_by) {
+    return <span className="text-xs text-muted">첫 필요일 <span className="tnum">{md(r.first_need_on)}</span> · 리드타임 미설정</span>;
+  }
+  const left = daysUntilKST(r.order_by);
+  const tone = left == null ? 'text-muted' : left < 0 ? 'text-danger' : left <= 7 ? 'text-warn' : 'text-muted';
+  return (
+    <span className={`text-xs ${tone}`}>
+      발주 마감 <span className="tnum">{md(r.order_by)}</span>{left != null && left < 0 ? ' 지남' : ''} · 리드타임 {r.lead_days}일
+    </span>
+  );
+}
+
+function StockNote({ stock }: { stock: StockCheck | null }) {
+  if (!stock) return null;
+  if (stock.rows.length === 0) {
+    return stock.note ? <p className="mt-2 text-xs leading-relaxed text-muted">자재 · {stock.note}</p> : null;
+  }
+  const short = stock.rows.filter((r) => r.short > 0);
+  const what = (r: StockRow) => (
+    <>
+      {r.name}
+      {r.type === 'RAW' && <span className="ml-1 text-muted">{bandLabel(r.band)}</span>}
+      <span className="ml-1.5 font-mono text-xs text-faint">{r.code}</span>
+    </>
+  );
+  return (
+    <div className="qd-notice mt-3 block" data-tone={short.length ? 'warning' : 'success'} role="note">
+      {short.length === 0 ? (
+        <p className="text-sm text-ink"><b>자재 충분</b> · 재고와 발주중 수량으로 이 주문까지 댈 수 있습니다.</p>
+      ) : (
+        <>
+          <p className="text-xs font-semibold text-warn">이 주문을 진행하면 모자라는 자재 {short.length}종</p>
+          <ul className="mt-2 space-y-1.5">
+            {short.map((r) => (
+              <li key={`${r.item_id}|${r.band ?? ''}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm text-ink">
+                <span>{what(r)}</span>
+                <b className="tnum text-warn">{q3(r.short)} {r.uom} 부족</b>
+                <StockWhen r={r} />
+                {r.via && r.via_qty > 0 && (
+                  <span className="text-xs text-muted">원액 {r.via} 제조분 {q3(r.via_qty)} {r.uom} 포함</span>
+                )}
+                {r.unknown && <span className="text-xs text-warn">개수 미정 몫 있음</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <details className="mt-2">
+        <summary className="cursor-pointer text-xs text-muted">셈 근거 · 품목 {stock.rows.length}종</summary>
+        <div className="qd-table-scroll mt-1.5">
+          <table className="qd-table qd-table--hangul text-xs">
+            <thead>
+              <tr>
+                <th className="th">품목</th>
+                <th className="th text-right">이 주문</th>
+                <th className="th text-right">이미 잡힌 소요</th>
+                <th className="th text-right">원액 제조분</th>
+                <th className="th text-right">재고</th>
+                <th className="th text-right">발주중</th>
+                <th className="th text-right">부족</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stock.rows.map((r) => (
+                <tr key={`${r.item_id}|${r.band ?? ''}`}>
+                  <td className="td">{what(r)}</td>
+                  <td className="td tnum text-right">{r.this_qty ? `${q3(r.this_qty)} ${r.uom}` : '-'}</td>
+                  <td className="td tnum text-right">{r.other_qty ? `${q3(r.other_qty)} ${r.uom}` : '-'}</td>
+                  <td className="td tnum text-right">{r.via_qty ? `${q3(r.via_qty)} ${r.uom}` : '-'}</td>
+                  <td className="td tnum text-right">{q3(r.stock)} {r.uom}</td>
+                  <td className="td tnum text-right text-muted">
+                    {r.on_order > 0 ? <>{q3(r.on_order)} {r.uom}{r.next_expected_on ? ` (${md(r.next_expected_on)})` : ''}</> : '-'}
+                  </td>
+                  <td className="td tnum text-right font-semibold">
+                    {r.short > 0 ? <span className="text-warn">{q3(r.short)} {r.uom}</span> : '-'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {stock.note && <p className="mt-2 text-xs leading-relaxed text-muted">{stock.note}</p>}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------------
    주문 등록
 --------------------------------------------------------------------------- */
 export function NewOrderForm({ customers, models, today }: {
@@ -203,7 +304,7 @@ export function NewOrderForm({ customers, models, today }: {
   const [state, action, pending] = useActionState<FormState, FormData>(createOrder, {});
   const [gen, setGen] = useState(0);
   const [customer, setCustomer] = useState('');
-  const ship = useShipByEstimate();
+  const ship = useOrderEstimate();
   useEffect(() => { if (state.ok) { setGen((g) => g + 1); setCustomer(''); } }, [state]);
   const live = customers.filter((c) => c.is_active);
 
@@ -249,7 +350,7 @@ export function NewOrderForm({ customers, models, today }: {
           <label className="label" htmlFor={`${uid}-due`}>납품요청일</label>
           <input id={`${uid}-due`} name="due_on" type="date" className="input tnum" />
         </div>
-        <ShipByField key={gen} uid={uid} initial={null} est={ship.est} />
+        <ShipByField key={gen} uid={uid} initial={null} est={ship.est?.shipBy ?? null} />
         <div className="sm:col-span-2 lg:col-span-4">
           <label className="label" htmlFor={`${uid}-note`}>메모</label>
           <input id={`${uid}-note`} name="note" autoComplete="off" placeholder="결제조건 · 특기사항" className="input" />
@@ -258,7 +359,8 @@ export function NewOrderForm({ customers, models, today }: {
       <h3 className="mb-2 mt-5 text-sm font-semibold text-ink">형명 줄</h3>
       <LinesEditor models={models} start={1} rate={live.find((c) => c.id === customer)?.price_per_cm2 ?? null} />
       <p className="mt-2 text-xs text-muted">단가는 VAT 별도입니다. 거래처에 cm² 당 단가가 있으면 형명 면적으로 채웁니다.</p>
-      <ShipByNote est={ship.est} />
+      <ShipByNote est={ship.est?.shipBy ?? null} />
+      <StockNote stock={ship.est?.stock ?? null} />
       <Msg state={state} />
       <div className="mt-4">
         <button type="submit" disabled={pending} className="btn-primary">주문 등록</button>
@@ -274,7 +376,7 @@ export function EditOrder({ order, lines, models }: { order: OrderHead; lines: L
   const uid = useId();
   const [state, action, pending] = useActionState<FormState, FormData>(updateOrder, {});
   const { open, setOpen } = useDialog(state);
-  const ship = useShipByEstimate();
+  const ship = useOrderEstimate();
   const formRef = useRef<HTMLFormElement>(null);
   /* 창을 열면 지금 줄로 한 번 묻는다 */
   useEffect(() => { if (open) ship.ask(formRef.current); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -303,7 +405,7 @@ export function EditOrder({ order, lines, models }: { order: OrderHead; lines: L
               <label className="label" htmlFor={`${uid}-due`}>납품요청일</label>
               <input id={`${uid}-due`} name="due_on" type="date" defaultValue={order.due_on ?? ''} className="input tnum" />
             </div>
-            <ShipByField uid={uid} initial={order.ship_by} est={ship.est} />
+            <ShipByField uid={uid} initial={order.ship_by} est={ship.est?.shipBy ?? null} />
             <div className="sm:col-span-2 lg:col-span-4">
               <label className="label" htmlFor={`${uid}-note`}>메모</label>
               <input id={`${uid}-note`} name="note" defaultValue={order.note} className="input" />
@@ -328,7 +430,8 @@ export function EditOrder({ order, lines, models }: { order: OrderHead; lines: L
           </div>
           <h3 className="mb-2 mt-5 text-sm font-semibold text-ink">줄 더하기</h3>
           <LinesEditor models={models} start={0} rate={order.price_per_cm2} />
-          <ShipByNote est={ship.est} />
+          <ShipByNote est={ship.est?.shipBy ?? null} />
+          <StockNote stock={ship.est?.stock ?? null} />
           <p className="mt-3 text-xs leading-relaxed text-muted">이미 나간 양보다 적게 줄일 수 없습니다.</p>
           <Msg state={state} />
           <div className="mt-4 flex gap-2">

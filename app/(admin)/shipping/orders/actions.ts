@@ -5,7 +5,7 @@ import { withActor, withUser, dbMessage, type Db } from '@/lib/db';
 import { requireRole } from '@/lib/session';
 import type { FormState } from '@/lib/forms';
 import { loadCalendar } from '@/lib/timeline-db';
-import { loadDmPlanInputs } from '@/lib/order-plan-db';
+import { loadDmPlanInputs, pickPlates, virtualBatches, orderMaterialCheck, type VirtualBatch, type StockRow } from '@/lib/order-plan-db';
 import { proposeBatches, firstStepMin } from '@/lib/order-plan';
 import { num } from '@/lib/fmt';
 
@@ -147,84 +147,99 @@ export async function updateOrder(_p: FormState, form: FormData): Promise<FormSt
 }
 
 /* ---------------------------------------------------------------------------
-   출고 마감일 제안 (0173 · 사용자 2026-11-26 «주문 수량 기준으로 대략 계산해서 잡아 줄 수 있도록»)
+   주문 등록 · 고치기 창의 미리 셈 - 출고 마감일 제안 · 모자라는 자재 (저장하지 않는다)
 
-   주문 등록 · 고치기 창이 형명 · 수량을 넘기면 «주문에서 계획» 과 같은 셈(lib/order-plan.ts)으로
-   마지막 배치가 끝나는 날을 돌려준다. 저장하지 않는다 - 창이 출고 마감일 칸을 채우고 사람이 고친다.
-
-     · 형명마다 그 형명이 드는 시행 중인 판 (order_plan_lines 와 같은 고르기)
+   창이 형명 · 수량을 넘기면 «주문에서 계획» 과 같은 셈(lib/order-plan.ts proposeBatches)으로 배치에 나눈다.
+     · 형명마다 그 형명이 드는 시행 중인 판 (order_plan_lines 와 같은 고르기 · lib/order-plan-db pickPlates)
      · 형명마다 따로, 그 개수 · 장당 개수 · 시료 구간 · 시간표 없는 판의 간격 기본값으로 - «주문에서 계획» 이
        그 줄에 내놓는 제안과 같다 (정밀 점검 E · 2026-11-27). 판의 값은 lib/order-plan-db 한 곳에서 읽는다.
-       전에는 한 판에 형명이 여럿이면 장수를 더해 «장당 1개 · 시료 없음» 으로 한 번에 나눠 배치 수 · 날짜가 달랐다.
      · 오늘(다음 근무일) 착수, 판의 공정 시간표와 근무 달력으로 배치를 잇는다. 다른 계획 · 다른 형명은 보지 않는다 - 대략
-     · 형명이 여럿이면 가장 늦은 날
-   고치기 창의 기존 줄은 남은 수량(주문 - 출고)으로 센다.
+
+   출고 마감일 제안 (0173 · 사용자 2026-11-26 «주문 수량 기준으로 대략 계산해서 잡아 줄 수 있도록»)
+     마지막 배치가 끝나는 날. 형명이 여럿이면 가장 늦은 날. 고치기 창의 기존 줄은 남은 수량(주문 - 출고)으로 센다.
+     창이 출고 마감일 칸을 채우고 사람이 고친다.
+
+   모자라는 자재 (0182 · 사용자 2026-11-30 «수주가 들어왔을때, 해당 수주를 진행한다고 예측했을때 부족한
+   재고 수량이 있는지 수주 입력시에 알려주면 더욱 좋을거 같다»)
+     만들 개수는 «주문에서 계획» 의 기본값과 같다 - 새 줄은 수량, 기존 줄은 남은 수량 - 덮인 개수(계획 · 지시).
+     아직 일정에 올리지 않은 다른 주문 줄의 남은 몫도 같은 나누기로 함께 넘기고, 일정의 계획 · 진행 중 지시는
+     DB 가 더한다 (order_material_check). 막지 않고 보이기만 한다.
 --------------------------------------------------------------------------- */
 export interface ShipByEstimate { on: string | null; note: string }
+export interface StockCheck { rows: StockRow[]; note: string }
+export interface OrderEstimate { shipBy: ShipByEstimate; stock: StockCheck | null }
 
-export async function estimateShipBy(input: {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function estimateOrder(input: {
+  order?: string;
   lines: { item?: string; line?: string; qty: number }[];
-}): Promise<ShipByEstimate> {
+}): Promise<OrderEstimate> {
   try {
     const me = await mgr();
     const asked = (Array.isArray(input?.lines) ? input.lines : [])
       .filter((l) => Number.isInteger(l?.qty) && l.qty > 0 && l.qty <= 10_000_000)
+      .filter((l) => (l.item && UUID.test(String(l.item))) || (l.line && UUID.test(String(l.line))))
       .slice(0, 50);
-    if (asked.length === 0) return { on: null, note: '' };
+    if (asked.length === 0) return { shipBy: { on: null, note: '' }, stock: null };
 
     return await withUser(me, async (db) => {
-      /* 형명별 개수 */
-      const units = new Map<string, number>();
-      const add = (item: string, n: number) => { if (n > 0) units.set(item, (units.get(item) ?? 0) + n); };
+      /* 형명별 개수 - 출고 마감일은 남은 수량, 자재는 아직 덮이지 않은 만들 개수 */
+      const shipUnits = new Map<string, number>();
+      const makeUnits = new Map<string, number>();
+      const add = (m: Map<string, number>, item: string, n: number) => { if (n > 0) m.set(item, (m.get(item) ?? 0) + n); };
       const lineIds = asked.filter((l) => l.line).map((l) => String(l.line));
-      const known = lineIds.length === 0 ? [] : await db.rows<{ id: string; item_id: string; shipped: number }>(
-        `select id::text, item_id::text, so_line_shipped(id) as shipped
-           from sales_order_line where id = any($1::uuid[]) and cancelled_at is null`, [lineIds]);
-      for (const l of asked) {
-        if (l.item) add(String(l.item), l.qty);
-        else if (l.line) {
-          const k = known.find((x) => x.id === l.line);
-          if (k) add(k.item_id, l.qty - k.shipped);
-        }
-      }
-      if (units.size === 0) return { on: null, note: '' };
-
-      /* 형명마다 판 */
-      const picks = await db.rows<{
-        item_id: string; code: string; dm: string | null; dm_label: string | null;
-        per_sheet: number | null; sheet_min: number | null; sheet_max: number | null;
+      const known = lineIds.length === 0 ? [] : await db.rows<{
+        id: string; item_id: string; order_id: string; shipped: number; covered: number;
       }>(
-        `select i.id::text as item_id, i.code, d.id::text as dm,
-                coalesce(d.product_code, di.code) || ' ' || d.revision as dm_label,
-                model_per_sheet(d.id, i.id) as per_sheet, d.sheet_min, d.sheet_max
-           from item i
-           left join lateral (
-             select dm.* from device_master dm
-              where dm_effective(dm.id) and exists (select 1 from dm_models(dm.id) m where m.id = i.id)
-              order by dm.effective_from desc, (model_per_sheet(dm.id, i.id) is not null) desc, dm.id
-              limit 1) d on true
-           left join item di on di.id = d.item_id
-          where i.id = any($1::uuid[])
-          order by i.code`, [[...units.keys()]]);
+        `select id::text, item_id::text, sales_order_id::text as order_id,
+                so_line_shipped(id) as shipped, so_line_covered(id) as covered
+           from sales_order_line where id = any($1::uuid[]) and cancelled_at is null`, [lineIds]);
+      let coveredAll = false;
+      for (const l of asked) {
+        if (l.item) { add(shipUnits, String(l.item), l.qty); add(makeUnits, String(l.item), l.qty); continue; }
+        const k = known.find((x) => x.id === l.line);
+        if (!k) continue;
+        add(shipUnits, k.item_id, l.qty - k.shipped);
+        const make = l.qty - k.shipped - k.covered;
+        if (make > 0) add(makeUnits, k.item_id, make);
+        else if (l.qty - k.shipped > 0) coveredAll = true;
+      }
+      const orderId = input?.order && UUID.test(String(input.order)) ? String(input.order) : known[0]?.order_id ?? null;
+      if (shipUnits.size === 0 && makeUnits.size === 0) return { shipBy: { on: null, note: '' }, stock: null };
 
+      /* 아직 일정에 올리지 않은 다른 주문 줄 - «주문에서 계획» 의 제안 대상 줄 그대로 */
+      const others = await db.rows<{
+        order_id: string; customer_po_no: string; item_id: string; left_qty: number; covered: number;
+        dm_id: string; per_sheet: number | null; sheet_min: number | null; sheet_max: number | null;
+      }>(
+        `select f.order_id::text, f.customer_po_no, f.item_id::text, f.left_qty, f.covered, f.dm_id::text,
+                f.per_sheet, f.sheet_min, f.sheet_max
+           from order_plan_lines() f
+          where f.order_id is distinct from $1::uuid and f.left_qty - f.covered > 0`, [orderId]);
+
+      const picks = await pickPlates(db, [...shipUnits.keys(), ...makeUnits.keys()]);
       const calendar = await loadCalendar(db);
       const today = (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`)) ?? '';
-      const notes: string[] = [];
-      let on: string | null = null;
-
-      for (const p of picks.filter((x) => !x.dm)) notes.push(`${p.code} 은 시행 중인 판이 없어 셀 수 없습니다`);
-      for (const p of picks.filter((x) => x.dm && !x.per_sheet)) notes.push(`${p.code} 은 장당 개수를 셀 수 없습니다`);
-
-      const ok = picks.filter((x) => x.dm && x.per_sheet);
-      const inputs = await loadDmPlanInputs(db, ok.map((x) => x.dm!), calendar);
-      for (const p of ok) {
-        const info = inputs.get(p.dm!);
-        const n = units.get(p.item_id)!;
-        const plan = proposeBatches({
-          units: n, perSheet: p.per_sheet, sheetMin: p.sheet_min, sheetMax: p.sheet_max, sampleTiers: info?.tiers ?? [],
+      const inputs = await loadDmPlanInputs(db, [...picks.map((x) => x.dm ?? ''), ...others.map((x) => x.dm_id)], calendar);
+      const propose = (dm: string, units: number, perSheet: number | null, sheetMin: number | null, sheetMax: number | null) => {
+        const info = inputs.get(dm);
+        return proposeBatches({
+          units, perSheet, sheetMin, sheetMax, sampleTiers: info?.tiers ?? [],
           steps: info?.steps ?? null, startMin: info?.startMin ?? firstStepMin(null), calendar, today, dueOn: null,
           gapDays: info?.defaultGap ?? null,
         });
+      };
+
+      /* === 출고 마감일 ===================================================== */
+      const notes: string[] = [];
+      let on: string | null = null;
+      const shipPicks = picks.filter((x) => shipUnits.has(x.item_id));
+      for (const p of shipPicks.filter((x) => !x.dm)) notes.push(`${p.code} 은 시행 중인 판이 없어 셀 수 없습니다`);
+      for (const p of shipPicks.filter((x) => x.dm && !x.per_sheet)) notes.push(`${p.code} 은 장당 개수를 셀 수 없습니다`);
+      for (const p of shipPicks.filter((x) => x.dm && x.per_sheet)) {
+        const n = shipUnits.get(p.item_id)!;
+        const plan = propose(p.dm!, n, p.per_sheet, p.sheet_min, p.sheet_max);
         const what = `${p.code} ${num(n)}개`;
         if (!plan.ok) { notes.push(`${what} - 셀 수 없습니다`); continue; }
         const last = plan.batches[plan.batches.length - 1]?.lastOn ?? null;
@@ -236,10 +251,58 @@ export async function estimateShipBy(input: {
         if (!on || last > on) on = last;
       }
       if (on) notes.push('오늘 착수 기준');
-      return { on, note: notes.join(' · ') };
+      const shipBy: ShipByEstimate = { on, note: notes.join(' · ') };
+
+      /* === 모자라는 자재 ==================================================== */
+      const batches: VirtualBatch[] = [];
+      const skipped: string[] = [];
+      for (const p of picks.filter((x) => makeUnits.has(x.item_id))) {
+        if (!p.dm) { skipped.push(`${p.code} 은 시행 중인 판이 없어 자재를 셀 수 없습니다`); continue; }
+        const plan = propose(p.dm, makeUnits.get(p.item_id)!, p.per_sheet, p.sheet_min, p.sheet_max);
+        if (!plan.ok) { skipped.push(`${p.code} 은 장당 개수를 몰라 자재를 셀 수 없습니다`); continue; }
+        batches.push(...virtualBatches(p.dm, p.item_id, plan.batches, 'THIS'));
+      }
+      if (batches.length === 0) {
+        const why = skipped.length ? skipped.join(' · ')
+          : coveredAll ? '이 주문의 남은 수량은 이미 일정의 계획 · 작업 지시에 잡혀 있습니다. 자재는 자재 › 소요 · 부족에서 봅니다' : '';
+        return { shipBy, stock: why ? { rows: [], note: why } : null };
+      }
+      const otherPos = new Set<string>();
+      for (const o of others) {
+        const plan = propose(o.dm_id, o.left_qty - o.covered, o.per_sheet, o.sheet_min, o.sheet_max);
+        if (!plan.ok) continue;
+        batches.push(...virtualBatches(o.dm_id, o.item_id, plan.batches, 'OTHER'));
+        otherPos.add(o.customer_po_no);
+      }
+
+      /* 한 번이라도 묻다 실패하면 출고 마감일 제안은 그대로 돌려준다 */
+      await db.rows('savepoint order_material_check');
+      let rows: StockRow[];
+      try {
+        rows = await orderMaterialCheck(db, batches);
+      } catch (e) {
+        await db.rows('rollback to savepoint order_material_check');
+        return { shipBy, stock: { rows: [], note: `자재를 셀 수 없습니다: ${dbMessage(e)}` } };
+      }
+      const counts = await db.rows<{ source: string; n: number }>(
+        `select source, count(distinct source_id)::int as n
+           from material_needs($1::date, $1::date + 365) group by source`, [today]);
+      const plans = counts.find((x) => x.source === 'PLAN')?.n ?? 0;
+      const wos = counts.find((x) => x.source === 'WO')?.n ?? 0;
+      const also = [
+        plans > 0 ? `일정의 계획 ${plans}개` : '',
+        wos > 0 ? `진행 중 지시 ${wos}건` : '',
+        otherPos.size > 0 ? `계획에 올리지 않은 다른 주문 ${otherPos.size}건(${[...otherPos].slice(0, 3).join(' · ')}${otherPos.size > 3 ? ' 외' : ''})` : '',
+      ].filter(Boolean);
+      const note = [
+        '재고는 기한이 남은 것, 발주중은 아직 받지 않은 양',
+        also.length ? `${also.join(' · ')}이 쓸 자재를 함께 셉니다` : '',
+        ...skipped,
+      ].filter(Boolean).join(' · ');
+      return { shipBy, stock: { rows, note } };
     });
   } catch (e) {
-    return { on: null, note: dbMessage(e) };
+    return { shipBy: { on: null, note: dbMessage(e) }, stock: null };
   }
 }
 
