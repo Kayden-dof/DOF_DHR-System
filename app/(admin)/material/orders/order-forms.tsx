@@ -17,6 +17,8 @@ export interface OrderRow {
   received: string;
   /** 발주 총액 · 발주서의 수량과 단위 (0170). 사용 단위로 냈으면 단위는 비어 있다 */
   total_amount?: string | null; order_qty?: string | null; order_uom?: string | null;
+  /** 구매 발주서 번호 · 발주일 · 금액(VAT 별도) · 메모 (0195). 기안 금액 옆에 둔다 */
+  doc_no?: string | null; doc_on?: string | null; doc_amount?: string | null; doc_note?: string | null;
 }
 export interface ItemOpt {
   id: string; code: string; name: string; usage_uom: string; type: string;

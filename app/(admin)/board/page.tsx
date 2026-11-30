@@ -157,12 +157,12 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
         order by amount desc limit 8`),
     /*
      * 발주 중이라 아직 지출에 들지 않은 금액 (사용자 2026-11-26). 자재 지출은 입고 금액이라
-     * 낸 발주가 들어오기 전까지는 0 이다. 남은 수량 x 단가(없으면 총액 ÷ 수량 · 0170).
+     * 낸 발주가 들어오기 전까지는 0 이다. 남은 수량 x 발주의 쓰는 개당 값 (발주서 금액이 있으면 그것,
+     * 없으면 기안 단가 · 총액 ÷ 수량 - po_price · 0195).
      */
     pendingPo: await db.rows<{ po_no: string; name: string; won: string | null }>(
       `select po.po_no, i.name,
-              round(greatest(po.qty - po_received(po.id), 0)
-                    * coalesce(po.unit_price, po.total_amount / nullif(po.qty, 0)))::text as won
+              round(greatest(po.qty - po_received(po.id), 0) * po_price(po.id))::text as won
          from purchase_order po join item i on i.id = po.item_id
         where po.status = 'ORDERED' and po.qty > po_received(po.id)
         order by po.ordered_at desc, po.po_no desc`),

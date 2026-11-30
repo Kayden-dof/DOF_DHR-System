@@ -12,6 +12,16 @@ export interface PurchaseForms {
   items: ItemOpt[]; suppliers: SupplierOpt[]; receiveItems: ReceiveItemOpt[]; receiveOrders: OrderOpt[]; today: string;
 }
 
+/**
+ * 입고 창이 고르는 발주 (발주중 · 부분 입고 포함). 입고 창을 여는 화면 모두가 이 질의 하나를 쓴다
+ * (발주 탭 · 자재 개요 · 자재 로트 · 재고 증감 - 0195 검토). 단가는 발주의 쓰는 개당 값이다 - 발주서 금액이
+ * 있으면 그것 (po_price). 입고 창은 이 값으로 단가를 채우고 «발주와 다름» 을 알린다.
+ */
+export const RECEIVE_ORDERS_SQL =
+  `select id, po_no, item_id, supplier_id, qty, po_price(id) as unit_price,
+          po_received(id) as received
+     from purchase_order where status = 'ORDERED' order by ordered_at desc`;
+
 export async function loadPurchaseForms(db: Db): Promise<PurchaseForms> {
   return {
     /*
@@ -38,10 +48,7 @@ export async function loadPurchaseForms(db: Db): Promise<PurchaseForms> {
       `select id, code, name, type::text as type, purchase_uom, usage_uom, conversion,
               shelf_life_months
          from item where is_active and type <> 'SOLUTION' order by type, code`),
-    receiveOrders: await db.rows<OrderOpt>(
-      `select id, po_no, item_id, supplier_id, qty, unit_price,
-              po_received(id) as received
-         from purchase_order where status = 'ORDERED' order by ordered_at desc`),
+    receiveOrders: await db.rows<OrderOpt>(RECEIVE_ORDERS_SQL),
     today: (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`)) ?? '',
   };
 }

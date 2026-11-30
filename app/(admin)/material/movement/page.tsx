@@ -2,6 +2,7 @@ import { requireUser, blocksScreen } from '@/lib/session';
 import { fixAt } from '@/lib/unblock';
 import Denied from '@/components/denied';
 import { withActor } from '@/lib/db';
+import { RECEIVE_ORDERS_SQL } from '@/lib/purchase-forms-db';
 import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
@@ -80,9 +81,7 @@ export default async function MovementPage() {
            from item where is_active and type not in ('SOLUTION', 'FIN') order by type, code`),
       suppliers: await db.rows<SupplierOpt>(
         `select id, name, status from supplier order by (status = 'APPROVED') desc, name`),
-      orders: await db.rows<OrderOpt>(
-        `select id, po_no, item_id, supplier_id, qty, unit_price, po_received(id) as received
-           from purchase_order where status = 'ORDERED' order by ordered_at desc`),
+      orders: await db.rows<OrderOpt>(RECEIVE_ORDERS_SQL),
       today: (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`)) ?? '',
     },
     lotless: await db.rows<{ id: string; code: string; name: string }>(

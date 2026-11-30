@@ -41,6 +41,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     orders: await db.rows<OrderRow>(
       `select po.id, po.po_no, po.qty, po.unit_price, po.ordered_at, po.expected_at,
               po.total_amount, po.order_qty, po.order_uom,
+              po.doc_no, po.doc_on::text as doc_on, po.doc_amount, po.doc_note,
               po.status, i.code as item_code, i.name as item_name, i.usage_uom,
               s.name as supplier_name, s.status as supplier_status, u.full_name as ordered_by_name,
               (select count(*)::int from material_lot ml where ml.purchase_order_id = po.id) as lot_count,
@@ -147,7 +148,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   <th className="th">공급자</th>
                   <th className="th text-right">수량</th>
                   <th className="th text-right">입고</th>
-                  <th className="th text-right">단가</th>
+                  <th className="th text-right">단가 · 금액</th>
                   <th className="th">발주일</th>
                   <th className="th">입고 예정</th>
                   <th className="th">상태</th>
@@ -198,10 +199,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                         ) : <span className="text-faint">0</span>}
                       </td>
                       <td className="td tnum text-right text-muted">
-                        {o.unit_price ? num(o.unit_price) : ''}
-                        {o.total_amount && (
-                          <div className="text-xs text-faint">총액 {num(o.total_amount)}</div>
-                        )}
+                        <PoAmount o={o} />
                       </td>
                       <td className="td tnum ">{fmtDate(o.ordered_at)}</td>
                       <td className="td tnum text-muted">{fmtDate(o.expected_at)}</td>
@@ -237,5 +235,37 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         )}
       </Panel>
     </PageShell>
+  );
+}
+
+/*
+ * 발주의 단가 · 금액 칸 (0195 · 사용자 2026-11-30 «둘 다 남기기»). 구매 발주서 금액이 없으면 지금처럼 기안 단가 · 총액,
+ * 있으면 기안 금액과 발주서 금액을 나란히 두고 그 차이를 적는다. 발주서가 더 크면 할인이라 하지 않는다.
+ */
+function PoAmount({ o }: { o: OrderRow }) {
+  if (o.doc_amount == null) {
+    return (
+      <>
+        {o.unit_price ? num(o.unit_price) : ''}
+        {o.total_amount && <div className="text-xs text-faint">총액 {num(o.total_amount)}</div>}
+      </>
+    );
+  }
+  const doc = Number(o.doc_amount);
+  const plan = o.total_amount ? Number(o.total_amount)
+    : o.unit_price ? Number(o.unit_price) * Number(o.qty) : null;
+  const gap = plan === null ? 0 : Math.round(plan - doc);
+  return (
+    <>
+      {plan !== null && <div className="text-xs text-faint">기안 {num(Math.round(plan))}</div>}
+      <div className="font-semibold text-ink">발주서 {num(doc)}</div>
+      {gap > 0 && <div className="text-xs text-ok">할인 {num(gap)} ({Math.round(gap / plan! * 100)}%)</div>}
+      {gap < 0 && <div className="text-xs text-warn">기안보다 {num(-gap)} 큼</div>}
+      {o.doc_no && (
+        <div className="font-mono text-xs text-faint" title={o.doc_note ?? undefined}>
+          {o.doc_no}{o.doc_on ? ` · ${fmtDate(o.doc_on)}` : ''}
+        </div>
+      )}
+    </>
   );
 }

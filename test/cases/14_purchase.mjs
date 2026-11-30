@@ -11,6 +11,7 @@
 
 import { readFileSync } from 'node:fs';
 import { masterData as master, newMaterialLot, reverify } from '../fixtures.mjs';
+import { loadPurchaseForms, RECEIVE_ORDERS_SQL } from '../../lib/purchase-forms-db.ts';
 
 /** 발주 하나. 수량은 사용 단위다 (§4.2) */
 async function newOrder(t, m, itemId, qty, opts = {}) {
@@ -313,6 +314,93 @@ export default [
     t.eq(Number(await t.val(`select min_stock from item where id = $1`, [m.reagent2])), 7, '구성표 품목에 직접 정한 선이 남는가');
     t.eq(Number(await t.val(`select min_stock from item where id = $1`, [sol])), 5, '원액에 직접 정한 선이 남는가');
     await t.rows(`update item set is_active = false where id = $1`, [sol]);
+  },
+},
+
+/*
+ * 구매 발주서 금액 (0195 · 사용자 2026-11-30 «내가 올리는 금액이랑 뭔가 발주되는 금액이 가격 할인이 있는
+ * 모양이야.. 내가 기안 쓸때마다 발주서도 같이 줄테니까 따로 관리 좀 해줘»). 기안 금액은 그대로 두고 발주서
+ * 금액을 옆에 둔다. 발주의 쓰는 개당 값은 po_price 한 곳이 정한다.
+ */
+{
+  id: 'PO-12', expect: '통과',
+  name: '발주의 쓰는 단가 - 발주서 금액 ÷ 수량이 먼저, 없으면 기안 단가, 없으면 기안 총액 ÷ 수량 (0195)',
+  async run(t) {
+    const m = await master(t);
+    const po = await newOrder(t, m, m.reagent2, 100, { price: 1000 });
+    const price = async () => Number(await t.val(`select po_price($1)`, [po]));
+    t.eq(await price(), 1000, '기안 단가');
+    await t.rows(`update purchase_order set unit_price = null, total_amount = 50000 where id = $1`, [po]);
+    t.eq(await price(), 500, '기안 총액 ÷ 수량');
+    await t.rows(`update purchase_order set unit_price = 1000, doc_amount = 68000 where id = $1`, [po]);
+    t.eq(await price(), 680, '발주서 금액이 있으면 그것이 먼저');
+  },
+},
+
+{
+  id: 'PO-13', expect: '거부',
+  name: '발주서 금액은 0 이상 (0195)',
+  async run(t) {
+    const m = await master(t);
+    const po = await newOrder(t, m, m.reagent2, 10);
+    await t.rejects(() => t.rows(`update purchase_order set doc_amount = -1 where id = $1`, [po]), { code: '23514' });
+  },
+},
+
+{
+  id: 'PO-14', expect: '통과',
+  name: '앱 역할이 발주서 칸을 적고, 읽기 전용 역할(경영열람)이 po_price 를 부른다 (0195)',
+  async run(t) {
+    const m = await master(t);
+    const po = await newOrder(t, m, m.reagent2, 4);
+    await t.rows(`select set_config('app.user_id', $1, false)`, [m.admin]);
+    try {
+      await t.asRole('app_role', () => t.rows(
+        `update purchase_order set doc_no = '[도프]발주서261130-1', doc_on = '2026-12-01',
+                doc_amount = 68000, doc_note = '유포지 100x100 4 x 17,000' where id = $1`, [po]));
+    } finally {
+      await t.rows(`select set_config('app.user_id', '', false)`);
+    }
+    const r = await t.one(`select doc_no, doc_on::text as doc_on, doc_amount::numeric::text as amt, doc_note
+                             from purchase_order where id = $1`, [po]);
+    t.eq(r, { doc_no: '[도프]발주서261130-1', doc_on: '2026-12-01', amt: '68000', doc_note: '유포지 100x100 4 x 17,000' },
+      '발주서 칸');
+    t.eq(Number(await t.asRole('app_readonly', () => t.val(`select po_price($1)`, [po]))), 17000,
+      '읽기 전용 역할도 쓰는 단가를 읽는다');
+  },
+},
+
+{
+  id: 'PO-15', expect: '통과',
+  name: '입고 창은 발주서 개당 값으로 단가를 채운다 · 일부 입고된 발주의 남은 금액도 그 값으로 (0195)',
+  async run(t) {
+    const m = await master(t);
+    const po = await newOrder(t, m, m.reagent2, 100, { price: 1000 });
+    await t.rows(`update purchase_order set doc_amount = 68000 where id = $1`, [po]);
+    const forms = await loadPurchaseForms({ rows: (q, p) => t.rows(q, p), val: (q, p) => t.val(q, p) });
+    const row = forms.receiveOrders.find((o) => o.id === po);
+    t.eq(Number(row && row.unit_price), 680, '입고 창의 단가는 발주서 개당 값');
+    await receive(t, m, po, m.reagent2, 40);
+    t.eq(Number(await t.val(
+      `select round(greatest(qty - po_received(id), 0) * po_price(id)) from purchase_order where id = $1`, [po])),
+      40800, '남은 60 x 680');
+  },
+},
+
+{
+  id: 'PO-16', expect: '통과',
+  name: '입고 창을 여는 세 화면(발주 · 개요 · 자재 로트 · 재고 증감)이 같은 발주 질의를 쓴다 - 발주서 개당 값으로 채운다 (0195 검토)',
+  async run(t) {
+    const m = await master(t);
+    const po = await newOrder(t, m, m.reagent2, 100, { price: 1000 });
+    await t.rows(`update purchase_order set doc_amount = 68000 where id = $1`, [po]);
+    const row = (await t.rows(RECEIVE_ORDERS_SQL)).find((o) => o.id === po);
+    t.eq(Number(row && row.unit_price), 680, '발주 질의의 단가는 발주서 개당 값');
+    /* 입고 창 자료를 따로 읽는 화면이 질의를 복사해 두면 다시 기안 단가로 갈라진다 */
+    for (const f of ['app/(admin)/material/page.tsx', 'app/(admin)/material/movement/page.tsx']) {
+      const src = readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+      t.ok(src.includes('RECEIVE_ORDERS_SQL'), `${f} 가 같은 발주 질의를 쓴다`);
+    }
   },
 },
 

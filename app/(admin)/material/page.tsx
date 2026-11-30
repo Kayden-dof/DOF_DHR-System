@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireUser, canWrite, blocksScreen } from '@/lib/session';
 import Denied from '@/components/denied';
 import { withUser } from '@/lib/db';
+import { RECEIVE_ORDERS_SQL } from '@/lib/purchase-forms-db';
 import { getBrand } from '@/lib/brand';
 import { PageShell, FilterBar } from '@/components/shell';
 import { SubNav } from '../nav';
@@ -113,10 +114,7 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
      * 발주중인 것만 담는다. 부분 입고면 누계가 발주 수량에 닿기 전까지
      * ORDERED 로 남으므로 (0102), 나눠 들어오는 발주가 목록에 계속 있다.
      */
-    orders: await db.rows<OrderOpt>(
-      `select id, po_no, item_id, supplier_id, qty, unit_price,
-              po_received(id) as received
-         from purchase_order where status = 'ORDERED' order by ordered_at desc`),
+    orders: await db.rows<OrderOpt>(RECEIVE_ORDERS_SQL),
     today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
     counts: await db.rows<{ status: string; n: number }>(
       `select status::text as status, count(*)::int as n from material_lot group by status`),
