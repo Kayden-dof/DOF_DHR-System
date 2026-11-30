@@ -16,7 +16,7 @@ import type { Db } from './db';
 import { tidySteps } from './timeline-db';
 import { addDays, isOff, type Step, type WorkCalendar } from './timeline';
 import { firstStepMin, type ProposedBatch, type SampleTier } from './order-plan';
-import { queueOrders, type QueueHeld, type QueueLine, type QueueResult, type QueueTimeline } from './production-queue';
+import { queueOrders, QUEUE_LINES_SQL, type QueueHeld, type QueueLine, type QueueResult, type QueueTimeline } from './production-queue';
 
 /** 형명이 드는 시행 중인 판. 판이 없으면 dm 이 null, 장당 개수를 모르면 per_sheet 가 null */
 export interface ItemPlate {
@@ -146,13 +146,7 @@ export async function loadProductionQueue(db: Db, cal: WorkCalendar, today: stri
     left_qty: number; covered: number; fg_stock: number;
     per_sheet: number | null; sheet_min: number | null; sheet_max: number | null;
   }>(
-    `select f.line_id::text, f.order_id::text, f.customer_po_no, f.customer_name, f.item_id::text, f.item_code,
-            f.dm_id::text as dm, coalesce(dm.product_code, dm.item_id::text) as product,
-            to_char(o.ship_by, 'YYYY-MM-DD') as ship_by, f.left_qty, f.covered, f.fg_stock,
-            f.per_sheet, f.sheet_min, f.sheet_max
-       from order_plan_lines() f
-       join sales_order o on o.id = f.order_id
-       left join device_master dm on dm.id = f.dm_id`)).map((r): QueueLine => ({
+    QUEUE_LINES_SQL)).map((r): QueueLine => ({
     lineId: r.line_id, orderId: r.order_id, poNo: r.customer_po_no, customer: r.customer_name,
     itemId: r.item_id, itemCode: r.item_code, dm: r.dm, product: r.product, shipBy: r.ship_by,
     leftQty: r.left_qty, covered: r.covered, fgStock: r.fg_stock,

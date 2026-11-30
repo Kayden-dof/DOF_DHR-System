@@ -7,7 +7,8 @@ import { withUser } from '@/lib/db';
 import { loadCalendar } from '@/lib/timeline-db';
 import { loadProductionQueue, queueVirtualBatches, orderMaterialCheck } from '@/lib/order-plan-db';
 import { loadPurchaseForms, type PurchaseForms } from '@/lib/purchase-forms-db';
-import { mergeNeeds, type NeedLine, type ReorderAlert } from '@/lib/material-overview';
+import { overviewNeeds, type ReorderAlert } from '@/lib/material-overview';
+import type { StockRow } from '@/lib/order-plan-db';
 import { daysUntilKST } from '@/lib/kst';
 import { bandLabel } from '@/lib/fmt';
 import { PageShell, StatStrip, type StatItem } from '@/components/shell';
@@ -65,7 +66,9 @@ export default async function MaterialOverview() {
      * 수주 셈은 savepoint 안에서 한다. 판 · 시간표 자료가 어긋나 여기서 던져도 발주 · 입고 판은 그린다
      * (일정 화면 «주문에서 계획» 과 같은 규율). 오류는 삼키지 않고 로그에 남긴다.
      */
-    let needs: NeedLine[] | null = null;
+    let short: StockRow[] | null = null;
+    /* 판이 없거나 장당 개수를 몰라 자재를 세지 못한 주문 줄 - 말없이 빼지 않고 밝힌다 */
+    let uncounted: string[] = [];
     const alerts = await db.rows<ReorderAlert>(
       `select id, code, name, usage_uom, on_hand, on_order, min_stock, lead_days
          from v_reorder_alert order by code`);
@@ -73,15 +76,17 @@ export default async function MaterialOverview() {
     try {
       const cal = await loadCalendar(db);
       const q = await loadProductionQueue(db, cal, today);
-      const short = await orderMaterialCheck(db, queueVirtualBatches(q.lines, q.result, today));
-      needs = mergeNeeds(short, alerts);
+      short = await orderMaterialCheck(db, queueVirtualBatches(q.lines, q.result, today));
+      const lineOf = new Map(q.lines.map((l) => [l.lineId, l]));
+      uncounted = q.result.lines.filter((o) => o.note && o.batches.length === 0)
+        .map((o) => `${lineOf.get(o.lineId)?.poNo ?? ''} ${lineOf.get(o.lineId)?.itemCode ?? ''}`.trim());
       await db.rows('release savepoint overview_needs');
     } catch (e) {
       console.error('자재 개요 - 수주 셈을 읽지 못했습니다', e);
       await db.rows('rollback to savepoint overview_needs');
     }
     return {
-      today, needs, alerts,
+      today, failed: short === null, needs: overviewNeeds(short, alerts), uncounted,
       pos: await db.rows<WaitingPo>(
         `select po.id, po.po_no, po.qty, po_received(po.id) as received, po.expected_at::text as expected_at,
                 i.code as item_code, i.name as item_name, i.usage_uom, s.name as supplier_name
@@ -110,7 +115,7 @@ export default async function MaterialOverview() {
     };
   });
 
-  const needs = d.needs ?? [];
+  const needs = d.needs;
   const late = d.pos.filter((p) => p.expected_at && p.expected_at < d.today);
   const soon = (d.expiry?.soon ?? 0) + (d.expiry?.gone ?? 0);
   const f = d.forms;
@@ -149,13 +154,19 @@ export default async function MaterialOverview() {
       nav={<SubNav items={MATERIAL_NAV} />}
       stats={<StatStrip items={stats} />}
     >
-      {d.needs === null && (
+      {d.failed && (
         <div className="card border-warn/30 bg-warn-bg px-4 py-3 text-sm text-ink">
           수주 셈을 읽지 못해 재고선 아래 품목만 보입니다. 소요 · 부족 탭에서 일정 기준으로 볼 수 있습니다.
         </div>
       )}
 
-      {nothing && d.needs !== null && (
+      {d.uncounted.length > 0 && (
+        <div className="card border-warn/30 bg-warn-bg px-4 py-3 text-sm text-ink">
+          {d.uncounted.join(' · ')} 은 시행 중인 판이 없거나 장당 개수를 몰라 자재를 세지 않았습니다.
+        </div>
+      )}
+
+      {nothing && !d.failed && (
         <Panel>
           <Empty hint="수주가 들어오거나 재고가 최소 재고선 아래로 내려가면 여기에 나타납니다.">
             발주할 자재도, 입고를 기다리는 발주도 없습니다.
@@ -163,7 +174,7 @@ export default async function MaterialOverview() {
         </Panel>
       )}
 
-      {(needs.length > 0 || d.needs === null) && (
+      {(needs.length > 0 || d.failed) && (
         <div id="material-needs" className="scroll-mt-6">
           <Panel title="발주가 필요한 자재" note="열린 수주 전부를 생산 차례대로 놓고 셉니다"
                  action={<Link href="/material/needs" className="text-xs font-semibold text-brand hover:underline">소요 · 부족</Link>}>

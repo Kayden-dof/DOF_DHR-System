@@ -59,3 +59,8 @@ export function mergeNeeds(short: StockRow[], alerts: ReorderAlert[]): NeedLine[
     || a.code.localeCompare(b.code)
     || Number(a.band === null) - Number(b.band === null) || (a.band ?? '').localeCompare(b.band ?? ''));
 }
+
+/** 화면이 쓰는 목록. 수주 셈을 못 읽었으면(null) 그 몫 없이 재고선 아래만 */
+export function overviewNeeds(short: StockRow[] | null, alerts: ReorderAlert[]): NeedLine[] {
+  return mergeNeeds(short ?? [], alerts);
+}

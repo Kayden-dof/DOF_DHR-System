@@ -9,6 +9,7 @@
 // =============================================================================
 
 import { masterData as master, newMaterialLot, newWorkOrder, reverify, REAGENT_TIERS } from '../fixtures.mjs';
+import { QUEUE_LINES_SQL } from '../../lib/production-queue.ts';
 
 /** 꺼진 PD 형명 체계를 켜고, 끝에 되돌린다 (40_sales_order 꼴) */
 async function withScheme(t, fn) {
@@ -851,6 +852,24 @@ export default [
         t.ok(mineOnly > 0 && mineOnly <= allRows, `이 주문 배치를 넘기면 그 배치가 쓰는 품목만 (${mineOnly} <= ${allRows})`);
       } finally { await tidy(t, m, mine); await restoreDm(t, m, old); }
     });
+  },
+},
+
+{
+  id: 'OP-12', expect: '통과',
+  name: '생산 차례 줄 - 시행 중인 판이 없는 형명의 열린 줄도 든다 (판 없음으로)',
+  async run(t) {
+    const m = await master(t);
+    const mine = { plans: [], lines: [], wos: [], lots: [] };
+    try {
+      const l = await orderLine(t, m, 'OP12-NOPLATE', 'OP12-A', 10);
+      mine.lines.push(l);
+      const rows = await t.rows(QUEUE_LINES_SQL);
+      const r = rows.find((x) => x.line_id === l);
+      t.ok(!!r, '판 없는 줄도 차례 줄에 든다');
+      t.eq(r && r.dm, null, '판은 없음');
+      t.eq(r && Number(r.left_qty), 10, '남은 수량 10');
+    } finally { await tidy(t, m, mine); }
   },
 },
 

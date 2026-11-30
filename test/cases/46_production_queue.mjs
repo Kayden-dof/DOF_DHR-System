@@ -8,7 +8,7 @@
 import { queueOrders } from '../../lib/production-queue.ts';
 import { nextSlot } from '../../lib/order-plan.ts';
 import { DEFAULT_CALENDAR } from '../../lib/timeline.ts';
-import { mergeNeeds } from '../../lib/material-overview.ts';
+import { mergeNeeds, overviewNeeds } from '../../lib/material-overview.ts';
 
 /* 월 ~ 금, 공휴일 없음. 2026-11-30 은 월요일. 시간표 없이 간격 5 근무일 → 자리 11-30 · 12-07 · 12-14 · 12-21 · 12-28 */
 const CAL = { ...DEFAULT_CALENDAR, holidays: [] };
@@ -159,6 +159,45 @@ export default [
     t.eq(r.find((x) => x.code === 'SL-001').solution, true, '원액은 표시');
     t.eq(r.some((x) => x.code === 'RM-007'), false, '모자람 0 은 빼낸다');
     t.eq(r.map((x) => x.code)[0], 'RM-006', '발주 마감 있는 줄이 먼저');
+  },
+},
+
+{
+  id: 'PQ-09', expect: '통과',
+  name: '빈 자리 - 주 중간에 걸친 잡힌 배치는 그 배치가 끝난 다음 근무일부터 (칸 둘을 먹지 않는다)',
+  async run(t) {
+    const a = line({ leftQty: 960 });
+    const held = [{ kind: 'PLAN', label: 'P-W', dm: 'dm1', product: 'DX2401', startOn: '2026-12-09', startMin: 480, lineIds: [] }];
+    const o = run([a], held).lines[0];
+    t.eq(starts(o), ['2026-11-30', '2026-12-16', '2026-12-23'], '12-09 계획이 12-15 까지 - 12-16 부터');
+    t.eq(o.finishOn, '2026-12-30', '마지막 회수 12-30');
+  },
+},
+
+{
+  id: 'PQ-10', expect: '통과',
+  name: '늦어진 진행 중 지시 - 시간표보다 밀렸어도 오늘 자리를 차지하고, 회수일은 오늘보다 앞서지 않는다',
+  async run(t) {
+    const a = line();
+    const b = line({ covered: 1100, shipBy: '2026-12-28' });
+    const held = [{ kind: 'WO', label: 'B261001-01', dm: 'dm1', product: 'DX2401', startOn: '2026-10-01', startMin: 480, lineIds: [b.lineId] }];
+    const r = run([a, b], held);
+    t.eq(starts(r.lines.find((o) => o.lineId === a.lineId))[0], '2026-12-07', '늦어진 지시가 오늘 자리를 차지');
+    const ob = r.lines.find((o) => o.lineId === b.lineId);
+    t.eq(ob.finishOn, '2026-11-30', '회수일은 오늘보다 앞서지 않는다');
+    t.ok(ob.slackDays >= 0, '여유는 오늘 기준');
+    const only = run([line({ covered: 1100 })], [{ ...held[0], lineIds: [] }]);
+    t.ok(only.weeksLeft === null || only.weeksLeft >= 0, '남은 주는 0 아래로 내려가지 않는다');
+  },
+},
+
+{
+  id: 'PQ-11', expect: '통과',
+  name: '자재 개요 - 수주 셈을 못 읽어도 재고선 아래 품목은 보인다',
+  async run(t) {
+    const al = { id: 'A', code: 'PM-004', name: '박스', usage_uom: 'EA', on_hand: '300', on_order: '0', min_stock: '2000', lead_days: null };
+    const r = overviewNeeds(null, [al]);
+    t.eq(r.map((x) => [x.code, x.reasons]), [['PM-004', ['MIN']]], '재고선 아래 한 줄');
   },
 },
 

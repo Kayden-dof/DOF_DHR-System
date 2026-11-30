@@ -21,6 +21,25 @@
 import { proposeBatches, nextWorkday, nextSlot, type SampleTier } from './order-plan.ts';
 import { addDays, daysBetween, type Step, type WorkCalendar } from './timeline.ts';
 
+/**
+ * 생산 차례에 넣을 주문 줄 (lib/order-plan-db.ts loadProductionQueue 가 읽는다). 남은 수량이 있는 열린 줄 전부 -
+ * «주문에서 계획» 의 줄(order_plan_lines)이 판 · 장당 개수를 주고, 시행 중인 판이 없는 형명의 줄은 판 없음(dm null)으로
+ * 들어와 «셀 수 없습니다» 로 보인다 (말없이 빠지지 않게 · 전체 검토 2026-11-30).
+ */
+export const QUEUE_LINES_SQL = `select l.id::text as line_id, o.id::text as order_id, o.customer_po_no, c.name as customer_name,
+        l.item_id::text as item_id, i.code as item_code,
+        f.dm_id::text as dm, coalesce(dm.product_code, dm.item_id::text) as product,
+        to_char(o.ship_by, 'YYYY-MM-DD') as ship_by,
+        coalesce(f.left_qty, so_line_left(l.id)) as left_qty, coalesce(f.covered, so_line_covered(l.id)) as covered,
+        coalesce(f.fg_stock, 0) as fg_stock, f.per_sheet, f.sheet_min, f.sheet_max
+   from sales_order_line l
+   join sales_order o on o.id = l.sales_order_id
+   join customer c on c.id = o.customer_id
+   join item i on i.id = l.item_id
+   left join order_plan_lines() f on f.line_id = l.id
+   left join device_master dm on dm.id = f.dm_id
+  where l.cancelled_at is null and o.cancelled_at is null and so_line_left(l.id) > 0`;
+
 export interface QueueTimeline { steps: Step[] | null; startMin: number; gapDays: number | null; tiers: SampleTier[] }
 
 export interface QueueLine {
@@ -80,11 +99,20 @@ export function queueOrders(input: {
   const { lines, held, timelines, calendar: cal, today } = input;
   const first = nextWorkday(today, cal);
 
-  /* 잡힌 배치의 구간 · 회수일. 시간표를 모르면 그 시작일 하루만 차지한 것으로 본다 */
+  /*
+   * 잡힌 배치의 구간 · 회수일. 시간표를 모르면 그 시작일 하루만 차지한 것으로 본다.
+   * 지난 날짜로 남은 계획은 오늘(다음 근무일)에 시작하는 것으로, 시간표보다 늦어진 진행 중 지시는 오늘 자리까지
+   * 차지하고 오늘보다 앞서 끝나지 않는 것으로 본다 - 아직 끝나지 않았기 때문이다 (전체 검토 2026-11-30).
+   */
   const heldSpans = held.map((h) => {
     const tl = timelines.get(h.dm);
-    const span = tl ? spanOf(h.startOn, tl, h.startMin, cal)
-      : { startOn: h.startOn, endOn: h.startOn, lastOn: null, next: null, workEndOn: null };
+    const start = h.kind === 'PLAN' && h.startOn < first ? first : h.startOn;
+    let span: Span = tl ? spanOf(start, tl, h.startMin, cal)
+      : { startOn: start, endOn: start, lastOn: null, next: null, workEndOn: null };
+    if (h.kind === 'WO') {
+      if (span.endOn < first) span = { ...span, endOn: first };
+      if (span.lastOn && span.lastOn < first) span = { ...span, lastOn: first };
+    }
     return { h, span };
   });
 
@@ -96,9 +124,10 @@ export function queueOrders(input: {
   const cursor = new Map<string, string>();
   /* 이번 셈에서 넣은 자리도 잡힌 것이 된다 */
   const taken = new Map<string, Span[]>();
-  const busy = (product: string, s: Span) =>
-    heldSpans.some((x) => x.h.product === product && overlaps(x.span, s))
-    || (taken.get(product) ?? []).some((t) => overlaps(t, s));
+  /* 이 자리를 막는 배치들 - 잡힌 것과 이번 셈에서 넣은 것 */
+  const blockers = (product: string, s: Span) =>
+    [...heldSpans.filter((x) => x.h.product === product).map((x) => x.span), ...(taken.get(product) ?? [])]
+      .filter((b) => overlaps(b, s));
 
   let total = 0;
   const out: LineOutlook[] = order.map((l) => {
@@ -125,8 +154,11 @@ export function queueOrders(input: {
       for (const b of p.batches) {
         let at = cursor.get(product) ?? first;
         let span = spanOf(at, tl, tl.startMin, cal);
-        for (let guard = 0; span.next && busy(product, span) && guard < 520; guard++) {
-          at = span.next;
+        /* 막히면 다음 칸과 막은 배치가 끝난 다음 근무일 가운데 늦은 쪽으로 - 주 중간에 걸친 배치가 칸 둘을 먹지 않게 */
+        for (let guard = 0; span.next && guard < 520; guard++) {
+          const bl = blockers(product, span);
+          if (bl.length === 0) break;
+          at = bl.reduce((m, b) => later(m, nextWorkday(addDays(b.endOn, 1), cal))!, span.next);
           span = spanOf(at, tl, tl.startMin, cal);
         }
         if (!span.next) {
@@ -175,6 +207,6 @@ export function queueOrders(input: {
   const lastOn = out.reduce<string | null>((m, o) => later(m, o.finishOn), null);
   return {
     lines: out, totalBatches: total, lastOn,
-    weeksLeft: lastOn ? Math.ceil(daysBetween(today, lastOn) / 7) : null,
+    weeksLeft: lastOn ? Math.max(0, Math.ceil(daysBetween(today, lastOn) / 7)) : null,
   };
 }
