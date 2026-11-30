@@ -132,4 +132,27 @@ export default [
   },
 },
 
+{
+  id: 'CS-04', expect: '통과',
+  name: '쓰지 않는(비활성) 소모품은 구성표에 남아 있어도 공정 마감이 자동 투입하지 않는다 (0190 · 사용자 2026-11-30)',
+  async run(t) {
+    const m = await master(t);
+    await withLoose(t, m, async () => {
+      const lot = await looseLot(t, m, m.reagent2, 5, 300);
+      await t.rows(`update item set is_active = false where id = $1`, [m.reagent2]);
+      try {
+        const pr = await started(t, m, await newWorkOrder(t, m));
+        await asUser(t, m.worker, () => t.rows(`select complete_process_at($1, now())`, [pr]));
+        t.ok(await t.val(`select ended_at is not null from process_record where id = $1`, [pr]), '마감은 된다');
+        t.eq(await t.val(`select count(*)::int from material_issue where process_record_id = $1`, [pr]), 0,
+          '꺼진 품목은 투입하지 않는다');
+        t.eq(await t.val(`select qty_available::numeric::text from material_lot where id = $1`, [lot]), '5',
+          '재고도 그대로');
+      } finally {
+        await t.rows(`update item set is_active = true where id = $1`, [m.reagent2]);
+      }
+    });
+  },
+},
+
 ];
