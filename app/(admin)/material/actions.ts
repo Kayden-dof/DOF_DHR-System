@@ -35,6 +35,7 @@ const bump = () => {
   revalidatePath('/material/movement');
   revalidatePath('/material/stock');
   revalidatePath('/material/orders');
+  revalidatePath('/material/overview');
   revalidatePath('/');
 };
 

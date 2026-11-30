@@ -8,6 +8,7 @@
 import { queueOrders } from '../../lib/production-queue.ts';
 import { nextSlot } from '../../lib/order-plan.ts';
 import { DEFAULT_CALENDAR } from '../../lib/timeline.ts';
+import { mergeNeeds } from '../../lib/material-overview.ts';
 
 /* 월 ~ 금, 공휴일 없음. 2026-11-30 은 월요일. 시간표 없이 간격 5 근무일 → 자리 11-30 · 12-07 · 12-14 · 12-21 · 12-28 */
 const CAL = { ...DEFAULT_CALENDAR, holidays: [] };
@@ -131,6 +132,33 @@ export default [
   name: '열린 수주가 없으면 빈 결과',
   async run(t) {
     t.eq(run([]), { lines: [], totalBatches: 0, lastOn: null, weeksLeft: null }, '0 과 null');
+  },
+},
+
+{
+  id: 'PQ-08', expect: '통과',
+  name: '자재 개요 - 수주 모자람과 재고선 아래를 품목 한 줄로 합친다',
+  async run(t) {
+    const sr = (o) => ({ item_id: 'A', code: 'PM-004', name: '박스', type: 'PACK', uom: 'EA', band: null,
+      this_qty: 0, other_qty: 0, via_qty: 0, via: null, need: 1104, unknown: false, first_need_on: '2026-12-01',
+      stock: 300, on_order: 0, next_expected_on: null, short: 804, lead_days: null, order_by: null, ...o });
+    const al = (o) => ({ id: 'A', code: 'PM-004', name: '박스', usage_uom: 'EA', on_hand: '300', on_order: '0',
+      min_stock: '2000', lead_days: null, ...o });
+    const r = mergeNeeds([
+      sr({}),
+      sr({ item_id: 'R', code: 'RM-006', type: 'RAW', band: '0510', short: 10, order_by: '2026-12-05' }),
+      sr({ item_id: 'R', code: 'RM-006', type: 'RAW', band: '1018', short: 4, order_by: '2026-12-03' }),
+      sr({ item_id: 'S', code: 'SL-001', type: 'SOLUTION', uom: 'L', short: 9.4, order_by: null }),
+      sr({ item_id: 'N', code: 'RM-007', short: 0 }),
+    ], [al({}), al({ id: 'R', code: 'RM-006', on_hand: '0', on_order: '0', min_stock: '80' })]);
+    const box = r.find((x) => x.code === 'PM-004');
+    t.eq(box.reasons, ['ORDER', 'MIN'], '둘 다 걸리면 이유 둘');
+    t.eq(box.short, 1700, '모자람은 큰 쪽 (재고선 2000 - 300 - 0)');
+    t.eq(r.filter((x) => x.code === 'RM-006').map((x) => [x.band, x.reasons]),
+      [['1018', ['ORDER']], ['0510', ['ORDER']], [null, ['MIN']]], '두께 구간 줄은 따로, 재고선은 구간 없는 줄로 - 발주 마감 이른 순, 마감 없는 것 뒤');
+    t.eq(r.find((x) => x.code === 'SL-001').solution, true, '원액은 표시');
+    t.eq(r.some((x) => x.code === 'RM-007'), false, '모자람 0 은 빼낸다');
+    t.eq(r.map((x) => x.code)[0], 'RM-006', '발주 마감 있는 줄이 먼저');
   },
 },
 
