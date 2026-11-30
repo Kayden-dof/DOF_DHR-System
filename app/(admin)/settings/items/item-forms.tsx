@@ -56,6 +56,9 @@ export interface ItemRow {
   off_bom_basis?: string | null;
   off_bom_per?: string | null;
   off_bom_round?: boolean;
+  /** 라벨 출력 (0186) - 출력하는 공정 코드 · 1장에 풀리는 리본 mm */
+  print_op_code?: string | null;
+  ribbon_mm?: string | null;
 }
 
 /** 구성표 밖 사용량을 한 줄로 (0185). 없으면 null. 이 파일('use client') 안에서만 부른다 */
@@ -322,6 +325,12 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
         <td className="td">
           {it.name}
           {offBomLabel(it) && <div className="text-xs text-faint">구성표 밖 · {offBomLabel(it)}</div>}
+          {it.print_op_code && (
+            <div className="text-xs text-faint">
+              라벨 출력 · <span className="font-mono">{it.print_op_code}</span>
+              {it.ribbon_mm ? ` · 1장에 리본 ${num(it.ribbon_mm)} mm` : ''}
+            </div>
+          )}
         </td>
         <td className="td">
           <Tag tone={it.type === 'FIN' ? 'brand' : 'quiet'}>{typeLabel(it.type)}</Tag>

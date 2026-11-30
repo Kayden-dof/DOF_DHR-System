@@ -591,3 +591,63 @@ export async function dayGaps(
     return [];
   }
 }
+
+/* ---------------------------------------------------------------------------
+   라벨 출력 수량 (0186 · 사용자 2026-11-30 «매번 라벨 프린트 수량을 적을수 있도록» ·
+   «리본은 라벨 출력량에 따라 소비를 계측»)
+
+   공정 기록마다 출력한 라벨 장수를 적는다. 리본은 DB 가 그 장수로 재고에서 줄인다
+   (재고 증감 · 조정 · 사유 '라벨 출력'). 제조기록서에는 나가지 않는다. 잘못 적으면 지우고
+   다시 적는다 - 지우면 줄인 리본이 돌아간다. 지우기는 적은 사람과 관리자만.
+--------------------------------------------------------------------------- */
+export async function recordLabelPrint(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await worker();
+    const wo = String(form.get('work_order_id') ?? '');
+    const pr = String(form.get('process_record_id') ?? '');
+    const label = String(form.get('label_item_id') ?? '');
+    const qty = Number(form.get('qty') ?? 0);
+    if (!label) return { error: '출력한 라벨을 고르십시오' };
+    if (!Number.isInteger(qty) || qty <= 0) return { error: '출력 수량은 1 이상의 정수로 적으십시오' };
+    if (qty > 100_000) return { error: '출력 수량이 너무 큽니다. 장수를 확인하십시오' };
+
+    const r = await withActor(me.id, async (db) => {
+      const ok = await db.val<boolean>(
+        `select exists (select 1 from process_record where id = $1 and work_order_id = $2)`, [pr, wo]);
+      if (!ok) throw new Error('공정 기록을 찾을 수 없습니다');
+      return db.one<{ code: string; ribbon_qty: string | null }>(
+        `insert into label_print (process_record_id, label_item_id, qty, recorded_by)
+         values ($1, $2, $3, $4)
+         returning (select code from item where id = label_item_id) as code, ribbon_qty::text`,
+        [pr, label, qty, me.id]);
+    });
+    bump(wo);
+    return {
+      ok: true,
+      message: `${r?.code ?? '라벨'} ${qty.toLocaleString('ko-KR')}장 출력을 적었습니다.`
+        + (r?.ribbon_qty ? ' 리본 재고를 그만큼 줄였습니다.' : ' 리본 양을 셀 수 없어 리본 재고는 그대로입니다.'),
+    };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
+export async function deleteLabelPrint(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await worker();
+    const wo = String(form.get('work_order_id') ?? '');
+    const id = String(form.get('id') ?? '');
+    const n = await withActor(me.id, async (db) => {
+      const row = await db.one<{ recorded_by: string }>(
+        `select lp.recorded_by from label_print lp join process_record pr on pr.id = lp.process_record_id
+          where lp.id = $1 and pr.work_order_id = $2`, [id, wo]);
+      if (!row) throw new Error('라벨 출력 기록을 찾을 수 없습니다');
+      if (row.recorded_by !== me.id && !isAdmin(me.roles)) throw new Error('적은 사람이나 관리자만 지울 수 있습니다');
+      return (await db.rows(`delete from label_print where id = $1 returning id`, [id])).length;
+    }, { reason: '라벨 출력 기록 지움 (잘못 적음)' });
+    bump(wo);
+    return n ? { ok: true, message: '라벨 출력 기록을 지웠습니다. 줄였던 리본은 재고로 돌아갔습니다.' } : { error: '이미 지워졌습니다' };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}

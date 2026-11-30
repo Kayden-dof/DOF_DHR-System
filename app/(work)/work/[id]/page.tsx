@@ -107,7 +107,16 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
                           join device_master dm on dm.id = o.device_master_id
                          where d.product_code = dm.product_code and d.op_code = o.code
                            and d.kind = 'BR' and d.form is not null
-                           and br_form_in_scope(d.device_master_id, d.is_current, o.device_master_id)) as has_form
+                           and br_form_in_scope(d.device_master_id, d.is_current, o.device_master_id)) as has_form,
+                /* 이 공정에서 출력하는 라벨 - 라벨 출력 수량 칸 (0186) */
+                coalesce((
+                  select json_agg(json_build_object(
+                    'item_id', li.id, 'code', li.code, 'name', li.name,
+                    'ribbon_code', ri.code, 'ribbon_name', ri.name, 'ribbon_mm', li.ribbon_mm,
+                    'ribbon_ok', ri.alt_uom = 'm' and ri.alt_ratio > 0)
+                    order by li.code)
+                    from item li left join item ri on ri.id = li.ribbon_item_id
+                   where li.print_op_code = o.code and li.is_active), '[]'::json) as label_items
            from dmr_operation o
           where o.device_master_id = $1 order by o.seq`,
         [wo.device_master_id, wo.sheet_count, user.id]),
@@ -133,7 +142,19 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
                     from material_issue mi
                     join material_lot ml on ml.id = mi.material_lot_id
                     join item i on i.id = ml.item_id
-                   where mi.process_record_id = pr.id), '[]'::json) as issues
+                   where mi.process_record_id = pr.id), '[]'::json) as issues,
+                /* 라벨 출력 (0186) - 기록서에는 나가지 않는다 */
+                coalesce((
+                  select json_agg(json_build_object(
+                    'id', lp.id, 'label_code', li.code, 'label_name', li.name, 'qty', lp.qty,
+                    'ribbon_m', lp.qty * li.ribbon_mm / 1000.0,
+                    'by_id', lp.recorded_by, 'by_name', bu.full_name,
+                    'at', to_char(timezone('Asia/Seoul', lp.recorded_at), 'MM-DD HH24:MI'))
+                    order by lp.recorded_at)
+                    from label_print lp
+                    join item li on li.id = lp.label_item_id
+                    join app_user bu on bu.id = lp.recorded_by
+                   where lp.process_record_id = pr.id), '[]'::json) as label_prints
            from process_record pr
            join app_user u on u.id = pr.worker_id
            left join product_lot pl on pl.id = pr.product_lot_id
