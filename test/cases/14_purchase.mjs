@@ -266,4 +266,26 @@ export default [
   },
 },
 
+{
+  id: 'PO-10', expect: '통과',
+  name: '발주 취소 되돌리기 - 발주중으로, 다 받은 발주면 입고 완료로 (0189 · 사용자 2026-11-30)',
+  async run(t) {
+    const m = await master(t);
+    const po = await newOrder(t, m, m.reagent, 20);
+    await receive(t, m, po, m.reagent, 8);
+    await t.rows(`update purchase_order set status = 'CANCELLED' where id = $1`, [po]);
+    t.eq(await t.val(`select restore_po($1)`, [po]), 'ORDERED', '되돌린 상태');
+    const s = await stateOf(t, po);
+    t.eq(s.status, 'ORDERED', '발주중으로');
+    t.eq(Number(s.got), 8, '받은 양은 그대로');
+
+    const full = await newOrder(t, m, m.reagent, 10);
+    await receive(t, m, full, m.reagent, 10);
+    await t.rows(`update purchase_order set status = 'CANCELLED' where id = $1`, [full]);
+    t.eq(await t.val(`select restore_po($1)`, [full]), 'RECEIVED', '다 받은 발주는 입고 완료로');
+
+    await t.rejects(() => t.val(`select restore_po($1)`, [po]), { message: '취소된 발주가 아닙니다' });
+  },
+},
+
 ];

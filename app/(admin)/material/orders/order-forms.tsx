@@ -4,7 +4,7 @@ import { useActionState, useState, useId, useEffect } from 'react';
 import type { FormState } from '@/lib/forms';
 import { Msg } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
-import { createOrder, cancelOrder } from '../actions';
+import { createOrder, cancelOrder, restoreOrder } from '../actions';
 
 export interface OrderRow {
   id: string; po_no: string; qty: string; unit_price: string | null;
@@ -224,6 +224,30 @@ export function CancelOrder({ id, poNo }: { id: string; poNo: string }) {
       <input type="hidden" name="id" value={id} />
       <span className="text-xs text-muted">{poNo} 취소?</span>
       <button type="submit" disabled={pending} className="qd-text-action qd-text-action--danger">예</button>
+      <button type="button" onClick={() => setAsk(false)} className="qd-text-action">
+        아니오
+      </button>
+      <Msg state={state} />
+    </form>
+  );
+}
+
+/* 취소한 발주 되돌리기 (0189). 되돌린 뒤에도 다시 취소할 수 있어 확인은 한 번만 묻는다 */
+export function RestoreOrder({ id, poNo }: { id: string; poNo: string }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(restoreOrder, {});
+  const [ask, setAsk] = useState(false);
+
+  if (state.ok) return <span className="text-xs text-ok">되돌림</span>;
+  if (!ask) {
+    return (
+      <button onClick={() => setAsk(true)} className="qd-text-action">취소 되돌리기</button>
+    );
+  }
+  return (
+    <form action={action} className="inline-flex items-center gap-1.5">
+      <input type="hidden" name="id" value={id} />
+      <span className="text-xs text-muted">{poNo} 다시 발주중으로?</span>
+      <button type="submit" disabled={pending} className="qd-text-action">예</button>
       <button type="button" onClick={() => setAsk(false)} className="qd-text-action">
         아니오
       </button>

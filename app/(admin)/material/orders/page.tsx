@@ -9,7 +9,7 @@ import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
 import { fmtDate, num } from '@/lib/fmt';
 import { Panel, Empty, Tag } from '@/components/ui';
-import { NewOrder, CancelOrder, type OrderRow } from './order-forms';
+import { NewOrder, CancelOrder, RestoreOrder, type OrderRow } from './order-forms';
 import ReceiveForm from '../receive-form';
 
 export const dynamic = 'force-dynamic';
@@ -225,6 +225,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                             <CancelOrder id={o.id} poNo={o.po_no} />
                           </span>
                         )}
+                        {/* 잘못 취소한 발주를 되살린다 (0189 · 사용자 2026-11-30) */}
+                        {o.status === 'CANCELLED' && !viewer && <RestoreOrder id={o.id} poNo={o.po_no} />}
                       </td>
                     </tr>
                   );

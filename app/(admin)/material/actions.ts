@@ -310,6 +310,25 @@ export async function cancelOrder(_p: FormState, form: FormData): Promise<FormSt
   }
 }
 
+/*
+ * 취소한 발주 되돌리기 (0189 · 사용자 2026-11-30 «내가 잘못해서 차트라벨 발주 취소했는데.. 이거 취소한걸 되돌리는
+ * 기능도 있으면 좋겠는데?»). 발주중으로 돌리고 받은 양으로 상태를 다시 센다 - 셈은 DB 함수 restore_po 가 한다.
+ */
+export async function restoreOrder(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const st = await withActor(me.id, (db) =>
+      db.val<string>(`select restore_po($1)`, [String(form.get('id') ?? '')]));
+    bump();
+    return {
+      ok: true,
+      message: st === 'RECEIVED' ? '취소를 되돌렸습니다. 다 받은 발주라 입고 완료로 돌아갑니다.' : '취소를 되돌렸습니다. 다시 발주중입니다.',
+    };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
 /* 재고 증감. 반납 · 폐기 · 조정 (§4.7) */
 export async function moveStock(_p: FormState, form: FormData): Promise<FormState> {
   try {
