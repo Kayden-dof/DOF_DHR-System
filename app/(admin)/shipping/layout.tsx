@@ -16,7 +16,8 @@ import Denied from '@/components/denied';
 export default async function ShippingLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const here = (await headers()).get(PATH_HEADER);
-  if (here && blocksScreen(user, here)) {
+  /* 출하 개요(/shipping)는 화면이 판정한다 - 못 여는 사람은 그 사람이 여는 첫 출하 탭으로 넘긴다 (2026-11-30) */
+  if (here && here !== '/shipping' && blocksScreen(user, here)) {
     return <Denied what="출하 관리" need="생산관리자 또는 시스템관리자" />;
   }
   return <>{children}</>;

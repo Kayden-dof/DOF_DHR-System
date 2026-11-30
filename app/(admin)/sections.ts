@@ -13,12 +13,15 @@ import { canOpen } from '@/lib/access';
 --------------------------------------------------------------------------- */
 
 export const PRODUCTION_NAV: NavItem[] = [
+  /* 구역 개요 (사용자 2026-11-30 «각 메뉴별 대표 화면이 있으면 좋을거 같고»). 레일은 여는 첫 탭으로 가므로 개요가 먼저 뜬다 */
+  { href: '/production/overview', label: '개요' },
   { href: '/production', label: '작업 지시' },
   { href: '/production/plan', label: '일정' },
   { href: '/production/setup', label: '제품' },
 ];
 
 export const MATERIAL_NAV: NavItem[] = [
+  { href: '/material/overview', label: '개요' },
   { href: '/material', label: '자재 로트' },
   { href: '/material/items', label: '품목' },
   { href: '/material/orders', label: '발주' },
@@ -34,6 +37,8 @@ export const EQUIPMENT_NAV: NavItem[] = [
 ];
 
 export const SHIPPING_NAV: NavItem[] = [
+  /* 출하 첫 주소(/shipping)가 개요다 (2026-11-30). 전에는 맨 앞 탭으로 넘기기만 했다 */
+  { href: '/shipping', label: '개요' },
   /*
    * 출하 승인은 품질 몫이라 뺐다 (0160 · 사용자 2026-11-25 «생산팀에서만 굴러가는거라서 출하 승인
    * 기능이 … 해당사항이 없거든»). 배치가 끝나면 멸균 위탁 → 회수 · 멸균 보고서 → 출고 차례다.

@@ -61,10 +61,12 @@ export const ACCESS_ROWS: AccessRow[] = [
   { group: '현황 · 경영', label: '경영 현황',   path: '/board',                marks: '●●-●●' },
   { group: '현황 · 경영', label: '원가',        path: '/board/cost',           marks: '●●-X●' },
 
+  { group: '생산', label: '개요',        path: '/production/overview',   marks: '●●-●●' },
   { group: '생산', label: '작업 지시',   path: '/production',            marks: '●●-●●' },
   { group: '생산', label: '일정',        path: '/production/plan',       marks: '●●-●●' },
   { group: '생산', label: '제품',        path: '/production/setup',      marks: '●●-XX' },
 
+  { group: '자재', label: '개요',        path: '/material/overview',     marks: '●●-XX' },
   { group: '자재', label: '자재 로트',   path: '/material',              marks: '●●-●X' },
   { group: '자재', label: '품목',        path: '/material/items',        marks: '●●-XX' },
   { group: '자재', label: '발주',        path: '/material/orders',       marks: '●●-XX' },
@@ -75,6 +77,7 @@ export const ACCESS_ROWS: AccessRow[] = [
   { group: '설비', label: '설비',        path: '/equipment',             marks: '●●-●X' },
   { group: '설비', label: '배치도',      path: '/equipment/plan',        marks: '●●-●X' },
 
+  { group: '출하', label: '개요',        path: '/shipping',              marks: '●●-X-' },
   { group: '출하', label: '수주',        path: '/shipping/orders',       marks: '●●-X●' },
   { group: '출하', label: '멸균 위탁',   path: '/shipping/steril',       marks: '●●-XX' },
   { group: '출하', label: '출고',        path: '/shipping/ship',         marks: '●●-XX' },
