@@ -27,6 +27,12 @@ export function todayKST(): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: KST }).format(new Date());
 }
 
+/** 배치번호 보기 - 오늘(한국) 날짜의 첫 번호. 'B' + YYMMDD + '-01' (사용자 2026-11-30 «그날 날짜로 예시 글귀») */
+export function batchNoExample(): string {
+  const d = todayKST();
+  return `B${d.slice(2, 4)}${d.slice(5, 7)}${d.slice(8, 10)}-01`;
+}
+
 /**
  * 한국 시각으로 지금 (또는 준 시각). 'YYYY-MM-DDTHH:MM' - datetime-local 칸의 값
  * 꼴이다. 사람이 고칠 수 있게 채워 두는 기본값에 쓴다 (0139).

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { withActor, dbMessage } from '@/lib/db';
 import { requireUser, hasRole } from '@/lib/session';
 import { PL_MANUAL_STATUS, type FormState } from '@/lib/forms';
+import { batchNoExample } from '@/lib/kst';
 
 async function mgr() {
   const user = await requireUser();
@@ -234,7 +235,7 @@ export async function setBatchNo(_p: FormState, form: FormData): Promise<FormSta
     const id = String(form.get('id') ?? '');
     const no = String(form.get('batch_no') ?? '').trim().toUpperCase();
     const why = txt(form.get('reason'));
-    if (!/^B\d{6}-\d{2,}$/.test(no)) return { error: '배치번호는 BYYMMDD-NN 꼴로 적으십시오 (예: B261104-01)' };
+    if (!/^B\d{6}-\d{2,}$/.test(no)) return { error: `배치번호는 BYYMMDD-NN 꼴로 적으십시오 (예: ${batchNoExample()})` };
     if (!why) return { error: '왜 바꾸는지 적으십시오' };
     const old = await withActor(me.id, async (db) => {
       const prev = await db.val<string>(`select batch_no from work_order where id = $1`, [id]);

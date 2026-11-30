@@ -6,6 +6,7 @@ import type { FormState } from '@/lib/forms';
 import { Msg, Caution } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
 import { DOW } from '@/lib/timeline';
+import { batchNoExample } from '@/lib/kst';
 import { savePlan, deletePlan, saveCalendar } from './actions';
 
 /* 저장한 뒤 그 계획을 연다 */
@@ -38,7 +39,7 @@ export function PlanForm({ dms, wos, value, suggest }: {
       <div>
         <label className="label" htmlFor={`${uid}-l`}>배치번호 (예정)</label>
         <input id={`${uid}-l`} name="label" className="input" required maxLength={40}
-               defaultValue={value?.label ?? suggest?.label ?? ''} placeholder="예: B261125-01" />
+               defaultValue={value?.label ?? suggest?.label ?? ''} placeholder={`예: ${batchNoExample()}`} />
       </div>
       <div className="min-w-[12rem]">
         <label className="label" htmlFor={`${uid}-d`}>제품표준서 판</label>
