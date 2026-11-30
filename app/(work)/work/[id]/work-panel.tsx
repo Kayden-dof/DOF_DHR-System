@@ -63,6 +63,8 @@ export interface LabelItem {
   ribbon_code: string | null; ribbon_name: string | null; ribbon_mm: string | number | null;
   /** 리본 품목의 함께 적을 단위가 m 이라 리본 양을 셀 수 있는가 */
   ribbon_ok: boolean | null;
+  /** 출력 수량만큼 그 라벨 재고도 줄이는가 (0187 · 차트 라벨) */
+  consumes?: boolean | null;
 }
 export interface LabelPrint {
   id: string; label_code: string; label_name: string; qty: number; ribbon_m: string | number | null;
@@ -1437,6 +1439,7 @@ function LabelPrintCard({ woId, rec, items }: { woId: string; rec: Rec; items: L
         <h3 className="text-base font-semibold text-ink">라벨 출력 수량</h3>
         <p className="mt-0.5 text-sm leading-relaxed text-muted">
           출력할 때마다 장수를 적습니다. 리본 재고가 이 장수만큼 줄고, 제조기록서에는 나가지 않습니다.
+          {item?.consumes && <> {item.name} 재고도 같은 장수만큼 줄어듭니다.</>}
         </p>
       </div>
 
@@ -1499,7 +1502,7 @@ function LabelPrintRow({ woId, p }: { woId: string; p: LabelPrint }) {
           <form action={action} className="flex items-center gap-2">
             <input type="hidden" name="work_order_id" value={woId} />
             <input type="hidden" name="id" value={p.id} />
-            <span className="text-xs text-muted">지우면 줄인 리본이 재고로 돌아갑니다</span>
+            <span className="text-xs text-muted">지우면 줄인 재고가 돌아갑니다</span>
             <button type="submit" disabled={pending} className="btn-danger">지우기</button>
             <button type="button" onClick={() => setAsk(false)} className="btn-ghost">취소</button>
           </form>

@@ -113,7 +113,9 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
                   select json_agg(json_build_object(
                     'item_id', li.id, 'code', li.code, 'name', li.name,
                     'ribbon_code', ri.code, 'ribbon_name', ri.name, 'ribbon_mm', li.ribbon_mm,
-                    'ribbon_ok', ri.alt_uom = 'm' and ri.alt_ratio > 0)
+                    'ribbon_ok', ri.alt_uom = 'm' and ri.alt_ratio > 0,
+                    /* 출력 수량만큼 그 라벨 재고도 줄인다 (0187 · 차트 라벨) */
+                    'consumes', li.print_consumes)
                     order by li.code)
                     from item li left join item ri on ri.id = li.ribbon_item_id
                    where li.print_op_code = o.code and li.is_active), '[]'::json) as label_items

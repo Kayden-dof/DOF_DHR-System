@@ -615,17 +615,19 @@ export async function recordLabelPrint(_p: FormState, form: FormData): Promise<F
       const ok = await db.val<boolean>(
         `select exists (select 1 from process_record where id = $1 and work_order_id = $2)`, [pr, wo]);
       if (!ok) throw new Error('공정 기록을 찾을 수 없습니다');
-      return db.one<{ code: string; ribbon_qty: string | null }>(
+      return db.one<{ code: string; ribbon_qty: string | null; consumes: boolean }>(
         `insert into label_print (process_record_id, label_item_id, qty, recorded_by)
          values ($1, $2, $3, $4)
-         returning (select code from item where id = label_item_id) as code, ribbon_qty::text`,
+         returning (select code from item where id = label_item_id) as code, ribbon_qty::text,
+                   (select print_consumes from item where id = label_item_id) as consumes`,
         [pr, label, qty, me.id]);
     });
     bump(wo);
+    const what = [r?.ribbon_qty ? '리본' : null, r?.consumes ? '라벨' : null].filter(Boolean).join(' · ');
     return {
       ok: true,
       message: `${r?.code ?? '라벨'} ${qty.toLocaleString('ko-KR')}장 출력을 적었습니다.`
-        + (r?.ribbon_qty ? ' 리본 재고를 그만큼 줄였습니다.' : ' 리본 양을 셀 수 없어 리본 재고는 그대로입니다.'),
+        + (what ? ` ${what} 재고를 그만큼 줄였습니다.` : ' 리본 양을 셀 수 없어 재고는 그대로입니다.'),
     };
   } catch (e) {
     return { error: dbMessage(e) };
@@ -646,7 +648,7 @@ export async function deleteLabelPrint(_p: FormState, form: FormData): Promise<F
       return (await db.rows(`delete from label_print where id = $1 returning id`, [id])).length;
     }, { reason: '라벨 출력 기록 지움 (잘못 적음)' });
     bump(wo);
-    return n ? { ok: true, message: '라벨 출력 기록을 지웠습니다. 줄였던 리본은 재고로 돌아갔습니다.' } : { error: '이미 지워졌습니다' };
+    return n ? { ok: true, message: '라벨 출력 기록을 지웠습니다. 줄였던 재고는 돌아갔습니다.' } : { error: '이미 지워졌습니다' };
   } catch (e) {
     return { error: dbMessage(e) };
   }
