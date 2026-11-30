@@ -5,7 +5,8 @@ import Denied from '@/components/denied';
 import { isViewerOnly } from '@/lib/roles';
 import { canOpen } from '@/lib/access';
 import { withUser } from '@/lib/db';
-import { fmtDate, num } from '@/lib/fmt';
+import { num } from '@/lib/fmt';
+import { md as mdDay } from '@/lib/timeline';
 import { daysUntilKST } from '@/lib/kst';
 import { PageShell, StatStrip, type StatItem } from '@/components/shell';
 import { statRows, mono } from '@/components/stat-rows';
@@ -42,9 +43,13 @@ interface ShipLot {
 }
 interface Contract { id: string; name: string; contract_until: string }
 
+/* 날짜는 일정 화면과 같은 꼴 «12/31 (목)» (세 개요가 같은 말) */
+const fmtDate = (d: string | null) => (d ? mdDay(d.slice(0, 10)) : '');
 const dLeft = (n: number | null, none: string) =>
   n === null ? none : n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `${n}일 남음`;
 const link = 'text-xs font-semibold text-brand hover:underline';
+/* 보낸 지 며칠 - 오늘 보낸 것은 «오늘 보냄» */
+const sentDays = (d: string) => { const n = -(daysUntilKST(d) ?? 0); return n <= 0 ? '오늘 보냄' : `${n}일째`; };
 
 export default async function ShippingOverview() {
   const user = await requireUser();
@@ -103,9 +108,15 @@ export default async function ShippingOverview() {
     contracts: await db.rows<Contract>(
       `select id, name, contract_until::text as contract_until
          from customer
-        where contract_until is not null
+        where is_active and contract_until is not null
           and contract_until < (timezone('Asia/Seoul', now()))::date + 60
         order by contract_until`),
+    /* 현황 띠 «출고할 수주» 와 같은 셈 - 주문서를 so_status 로 센다 */
+    so: await db.one<{ open: number; late: number }>(
+      `select count(*) filter (where so_status(o.id) in ('OPEN','PARTIAL'))::int as open,
+              count(*) filter (where so_status(o.id) in ('OPEN','PARTIAL')
+                                 and o.ship_by < (timezone('Asia/Seoul', now()))::date)::int as late
+         from sales_order o`),
   }));
 
   const orders = new Set(d.lines.map((l) => l.order_id));
@@ -114,19 +125,19 @@ export default async function ShippingOverview() {
     customer && line ? `/shipping/ship?c=${customer}&l=${line}` : '/shipping/ship';
 
   const stats: StatItem[] = [
-    { label: '출고할 수주', value: orders.size, unit: '건', href: '#shipping-orders',
+    { label: '출고할 수주', value: d.so?.open ?? orders.size, unit: '건', href: '#shipping-orders',
       detail: statRows(d.lines.map((l) => ({
         left: mono(l.customer_po_no), sub: `${l.item_code} 남은 ${num(l.left_qty)}`,
         right: dLeft(daysUntilKST(l.ship_by), '마감일 없음'),
       })), '출고할 수주가 없습니다') },
-    { label: '출고 마감 지남', value: lateOrders.size, unit: '건', href: '#shipping-orders',
-      tone: lateOrders.size > 0 ? 'danger' : undefined },
+    { label: '출고 마감 지남', value: d.so?.late ?? lateOrders.size, unit: '건', href: '#shipping-orders',
+      tone: (d.so?.late ?? lateOrders.size) > 0 ? 'danger' : undefined },
     { label: '멸균 보낼 로트', value: d.packed.length, unit: '로트', href: canSteril ? '/shipping/steril' : undefined,
       detail: statRows(d.packed.map((p) => ({ left: mono(p.lot_no), sub: p.item_code, right: num(p.qty) })), '보낼 로트가 없습니다') },
     { label: '회수 기다림', value: d.waiting.length, unit: '묶음', href: canSteril ? '/shipping/steril' : undefined,
       tone: d.waiting.length > 0 ? 'info' : undefined,
       detail: statRows(d.waiting.map((w) => ({
-        left: mono(w.batch_no), sub: w.vendor_name, right: `${-(daysUntilKST(w.shipped_at) ?? 0)}일째`,
+        left: mono(w.batch_no), sub: w.vendor_name, right: sentDays(w.shipped_at),
       })), '회수를 기다리는 멸균 위탁이 없습니다') },
     { label: '지금 출고 가능', value: d.shippable.length, unit: '로트', href: '#shipping-lots',
       tone: d.shippable.length > 0 ? 'info' : undefined },
@@ -215,7 +226,7 @@ export default async function ShippingOverview() {
                   <span className="ml-2 font-mono text-sm">{w.batch_no}</span>
                   <span className="ml-1.5 text-xs text-faint">{w.vendor_name}</span>
                 </span>
-                <span className="tnum text-xs text-muted">{fmtDate(w.shipped_at)} 보냄 · {num(w.total)}개</span>
+                <span className="tnum text-xs text-muted">{fmtDate(w.shipped_at)} 보냄{sentDays(w.shipped_at) === '오늘 보냄' ? '' : ` · ${sentDays(w.shipped_at)}`} · {num(w.total)}개</span>
               </li>
             ))}
             {d.packed.map((p) => (

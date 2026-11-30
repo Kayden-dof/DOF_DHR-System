@@ -11,6 +11,7 @@ import { overviewNeeds, type ReorderAlert } from '@/lib/material-overview';
 import type { StockRow } from '@/lib/order-plan-db';
 import { daysUntilKST } from '@/lib/kst';
 import { bandLabel } from '@/lib/fmt';
+import { md as mdDay } from '@/lib/timeline';
 import { PageShell, StatStrip, type StatItem } from '@/components/shell';
 import { statRows, mono } from '@/components/stat-rows';
 import { Panel, Empty, Tag } from '@/components/ui';
@@ -50,7 +51,8 @@ interface RecentLot {
 }
 
 const qty = (v: number | string) => Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 3 });
-const md = (d: string | null) => (d ? d.slice(5, 10) : '');
+/* 날짜는 일정 화면과 같은 꼴 «12/31 (목)» (세 개요가 같은 말) */
+const md = (d: string | null) => (d ? mdDay(d.slice(0, 10)) : '');
 /* 남은 날을 사람 말로. 지난 것은 지났다고 적는다 (현황과 같은 말) */
 const dLeft = (n: number | null, none: string) =>
   n === null ? none : n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `${n}일 남음`;
@@ -59,6 +61,8 @@ export default async function MaterialOverview() {
   const user = await requireUser();
   if (blocksScreen(user, '/material/overview')) return <Denied what="자재 개요" need="생산관리자 또는 시스템관리자" />;
   const writable = !isViewerOnly(user.roles) && canOpen('/material/orders', user.seat, user.screens);
+  /* 이 사람이 여는 자리로만 길을 낸다 (계정별 배정) */
+  const can = (path: string) => canOpen(path, user.seat, user.screens);
 
   const d = await withUser(user, async (db) => {
     const today = (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`)) ?? '';
@@ -105,6 +109,10 @@ export default async function MaterialOverview() {
             and timezone('Asia/Seoul', ml.received_at)::date > (timezone('Asia/Seoul', now()))::date - 7
           order by ml.received_at desc
           limit 30`),
+      recentCount: await db.val<number>(
+        `select count(*)::int from material_lot ml join item i on i.id = ml.item_id
+          where i.type <> 'SOLUTION'
+            and timezone('Asia/Seoul', ml.received_at)::date > (timezone('Asia/Seoul', now()))::date - 7`),
       /* 현황 띠 «기한 임박 자재» 와 같은 셈 */
       expiry: await db.one<{ soon: number; gone: number }>(
         `select (select count(*)::int from material_lot
@@ -121,7 +129,8 @@ export default async function MaterialOverview() {
   const f = d.forms;
 
   const stats: StatItem[] = [
-    { label: '발주 필요', value: needs.length, unit: '종', href: '#material-needs',
+    /* 원료는 두께 구간마다 줄이 갈리지만 품목 수로 센다 */
+    { label: '발주 필요', value: new Set(needs.map((n) => n.itemId)).size, unit: '종', href: '#material-needs',
       tone: needs.length > 0 ? 'warn' : undefined,
       detail: statRows(needs.map((n) => ({
         left: mono(n.code), sub: n.name, right: `${qty(n.short)} ${n.uom}`,
@@ -135,11 +144,11 @@ export default async function MaterialOverview() {
       detail: statRows(late.map((p) => ({
         left: mono(p.po_no), sub: p.item_name, right: dLeft(daysUntilKST(p.expected_at), ''),
       })), '예정일이 지난 발주가 없습니다') },
-    { label: '최근 7일 입고', value: d.recent.length, unit: '건', href: '/material',
+    { label: '최근 7일 입고', value: d.recentCount ?? d.recent.length, unit: '건', href: can('/material') ? '/material' : undefined,
       detail: statRows(d.recent.map((r) => ({
         left: mono(r.lot_no), sub: r.item_name, right: md(r.received_on),
-      })), '지난 7일 입고가 없습니다') },
-    { label: '기한 임박', value: soon, unit: '건', href: '/material?due=expiry',
+      })), '지난 7일 입고가 없습니다', d.recentCount ?? undefined) },
+    { label: '기한 임박', value: soon, unit: '건', href: can('/material') ? '/material?due=expiry' : undefined,
       tone: (d.expiry?.gone ?? 0) > 0 ? 'danger' : soon > 0 ? 'warn' : undefined },
   ];
 
@@ -177,7 +186,7 @@ export default async function MaterialOverview() {
       {(needs.length > 0 || d.failed) && (
         <div id="material-needs" className="scroll-mt-6">
           <Panel title="발주가 필요한 자재" note="열린 수주 전부를 생산 차례대로 놓고 셉니다"
-                 action={<Link href="/material/needs" className="text-xs font-semibold text-brand hover:underline">소요 · 부족</Link>}>
+                 action={can('/material/needs') ? <Link href="/material/needs" className="text-xs font-semibold text-brand hover:underline">소요 · 부족</Link> : undefined}>
             {needs.length === 0 ? (
               <Empty>재고선 아래인 품목이 없습니다.</Empty>
             ) : (
@@ -228,7 +237,7 @@ export default async function MaterialOverview() {
                           </td>
                           <td className="td text-right">
                             {n.solution ? (
-                              <Link href="/material/movement" className="qd-text-action">원액 제조</Link>
+                              can('/material/movement') ? <Link href="/material/movement" className="qd-text-action">원액 제조</Link> : null
                             ) : f ? (
                               <NewOrder items={f.items} suppliers={f.suppliers} today={f.today} label="발주"
                                         presetItem={n.itemId} presetQty={Number(n.short.toFixed(6))} />
@@ -248,7 +257,7 @@ export default async function MaterialOverview() {
       {d.pos.length > 0 && (
         <div id="material-pos" className="scroll-mt-6">
           <Panel title="입고 기다리는 발주" note="입고 예정일이 이른 것부터"
-                 action={<Link href="/material/orders" className="text-xs font-semibold text-brand hover:underline">발주</Link>}>
+                 action={can('/material/orders') ? <Link href="/material/orders" className="text-xs font-semibold text-brand hover:underline">발주</Link> : undefined}>
             <div className="qd-table-scroll">
               <table className="qd-table qd-table--hangul">
                 <thead>
@@ -294,7 +303,7 @@ export default async function MaterialOverview() {
 
       {d.recent.length > 0 && (
         <Panel title="최근 입고" note="지난 7일"
-               action={<Link href="/material" className="text-xs font-semibold text-brand hover:underline">자재 로트</Link>}>
+               action={can('/material') ? <Link href="/material" className="text-xs font-semibold text-brand hover:underline">자재 로트</Link> : undefined}>
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul">
               <thead>

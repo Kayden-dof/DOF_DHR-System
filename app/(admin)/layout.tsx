@@ -186,7 +186,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
    */
   /*
    * 하위 탭이 있는 구역은 여는 탭이 하나라도 있으면 내고, 여는 첫 탭으로 바로 간다
-   * (./sections.ts SECTION_TABS). 출하 첫 화면은 맨 앞 탭으로 넘기기만 하므로 늘 그 탭으로 간다.
+   * (./sections.ts SECTION_TABS). 생산 · 자재 · 출하는 맨 앞 탭이 «개요» 라 개요가 먼저 뜬다 (2026-11-30) - 개요를 못 여는
+   * 사람은 그다음 여는 탭으로 간다.
    */
   const menu = items.flatMap((n): NavItem[] => {
     const tabs = SECTION_TABS[n.href];

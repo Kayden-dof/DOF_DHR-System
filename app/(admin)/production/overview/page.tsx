@@ -7,7 +7,8 @@ import { loadCalendar } from '@/lib/timeline-db';
 import { loadProductionQueue } from '@/lib/order-plan-db';
 import { openBatches, pendingDays } from '@/lib/production-db';
 import type { LineOutlook, QueueHeld, QueueLine, QueueResult } from '@/lib/production-queue';
-import { fmtDate, num } from '@/lib/fmt';
+import { num } from '@/lib/fmt';
+import { addDays, md } from '@/lib/timeline';
 import { daysUntilKST } from '@/lib/kst';
 import { WO_STATUS_LABEL } from '@/lib/forms';
 import { PageShell, StatStrip, type StatItem } from '@/components/shell';
@@ -30,7 +31,7 @@ export const metadata = { title: '생산 개요' };
 
      수주별 생산 현황   열린 주문 줄마다 주문 · 출고 · 완제품 재고 · 지시 · 계획에 잡힘 · 계획 없음, 남은 배치,
                         마지막 회수일과 출고 마감 기준 여유 · 가속 판정 (lib/production-queue.ts)
-     잡힌 일정          진행 중 지시와 올린 계획
+     다가오는 계획      지시 전인 올린 계획 가운데 다음 주까지 시작하는 것 (지난 날짜는 짚는다)
      진행 중 배치 · 마감 대기   현황과 같은 질의 (lib/production-db.ts)
 
    판정은 말만 한다 - 계획은 사람이 «주문에서 계획» 에서 올린다.
@@ -39,7 +40,8 @@ export const metadata = { title: '생산 개요' };
 interface LineInfo { line_id: string; qty: number; shipped: number; item_name: string }
 
 const dLeft = (n: number | null) => (n === null ? '' : n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `${n}일 남음`);
-const mdOf = (d: string | null) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
+/* 날짜는 일정 화면과 같은 꼴 «12/31 (목)» (세 개요가 같은 말) */
+const mdOf = (d: string | null) => (d ? md(d.slice(0, 10)) : '');
 
 /** 판정 한 줄. ok 는 말하지 않는다 - 여유는 위 줄의 숫자가 말한다 */
 function Verdict({ o }: { o: LineOutlook }) {
@@ -67,7 +69,11 @@ function Verdict({ o }: { o: LineOutlook }) {
       <span className="ml-2">
         {o.accel
           ? `${mdOf(o.accel.fromOn)} 주부터 ${o.accel.weeks}주를 주 2배치로 돌리면 마지막 회수 ${mdOf(o.accel.finishOn)} 입니다.`
-          : o.accelShortDays != null ? `주 2배치로도 ${o.accelShortDays}일 늦습니다.` : '마감을 넘깁니다.'}
+          : o.accelShortDays != null
+            ? o.batches.length <= 1
+              ? `남은 배치가 하나라 겹쳐 돌릴 수 없습니다. ${o.accelShortDays}일 늦습니다.`
+              : `주 2배치로도 ${o.accelShortDays}일 늦습니다.`
+            : '마감을 넘깁니다.'}
       </span>
     </p>
   );
@@ -123,21 +129,28 @@ export default async function ProductionOverview() {
   const plans = (q?.held ?? []).filter((h) => h.kind === 'PLAN');
   const hurry = outlooks.some((o) => o.verdict === 'late');
   const tight = outlooks.some((o) => o.verdict === 'tight');
-  const held = [...(q?.held ?? [])].sort((a, b) => a.startOn.localeCompare(b.startOn));
+  /*
+   * 다가오는 계획 - 지시 전인 올린 계획 가운데 다음 주 일요일까지 시작하는 것. 진행 중 지시는 아래 «진행 중인 배치» 가
+   * 보이므로 겹쳐 내지 않는다. 날짜가 지났는데 아직 지시가 없는 계획은 «지난 날짜» 로 짚는다.
+   */
+  const dow = new Date(`${d.today}T00:00:00Z`).getUTCDay();
+  const nextSunday = addDays(d.today, (7 - dow) % 7 + 7);
+  const upcoming = plans.filter((p) => p.startOn <= nextSunday).sort((a, b) => a.startOn.localeCompare(b.startOn));
+  const canProd = canOpen('/production', user.seat, user.screens);
 
   const stats: StatItem[] = [
-    { label: '진행 중인 배치', value: d.c?.wo_open ?? 0, unit: '건', href: '/production?status=OPEN',
+    { label: '진행 중인 배치', value: d.c?.wo_open ?? 0, unit: '건', href: canProd ? '/production?status=OPEN' : undefined,
       detail: statRows(d.batches.map((b) => ({
         left: mono(b.batch_no), sub: b.item_name, right: WO_STATUS_LABEL[b.status] ?? b.status,
       })), '진행 중인 배치가 없습니다', d.c?.wo_open) },
-    { label: '올린 계획', value: plans.length, unit: '건', href: '/production/plan',
+    { label: '올린 계획', value: plans.length, unit: '건', href: canPlan ? '/production/plan' : undefined,
       detail: statRows(plans.map((p) => ({ left: mono(p.label), right: mdOf(p.startOn) })), '올린 계획이 없습니다') },
     { label: '수주 남은', value: num(leftQty), unit: '개', href: '#production-orders' },
     { label: '남은 배치', value: q?.result.totalBatches ?? 0, unit: '배치', href: '#production-orders' },
     { label: '마지막 회수까지', value: q?.result.weeksLeft ?? 0, unit: '주', href: '#production-orders',
       tone: hurry ? 'danger' : tight ? 'warn' : undefined,
-      detail: q?.result.lastOn ? <span className="tnum">마지막 회수 {fmtDate(q.result.lastOn)}</span> : undefined },
-    { label: '마감 안 된 일차', value: d.c?.unprinted_days ?? 0, unit: '건', href: '/production?due=days',
+      detail: q?.result.lastOn ? <span className="tnum">마지막 회수 {mdOf(q.result.lastOn)}</span> : undefined },
+    { label: '마감 안 된 일차', value: d.c?.unprinted_days ?? 0, unit: '건', href: canProd ? '/production?due=days' : undefined,
       tone: (d.c?.unprinted_days ?? 0) > 0 ? 'warn' : undefined },
   ];
 
@@ -159,7 +172,7 @@ export default async function ProductionOverview() {
       {q && (
         <div id="production-orders" className="scroll-mt-6">
           <Panel title="수주별 생산 현황" note="출고 마감 이른 순 · 오늘부터 차례대로 만들 때"
-                 action={canPlan ? <Link href="/production/plan" className="text-xs font-semibold text-brand hover:underline">주문에서 계획</Link> : undefined}>
+                 action={canPlan && writable ? <Link href="/production/plan" className="text-xs font-semibold text-brand hover:underline">주문에서 계획</Link> : undefined}>
             {outlooks.length === 0 ? (
               <Empty hint="수주가 들어오면 주문 줄마다 남은 배치와 출고 마감까지의 여유가 여기 나옵니다.">
                 만들 수주가 없습니다.
@@ -182,7 +195,7 @@ export default async function ProductionOverview() {
                         </div>
                         <div className="tnum text-sm">
                           {l.shipBy
-                            ? <>출고 마감 {fmtDate(l.shipBy)} <span className="text-muted">· {dLeft(daysUntilKST(l.shipBy))}</span></>
+                            ? <>출고 마감 {mdOf(l.shipBy)} <span className="text-muted">· {dLeft(daysUntilKST(l.shipBy))}</span></>
                             : <span className="text-faint">출고 마감일 없음</span>}
                         </div>
                       </div>
@@ -212,17 +225,17 @@ export default async function ProductionOverview() {
         </div>
       )}
 
-      {held.length > 0 && (
-        <Panel title="잡힌 일정" note="진행 중 지시와 올린 계획"
+      {upcoming.length > 0 && (
+        <Panel title="다가오는 계획" note="다음 주까지 · 지시 전"
                action={canPlan ? <Link href="/production/plan" className="text-xs font-semibold text-brand hover:underline">일정</Link> : undefined}>
           <ul className="-mb-px grid sm:grid-cols-2 lg:grid-cols-3">
-            {held.map((h) => (
-              <li key={`${h.kind}-${h.label}-${h.startOn}`} className="flex items-center justify-between gap-3 border-b border-line-soft px-3 py-2.5">
-                <span className="min-w-0">
-                  <Tag tone={h.kind === 'WO' ? 'brand' : 'quiet'}>{h.kind === 'WO' ? '지시' : '계획'}</Tag>
-                  <span className="ml-2 font-mono text-sm">{h.label}</span>
+            {upcoming.map((h) => (
+              <li key={`${h.label}-${h.startOn}`} className="flex items-center justify-between gap-3 border-b border-line-soft px-3 py-2.5">
+                <span className="min-w-0 font-mono text-sm">{h.label}</span>
+                <span className="tnum text-xs text-muted">
+                  {h.startOn < d.today ? <Tag tone="warn">지난 날짜</Tag> : null}
+                  <span className="ml-1.5">{mdOf(h.startOn)} 시작</span>
                 </span>
-                <span className="tnum text-xs text-muted">{fmtDate(h.startOn)} 시작</span>
               </li>
             ))}
           </ul>
@@ -231,7 +244,7 @@ export default async function ProductionOverview() {
 
       {d.batches.length > 0 && (
         <Panel title="진행 중인 배치"
-               action={<Link href="/production?status=OPEN" className="text-xs font-semibold text-brand hover:underline">작업 지시</Link>}>
+               action={canProd ? <Link href="/production?status=OPEN" className="text-xs font-semibold text-brand hover:underline">작업 지시</Link> : undefined}>
           <Table grow={2}>
             <thead>
               <tr>
@@ -266,7 +279,7 @@ export default async function ProductionOverview() {
 
       {d.pending.length > 0 && (
         <Panel title="마감 대기"
-               action={<Link href="/production?due=days" className="text-xs font-semibold text-brand hover:underline">미마감 일차</Link>}>
+               action={canProd ? <Link href="/production?due=days" className="text-xs font-semibold text-brand hover:underline">미마감 일차</Link> : undefined}>
           <Table grow={0}>
             <thead>
               <tr>
@@ -282,7 +295,7 @@ export default async function ProductionOverview() {
               {d.pending.map((p) => (
                 <RowLink key={`${p.wo_id}-${p.day_no}-${p.worker_name}`} href={`/production/${p.wo_id}`}>
                   <IdCell id={p.batch_no} sub={`${p.day_no}일차`} tone={p.open > 0 ? 'info' : 'warn'} />
-                  <Td nowrap className="tnum text-muted">{fmtDate(p.work_date)}</Td>
+                  <Td nowrap className="tnum text-muted">{mdOf(p.work_date)}</Td>
                   <Td nowrap>{p.worker_name}</Td>
                   <Td right>{p.records}</Td>
                   <Td>

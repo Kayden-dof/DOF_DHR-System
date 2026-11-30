@@ -201,4 +201,16 @@ export default [
   },
 },
 
+{
+  id: 'PQ-12', expect: '통과',
+  name: '잡힌 계획 · 지시의 시간표를 몰라 회수일을 셀 수 없으면 «셀 수 없음» (여유 있음으로 보이지 않게)',
+  async run(t) {
+    const a = line({ covered: 1100 });
+    const held = [{ kind: 'PLAN', label: 'P-X', dm: 'dmX', product: 'DX2401', startOn: '2026-12-07', startMin: 480, lineIds: [a.lineId] }];
+    const o = run([a], held).lines[0];
+    t.eq(o.verdict, 'unknown', '셀 수 없음');
+    t.ok(!!o.note, '까닭이 있다');
+  },
+},
+
 ];

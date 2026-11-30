@@ -175,6 +175,11 @@ export function queueOrders(input: {
     }
 
     if (undated) { o.note = '공정 시간표가 없어 날짜를 셀 수 없습니다'; return o; }
+    /* 이은 계획 · 지시의 회수일을 모르면 여유도 모른다 - «문제 없음» 으로 보이지 않게 */
+    if (mineHeld.some((x) => !x.span.lastOn)) {
+      o.note = `${mineHeld.filter((x) => !x.span.lastOn).map((x) => x.h.label).join(' · ')} 의 공정 시간표가 없어 회수일을 셀 수 없습니다`;
+      return o;
+    }
 
     o.finishOn = later(heldLast, placed.length ? placed[placed.length - 1].lastOn : null);
     if (!l.shipBy) { o.verdict = 'none'; return o; }
