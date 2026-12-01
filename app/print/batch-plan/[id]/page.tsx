@@ -93,7 +93,7 @@ export default async function BatchPlanPrint({ params }: { params: Promise<{ id:
         <div>투입 원재료<span style={{ minWidth: 70 }} /> 장</div>
         <div>배치 책임자<span /></div>
       </div>
-      <div className={b.gh}>전체 흐름<i>진한 막대 = 손작업, 옅은 막대 = 대기 · 외부 멸균, 회색 칸 = 휴무일, 하루 폭 = 근무시간 {hhmm(ws)}~{hhmm(we)}</i></div>
+      <div className={b.gh}>전체 흐름<i>진한 막대 = 손작업, 빗금 막대 = 대기 · 외부 멸균, 회색 칸 = 휴무일, 하루 폭 = 근무시간 {hhmm(ws)}~{hhmm(we)}</i></div>
       <div className={b.bg}>
         <div className={b.dh}>
           {Array.from({ length: nD }, (_, k) => {
@@ -112,7 +112,7 @@ export default async function BatchPlanPrint({ params }: { params: Promise<{ id:
                 const a = xp(r.s), c = xp(r.e);
                 if (c - a < 0.05 && r.x.k === 'wait') return null;
                 return <div key={r.x.id} className={`${b.seg} ${r.x.k === 'wait' || r.x.k === 'ext' ? b.w : ''}`}
-                            style={{ left: `${a}%`, width: `${Math.max(0.35, c - a)}%`, background: procColor(q) }} />;
+                            style={{ left: `${a}%`, width: `${Math.max(0.35, c - a)}%`, '--c': procColor(q) } as React.CSSProperties} />;
               })}
             </div>
           </div>
@@ -207,7 +207,7 @@ export default async function BatchPlanPrint({ params }: { params: Promise<{ id:
                     <div className={b.ml} style={{ color: procColor(q) }}>{q} {opName(q)}</div>
                     {rs.filter((r) => r.x.p === q).map((r) => (
                       <div key={r.x.id} className={`${b.seg} ${r.x.k === 'wait' || r.x.k === 'ext' ? b.w : ''}`}
-                           style={{ left: `${xd(r.s)}%`, width: `${Math.max(0.6, xd(r.e) - xd(r.s))}%`, background: procColor(q), opacity: r.x.k === 'prep' ? 0.65 : undefined }} />
+                           style={{ left: `${xd(r.s)}%`, width: `${Math.max(0.6, xd(r.e) - xd(r.s))}%`, '--c': procColor(q), opacity: r.x.k === 'prep' ? 0.65 : undefined } as React.CSSProperties} />
                     ))}
                   </div>
                 ))}
