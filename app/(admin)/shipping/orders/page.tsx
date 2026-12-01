@@ -94,7 +94,7 @@ export default async function SalesOrdersPage() {
       `select id, code, name || case when is_active then '' else ' (쓰지 않음)' end as name, udi_di as udi,
               item_area_cm2(code)::float8 as area
          from item
-        where type = 'FIN'
+        where type = 'FIN' and id <> research_item_id()   -- 연구용 샘플 품목은 주문받지 않는다 (0197)
           and (is_active or exists (select 1 from product_lot pl where pl.item_id = item.id and pl.qty_available > 0))
         order by is_active desc, code`),
     today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),

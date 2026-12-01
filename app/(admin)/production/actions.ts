@@ -130,19 +130,26 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
         throw new Error('예정 생산 수량은 1 이상의 정수이거나 비워 둡니다');
       }
 
+      /*
+       * 용도 (0197 · 사용자 2026-12-01). 연구용 샘플은 끝 공정을 함께 받고(비면 DB 가 재단 공정으로 채운다),
+       * 주문 줄에 걸지 않는다 - 그 배치의 제품은 출고하지 않으므로. 발행 뒤에는 용도를 바꾸지 못한다 (DB).
+       */
+      const rnd = String(form.get('purpose') ?? '') === 'RND';
+      const endOp = rnd ? (String(form.get('end_operation_id') ?? '').trim() || null) : null;
+
       const row = await db.one<{ id: string }>(
         `insert into work_order (wo_no, batch_no, device_master_id, dmr_revision,
-           material_lot_id, sheet_count, issued_by_prod, issued_by_qa, planned_units)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
+           material_lot_id, sheet_count, issued_by_prod, issued_by_qa, planned_units, purpose, end_operation_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
         [woNo, batchNo, dmId, dm.revision,
          String(form.get('material_lot_id') ?? ''),
          Number(form.get('sheet_count') ?? 0),
          String(form.get('issued_by_prod') ?? ''),
          String(form.get('issued_by_qa') ?? ''),
-         units]);
+         units, rnd ? 'RND' : 'STD', endOp]);
 
-      /* 이 배치로 채울 주문 줄 (0159 · 고르기는 권고, 비면 내부 발행) */
-      const lines = form.getAll('so_line').map(String).filter(Boolean);
+      /* 이 배치로 채울 주문 줄 (0159 · 고르기는 권고, 비면 내부 발행). 연구용은 걸지 않는다 */
+      const lines = rnd ? [] : form.getAll('so_line').map(String).filter(Boolean);
       for (const line of lines) {
         await db.rows(
           `insert into work_order_so_line (work_order_id, sales_order_line_id, linked_by) values ($1,$2,$3)`,
@@ -166,14 +173,14 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
         if (!planLabel) throw new Error('이 배치 계획에는 이미 다른 작업 지시가 이어져 있습니다. 일정 화면을 새로 고치십시오');
       }
 
-      return { id: row!.id, woNo, batchNo, planned: units, lines: lines.length, planLabel };
+      return { id: row!.id, woNo, batchNo, planned: units, lines: lines.length, planLabel, rnd };
     });
 
     bump(out.id);
     return {
       ok: true,
       message:
-        `지시서 ${out.woNo} · 배치 ${out.batchNo}를 발행했습니다. ` +
+        `${out.rnd ? '연구용 샘플 ' : ''}지시서 ${out.woNo} · 배치 ${out.batchNo}를 발행했습니다. ` +
         (out.planned ? `예정 ${out.planned}개. ` : '') +
         (out.lines ? `주문 줄 ${out.lines}개에 걸었습니다. ` : '') +
         (out.planLabel ? `배치 계획 ${out.planLabel}에 이었습니다. ` : '') +
@@ -378,8 +385,10 @@ export async function finishWorkOrder(_p: FormState, form: FormData): Promise<Fo
        * 안나오네?»). 멸균 위탁은 포장 완료부터 받는데, 그 상태는 제품 로트 «수정» 에서 손으로만 바뀌어
        * 종료한 배치의 로트가 어디에도 나오지 않았다.
        */
+      /* 재단에서 끝난 연구용 배치의 로트는 «재단 완료» 그대로 - 하지 않은 포장을 적지 않는다 (0197) */
       return db.rows<{ lot_no: string }>(
-        `update product_lot set status = 'PACKED' where work_order_id = $1 and status = 'CUT' returning lot_no`, [id]);
+        `update product_lot set status = 'PACKED'
+          where work_order_id = $1 and status = 'CUT' and wo_packs_on_finish(work_order_id) returning lot_no`, [id]);
     }, { reason: '배치 종료' });
     bump(id);
     revalidatePath('/shipping');
@@ -389,6 +398,28 @@ export async function finishWorkOrder(_p: FormState, form: FormData): Promise<Fo
         ? `배치를 종료했습니다. 제품 로트 ${packed.length}건이 포장 완료가 되어 멸균 위탁으로 보낼 수 있습니다. 편철 표지를 인쇄하십시오.`
         : '배치를 종료했습니다. 편철 표지를 인쇄하십시오.',
     };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
+/**
+ * 연구용 샘플 배치의 끝 공정 바꾸기 (0197 · 사용자 2026-12-01 «상황에 따라 끝단을 지정할수 있도록»).
+ * 그 판의 공정인지 · 종료 전인지 · 이미 기록된 공정보다 앞이 아닌지 · 사유가 있는지는 DB 가 본다.
+ */
+export async function setEndOperation(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const id = String(form.get('id') ?? '');
+    const op = String(form.get('end_operation_id') ?? '');
+    const reason = String(form.get('reason') ?? '').trim();
+    if (!reason) return { error: '끝 공정을 바꾸는 사유를 적으십시오' };
+    const name = await withActor(me.id, (db) =>
+      db.val<string>(
+        `update work_order set end_operation_id = $2 where id = $1
+         returning (select o.name from dmr_operation o where o.id = $2)`, [id, op]), { reason });
+    bump(id);
+    return { ok: true, message: `끝 공정을 ${name ?? ''}(으)로 바꿨습니다.` };
   } catch (e) {
     return { error: dbMessage(e) };
   }
@@ -409,9 +440,11 @@ export async function cutLot(_p: FormState, form: FormData): Promise<FormState> 
     if (sample >= produced) return { error: '샘플 수량이 생산 수량보다 적어야 합니다' };
 
     const lot = await withActor(me.id, (db) =>
-      db.val<string>(`select cut_product_lot($1,$2,$3,$4,$5::date)`,
+      /* 크기 메모는 «연구용 샘플 (형명 없음)» 로트만 받는다 - 필수 여부는 DB 가 본다 (0197) */
+      db.val<string>(`select cut_product_lot($1,$2,$3,$4,$5::date,$6)`,
         [woId, String(form.get('item_id') ?? ''), produced, sample,
-         String(form.get('manufactured_on') ?? '') || null]));
+         String(form.get('manufactured_on') ?? '') || null,
+         String(form.get('size_note') ?? '').trim() || null]));
 
     const lotNo = await withActor(me.id, (db) =>
       db.val<string>(`select lot_no from product_lot where id=$1`, [lot]));

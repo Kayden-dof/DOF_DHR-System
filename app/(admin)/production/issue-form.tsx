@@ -22,7 +22,14 @@ export interface DmOpt {
   split_op: string | null;
   /** 장입 수량의 단위. 비면 숫자만 보여 준다 */
   load_unit: string | null;
+  /** 공정 차례 - 연구용 샘플의 끝 공정 고르기 (0197) */
+  ops: { id: string; seq: number; name: string }[];
+  /** 재단 공정 (cut_operation_id) - 끝 공정 기본값 */
+  cut_op: string | null;
 }
+
+/** 되돌릴 수 없는 고르기 옆 안내 (0197) */
+const RND_NOTICE = '연구용 샘플은 발행 뒤 정식으로 바꿀 수 없습니다. 이 배치의 제품은 출고 · 재고 · 경영 현황에 들어가지 않습니다';
 export interface RawLotOpt {
   id: string; lot_no: string; item_code: string; item_name: string;
   qty_available: string; thickness_band: string | null;
@@ -102,6 +109,19 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
    * 고르지 않아도 발행된다 - 내부에서 내는 배치다.
    */
   const fit = orderLines.filter((l) => !!dmSel && l.dm_ids.includes(dmSel.id));
+
+  /*
+   * 용도 (0197 · 사용자 2026-12-01). 연구용 샘플은 끝 공정을 고르고(기본 재단 공정) 주문 줄에 걸지 않는다.
+   * 주문 줄에 이어진 계획에서 열었으면 연구용으로 낼 수 없다 - DB 가 거부한다.
+   */
+  const [purpose, setPurpose] = useState<'STD' | 'RND'>('STD');
+  const rnd = purpose === 'RND';
+  const [endOp, setEndOp] = useState<string | null>(null);
+  const dmOps = dmSel?.ops ?? [];
+  const endSel = endOp && dmOps.some((o) => o.id === endOp)
+    ? endOp
+    : (dmSel?.cut_op ?? dmOps[dmOps.length - 1]?.id ?? '');
+  const planLinked = !!fromPlan?.line;
   const lo = dmSel?.sheet_min ?? 1;
   const hi = dmSel?.sheet_max ?? null;
 
@@ -291,6 +311,39 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
           </p>
         </div>
         <div className="lg:col-span-3">
+          <p className="label">용도</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="radio" name="purpose" value="STD" checked={!rnd} onChange={() => setPurpose('STD')} /> 정식
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="purpose" value="RND" checked={rnd} disabled={planLinked}
+                     onChange={() => setPurpose('RND')} /> 연구용 샘플
+            </label>
+          </div>
+          {planLinked && (
+            <p className="mt-1 text-xs text-muted">주문 줄에 이어진 배치 계획이라 연구용 샘플로 낼 수 없습니다.</p>
+          )}
+          {rnd && (
+            <div className="mt-2 max-w-md">
+              <label className="label" htmlFor={`${uid}-end_operation_id`}>끝 공정</label>
+              <select id={`${uid}-end_operation_id`} name="end_operation_id" required value={endSel}
+                      onChange={(e) => setEndOp(e.target.value)} className="input">
+                {dmOps.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.seq}. {chem(o.name)}{o.id === dmSel?.cut_op ? ' · 기본' : ''}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                이 공정 뒤 공정은 기록하지 않습니다. 발행 뒤에도 배치 화면에서 사유와 함께 바꿀 수 있습니다.
+                멸균 위탁까지 보내려면 마지막 공정을 끝으로 고르십시오.
+              </p>
+            </div>
+          )}
+        </div>
+        {!rnd && (
+        <div className="lg:col-span-3">
           <p className="label">주문 줄 <span className="text-faint">(권고)</span></p>
           {!dmSel ? (
             <p className="text-xs text-muted">제품표준서를 고르면 그 제품 형명의 열린 주문 줄이 나옵니다.</p>
@@ -309,6 +362,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             </>
           )}
         </div>
+        )}
 
         <div>
           <label className="label" htmlFor={`${uid}-issued_by_prod`}>생산 서명란</label>
@@ -435,9 +489,11 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
 
       <Msg state={state} />
 
+      {/* 되돌릴 수 없는 고르기는 단추 옆에 안내한다 */}
+      {rnd && <p className="qd-notice mt-3 block" data-tone="warning" role="note">{RND_NOTICE}</p>}
       <div className="mt-4 flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary">
-          {pending ? '발행 중' : '발행'}
+          {pending ? '발행 중' : rnd ? '연구용 샘플로 발행' : '발행'}
         </button>
         <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
       </div>

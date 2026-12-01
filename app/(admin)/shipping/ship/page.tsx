@@ -66,7 +66,8 @@ const LOTS = `
     join item i on i.id = pl.item_id
     join work_order wo on wo.id = pl.work_order_id
    where pl.qty_available > 0
-     and pl.status in ('PACKED','STERILIZING','TESTED','RELEASE_APPROVED')`;
+     and pl.status in ('PACKED','STERILIZING','TESTED','RELEASE_APPROVED')
+     and not pl_is_research(pl.id)   -- 연구용 샘플은 출하 승인 · 출고 후보가 아니다 (0197)`;
 
 export default async function ShipPage({ searchParams }: { searchParams: Search }) {
   const user = await requireUser();

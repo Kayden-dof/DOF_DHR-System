@@ -73,6 +73,7 @@ export default async function CostPage() {
          join work_order wo on wo.id = bc.work_order_id
         /* 취소한 지시는 원가가 아니다 (정밀 점검 I) */
         where wo.status <> 'CANCELLED'
+          and not wo_is_research(wo.id)   -- 연구용 샘플은 경영 원가에 넣지 않는다 (0197)
         order by wo.issued_at desc limit 50`),
     lots: await db.rows<LotCost>(
       `select c.product_lot_id, pl.lot_no, i.code as item_code, i.name as item_name,
@@ -82,6 +83,7 @@ export default async function CostPage() {
          join product_lot pl on pl.id = c.product_lot_id
          join item i on i.id = c.item_id
          join work_order wo on wo.id = c.work_order_id
+        where not wo_is_research(wo.id)   -- 0197
         order by wo.issued_at desc, i.code limit 100`),
     /*
      * 원가에서 빠진 것. 배치별 값을 더하지 않는다.

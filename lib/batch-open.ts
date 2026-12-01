@@ -34,6 +34,7 @@ export async function openSteps(db: Db, woId: string): Promise<string[]> {
        from work_order w
        join dmr_operation o on o.device_master_id = w.device_master_id
       where w.id = $1
+        and wo_op_in_scope(w.id, o.id)   -- 연구용 샘플은 끝 공정까지 (0197)
       order by o.seq`, [woId]);
 
   const out: string[] = [];

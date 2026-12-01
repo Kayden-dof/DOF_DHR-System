@@ -58,12 +58,21 @@ const fillPrice = (contract: ContractPrice[], rate: number | null, itemId: strin
    형명 줄 하나. «형명 · UDI» 칸에 형명 코드 · UDI-DI · 라벨 바코드를 넣으면 그 형명을 고른다
    (재단과 같은 셈 · lib/model-find.ts)
 --------------------------------------------------------------------------- */
-function LineInput({ k, models, rate, contract, onRemove }: {
+function LineInput({ k, models, rate, contract, onRemove, first = false }: {
   k: number; models: ModelOpt[]; rate: number | null; contract: ContractPrice[]; onRemove?: () => void;
+  /** 새 주문의 첫 줄 - 주문은 형명 줄이 하나 이상이어야 등록된다 */
+  first?: boolean;
 }) {
   const uid = useId();
   const [find, setFind] = useState('');
   const [itemId, setItemId] = useState('');
+  const [qty, setQty] = useState('');
+  /*
+   * 필수 표시 (사용자 2026-12-01 «형명이 선택이면서 안적었더니 주문 등록이 안되네»). 이름표의 «(선택)» 은
+   * required 가 아닌 칸에 CSS 가 붙인다. 첫 줄은 늘 필수, 나머지 줄은 형명이나 수량 하나라도 적으면 둘 다 필수다 -
+   * 서버도 형명 없는 수량 · 형명 줄 0개를 받지 않는다 (createOrder · newLines).
+   */
+  const need = first || itemId !== '' || qty !== '';
   /*
    * 단가 (0178 · 0184). 사람이 적지 않은 동안은 계약 단가(없으면 거래처 cm² 단가 x 형명 면적)로 채우고,
    * 사람이 적은 값은 덮지 않는다 (출고 마감일 칸과 같은 규칙).
@@ -98,7 +107,7 @@ function LineInput({ k, models, rate, contract, onRemove }: {
       </div>
       <div>
         <label className="label" htmlFor={`${uid}-item`}>형명</label>
-        <select id={`${uid}-item`} name={`line_item_${k}`} value={itemId}
+        <select id={`${uid}-item`} name={`line_item_${k}`} required={need} value={itemId}
                 onChange={(e) => { setItemId(e.target.value); setFind(''); }} className="input">
           <option value="">선택하십시오</option>
           {models.map((o) => (
@@ -116,7 +125,8 @@ function LineInput({ k, models, rate, contract, onRemove }: {
       )}
       <div>
         <label className="label" htmlFor={`${uid}-qty`}>수량</label>
-        <input id={`${uid}-qty`} name={`line_qty_${k}`} type="number" min="1" step="1" className="input tnum" />
+        <input id={`${uid}-qty`} name={`line_qty_${k}`} required={need} type="number" min="1" step="1"
+               value={qty} onChange={(e) => setQty(e.target.value)} className="input tnum" />
       </div>
       <div>
         <label className="label" htmlFor={`${uid}-free`}>무상</label>
@@ -146,6 +156,7 @@ function LinesEditor({ models, start, rate, contract }: {
     <div className="space-y-2">
       {keys.map((k) => (
         <LineInput key={k} k={k} models={models} rate={rate} contract={contract}
+                   first={start === 1 && k === keys[0]}
                    onRemove={keys.length > 1 || start === 0 ? () => setKeys(keys.filter((x) => x !== k)) : undefined} />
       ))}
       <button type="button" onClick={() => { setKeys([...keys, next]); setNext(next + 1); }}

@@ -117,6 +117,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
       `select pl.lot_no, i.code as item_code, pl.qty_produced as produced
          from product_lot pl join item i on i.id = pl.item_id
         where pl.manufactured_on = (timezone('Asia/Seoul', now()))::date
+          and not pl_is_research(pl.id)   -- 연구용 샘플은 경영 현황에 넣지 않는다 (0197)
         order by i.code`),
     /* 이번 주 출고를 출고일마다 (사용자 2026-11-26 «이번주 며칠날 몇개씩 나갔는지») */
     weekShip: await db.rows<{ day: string; qty: number; customers: string }>(
@@ -139,6 +140,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
          join product_lot pl on pl.id = n.product_lot_id
          left join dmr_operation o on o.id = n.operation_id
         where pl.manufactured_on >= (timezone('Asia/Seoul', now()))::date - 40
+          and not pl_is_research(pl.id)   -- 0197
         order by pl.manufactured_on desc, pl.lot_no`),
     wipNc: await db.rows<{
       batch_no: string; op_name: string; outcome: string;
@@ -149,6 +151,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
          join work_order wo on wo.id = v.work_order_id
         where (timezone('Asia/Seoul', wo.issued_at))::date
               >= (timezone('Asia/Seoul', now()))::date - 40
+          and not wo_is_research(wo.id)   -- 0197
         order by wo.batch_no, v.seq`),
 
     spendItems: await db.rows<{ code: string; name: string; won: string }>(

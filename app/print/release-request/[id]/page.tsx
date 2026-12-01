@@ -127,6 +127,7 @@ export default async function ReleaseRequestSheet({
          from product_lot pl
          join item i on i.id = pl.item_id
         where pl.work_order_id = $1 and pl.id = any($2::uuid[])
+          and not pl_is_research(pl.id)   -- 연구용 샘플은 출하 승인을 요청하지 않는다 (0197)
         order by i.code`, [id, [...sel.keys()]]);
     return { head, rows };
   });

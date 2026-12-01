@@ -66,12 +66,15 @@ export default async function Dashboard() {
         (select count(*)::int from work_order
           where status in ('ISSUED','IN_PROCESS','CUT'))                    as wo_open,
         (select count(*)::int from work_order where status = 'ISSUED')      as wo_issued,
-        (select count(*)::int from product_lot where status = 'PACKED')     as lots_packed,
+        /* 멸균 위탁으로 보낼 로트 - 마지막 공정까지 가지 않는 연구용 샘플은 빼고 (0197) */
+        (select count(*)::int from product_lot
+          where status = 'PACKED' and wo_runs_to_last(work_order_id))          as lots_packed,
         /* 출고 대기 - 지금 출고할 수 있는 수량이 남은 로트. 출고 화면과 같은 셈 (lot_ship_left · 0180 - 상태 · 멸균 보고서 · 멸균 수량) */
         (select count(*)::int from product_lot
           where lot_ship_left(id) > 0)                                      as lots_await_release,
         (select count(*)::int from product_lot
-          where release_approved_by is not null and qty_available > 0)      as lots_shippable,
+          where release_approved_by is not null and qty_available > 0
+            and not pl_is_research(id))                                     as lots_shippable,
         (select count(*)::int from v_reorder_alert)                         as reorder,
         (select count(*)::int from material_lot
           where status = 'AVAILABLE' and expiry_date is not null

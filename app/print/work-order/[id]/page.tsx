@@ -201,6 +201,8 @@ export default async function WorkOrderSheet({ params, searchParams }: {
 
     return {
       wo,
+      /* 연구용 샘플인가 (0197). 자료 식별자(payload) 밖 - 이미 나간 지시서의 식별자를 흔들지 않는다 */
+      rnd: (await db.val<boolean>(`select wo_is_research($1)`, [id])) ?? false,
       /* 옮겨 적은 작업요청 (F705-01 · 0136). 없으면 null */
       req: await db.one<WorkRequest>(
         `select request_dept, requester, purpose, purpose_note, urgent, lines, notes,
@@ -238,13 +240,15 @@ export default async function WorkOrderSheet({ params, searchParams }: {
                     join equipment e on e.id = oe.equipment_id and e.is_active
                    where oe.operation_id = o.id and oe.is_active), '[]'::json) as equipment
            from dmr_operation o
-          where o.device_master_id = $1 order by o.seq`,
-        [wo.device_master_id, wo.sheet_count, units]),
+          where o.device_master_id = $1
+            and wo_op_in_scope($4::uuid, o.id)   -- 연구용 샘플은 끝 공정까지 (0197)
+          order by o.seq`,
+        [wo.device_master_id, wo.sheet_count, units, id]),
     };
   });
 
   if (!d) notFound();
-  const { wo, ops, today, req } = d;
+  const { wo, ops, today, req, rnd } = d;
   const alts = new Map<string, AltUnit>(d.alts.map((a) => [a.code, a]));
   /* 종이의 낱말이 제품에서 나온다 (0101) */
   const splitOp = wo.split_op;
@@ -304,7 +308,9 @@ export default async function WorkOrderSheet({ params, searchParams }: {
   });
 
   const last = opPages.length - 1;
-  const caption = <>작업 지시서 · 배치 {wo.batch_no} · 지시서 {wo.wo_no}</>;
+  /* 연구용 샘플은 종이에도 찍는다 (0197) */
+  const rs = rnd ? ' · 연구용 샘플' : '';
+  const caption = <>작업 지시서 · 배치 {wo.batch_no} · 지시서 {wo.wo_no}{rs}</>;
 
   /*
    * 첫 장은 회사 양식 F705-01(Rev.02) 작업요청 및 지시서 (사용자 2026-11-11). 배치의
@@ -316,7 +322,7 @@ export default async function WorkOrderSheet({ params, searchParams }: {
     <PrintFrame
       meta={meta}
       title="작업 지시서"
-      subtitle={<>배치 {wo.batch_no} · 지시서 {wo.wo_no}</>}
+      subtitle={<>배치 {wo.batch_no} · 지시서 {wo.wo_no}{rs}</>}
       back={`/production/${id}`}
       raw
     >
@@ -349,7 +355,7 @@ export default async function WorkOrderSheet({ params, searchParams }: {
       {opPages.map((rows, k) => (
         <Sheet key={k} meta={meta} page={k + 2}
                title="작업 지시서"
-               subtitle={<>배치 {wo.batch_no} · 지시서 {wo.wo_no}{k > 0 ? ' · 이어짐' : ''}</>}>
+               subtitle={<>배치 {wo.batch_no} · 지시서 {wo.wo_no}{rs}{k > 0 ? ' · 이어짐' : ''}</>}>
           {/*
             * 예정 생산 수량.
             *

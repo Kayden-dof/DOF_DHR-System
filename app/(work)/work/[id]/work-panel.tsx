@@ -104,6 +104,8 @@ export interface FinOpt {
   id: string; code: string; name: string;
   /** UDI-DI (GTIN-14 · 0158). 재단에서 형명 대신 넣어도 고른다 */
   udi?: string | null;
+  /** «연구용 샘플 (형명 없음)» 품목 - 고르면 크기 메모를 받는다 (0197) */
+  research?: boolean;
 }
 /** 확인해 볼 항목 (review_flags). ref 는 대개 공정 코드다 */
 export interface Flag { kind: string; detail: string; day_no: number | null; ref: string }
@@ -2291,6 +2293,18 @@ function CutPanel({
               })}
             </div>
           </div>
+
+          {/* 연구용 샘플 (형명 없음) - 허가 형명 밖 크기를 이 로트 하나에 적는다 (0197) */}
+          {picked?.research && (
+            <div>
+              <label className="label" htmlFor={`${uid}-size_note`}>크기 · 개수 메모</label>
+              <input id={`${uid}-size_note`} name="size_note" required autoComplete="off"
+                     placeholder="예: 3x3 2개, 4x6 1개" className="input text-base" />
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                형명이 없는 크기를 이 로트 하나에 적습니다. 허가 형명과 같은 크기는 그 형명으로 적으십시오.
+              </p>
+            </div>
+          )}
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>

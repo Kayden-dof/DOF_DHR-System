@@ -24,6 +24,8 @@ export const metadata = { title: '작업 지시' };
 
 interface WoRow {
   id: string; wo_no: string; batch_no: string; status: string; sheet_count: number;
+  /** 용도 (0197) - 연구용 샘플이면 꼬리표 */
+  purpose: string;
   dmr_revision: string; issued_at: Date; cancelled_reason: string | null;
   item_code: string; item_name: string;
   raw_lot_no: string; thickness_band: string | null;
@@ -73,7 +75,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
 
   const d = await withUser(user, async (db) => ({
     orders: await db.rows<WoRow>(
-      `select wo.id, wo.wo_no, wo.batch_no, wo.status::text as status, wo.sheet_count,
+      `select wo.id, wo.wo_no, wo.batch_no, wo.status::text as status, wo.sheet_count, wo.purpose,
               wo.dmr_revision, wo.issued_at, wo.cancelled_reason,
               i.code as item_code, i.name as item_name,
               ml.lot_no as raw_lot_no, ml.thickness_band,
@@ -126,7 +128,11 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
               (select count(*)::int from dmr_operation o where o.device_master_id = dm.id) as op_count,
               /* 화면의 낱말이 제품에서 나온다 (0101) */
               split_op_name(dm.id) as split_op, dm.load_unit,
-              dm_is_current(dm.id) as issuable
+              dm_is_current(dm.id) as issuable,
+              /* 연구용 샘플의 끝 공정 고르기 - 기본값은 재단 공정 (0197) */
+              coalesce((select json_agg(json_build_object('id', o.id, 'seq', o.seq, 'name', o.name) order by o.seq)
+                          from dmr_operation o where o.device_master_id = dm.id), '[]'::json) as ops,
+              cut_operation_id(dm.id) as cut_op
          from device_master dm join item i on i.id = dm.item_id
         order by i.code, dm.revision desc`),
     rawLots: await db.rows<RawLotOpt>(
@@ -320,9 +326,12 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
                   <Td right className="text-muted">{w.lot_count || ''}</Td>
                   <Td right className="text-muted">{w.day_count || ''}</Td>
                   <Td>
-                    <Tag tone={TONE[w.status] ?? 'quiet'}>
-                      {WO_STATUS_LABEL[w.status] ?? w.status}
-                    </Tag>
+                    <div className="flex flex-wrap gap-1">
+                      <Tag tone={TONE[w.status] ?? 'quiet'}>
+                        {WO_STATUS_LABEL[w.status] ?? w.status}
+                      </Tag>
+                      {w.purpose === 'RND' && <Tag tone="warn">연구용 샘플</Tag>}
+                    </div>
                   </Td>
                   <Td>
                     <div className="flex flex-wrap gap-1">

@@ -11,7 +11,7 @@ import { findModel } from '@/lib/model-find';
 import { Dialog, useDialog } from '@/components/dialog';
 import {
   cutLot, setLotStatus, deleteLot, cancelWorkOrder, finishWorkOrder, retrievePrint, setWorkOrderNo, forceCorrectReason,
-  setBatchNo, setIssuedAt, forceCorrectTimes,
+  setBatchNo, setIssuedAt, forceCorrectTimes, setEndOperation,
   recordNonconformity, recordWipNonconformity, endRecordForWorker,
 } from '../actions';
 import { fixRecord } from '@/app/(work)/work/actions';
@@ -50,8 +50,10 @@ export interface FinOpt {
    아니다. 원재료 로트에 두께가 안 적혀 있을 수도 있다. 고를 수는 있게 두되
    고른 것이 이 배치의 두께와 다르면 그 사실만 적는다 (§8.5).
 --------------------------------------------------------------------------- */
-export function CutForm({ woId, options, today, used, band, cutDate, fix }: {
+export function CutForm({ woId, options, today, used, band, cutDate, fix, researchId = null }: {
   woId: string; options: FinOpt[]; today: string; used: Set<string>;
+  /** 연구용 샘플 배치면 «연구용 샘플 (형명 없음)» 품목 id - options 끝에 들어 있고, 고르면 크기 메모를 받는다 (0197) */
+  researchId?: string | null;
   /** 나눌 형명이 없을 때 만들러 가는 자리 (lib/unblock.ts) */
   fix?: Fix;
   /** 이 배치 원재료 로트의 두께 구간. 예 '1015' */
@@ -76,13 +78,16 @@ export function CutForm({ woId, options, today, used, band, cutDate, fix }: {
     if (state.ok) { setProduced(''); setSample('0'); }
   }, [state]);
   const pool = options.filter((o) => !used.has(o.id));
+  /* 연구용 샘플 품목은 두께 묶음에 섞지 않고 따로 둔다 (0197) */
+  const rs = researchId ? pool.find((o) => o.id === researchId) : undefined;
+  const models = rs ? pool.filter((o) => o.id !== rs.id) : pool;
 
   /*
    * 두께 구간은 형명 체계가 정한다 (0075). 전에는 여기서 뒤 네 자리를 잘라
    * 썼는데, 그러면 자리 수가 다른 제조소에서 이 화면만 조용히 틀린다.
    */
-  const ofBand = band ? pool.filter((o) => o.band === band) : [];
-  const others = band ? pool.filter((o) => o.band !== band) : pool;
+  const ofBand = band ? models.filter((o) => o.band === band) : [];
+  const others = band ? models.filter((o) => o.band !== band) : models;
 
   const [itemId, setItemId] = useState('');
   /*
@@ -93,8 +98,9 @@ export function CutForm({ woId, options, today, used, band, cutDate, fix }: {
   /* 셈은 현장 재단 · 수주 등록 폼과 한 벌 (lib/model-find.ts) */
   const found = findModel(find, pool);
   useEffect(() => { if (found) setItemId(found.id); }, [found]);
-  const picked = pool.find((o) => o.id === itemId) ?? ofBand[0] ?? others[0];
-  const offBand = !!band && !!picked && picked.band !== band;
+  const picked = pool.find((o) => o.id === itemId) ?? ofBand[0] ?? others[0] ?? rs;
+  const isResearch = !!rs && picked?.id === rs.id;
+  const offBand = !!band && !!picked && !isResearch && picked.band !== band;
 
   const avail = Math.max(0, Number(produced || 0) - Number(sample || 0));
 
@@ -131,7 +137,12 @@ export function CutForm({ woId, options, today, used, band, cutDate, fix }: {
                 )}
               </>
             ) : (
-              pool.map((o) => <option key={o.id} value={o.id}>{o.code} · {o.name}{o.udi ? ` · UDI ${o.udi}` : ''}</option>)
+              models.map((o) => <option key={o.id} value={o.id}>{o.code} · {o.name}{o.udi ? ` · UDI ${o.udi}` : ''}</option>)
+            )}
+            {rs && (
+              <optgroup label="연구용 샘플">
+                <option value={rs.id}>{rs.name}</option>
+              </optgroup>
             )}
           </select>
         </div>
@@ -157,6 +168,16 @@ export function CutForm({ woId, options, today, used, band, cutDate, fix }: {
             {' '}<b className="text-ink">제조번호 · 제조일 · 유효기한은 붙고 나면 바꿀 수 없습니다.</b>
           </p>
         </div>
+        {isResearch && (
+          <div className="sm:col-span-2 lg:col-span-5">
+            <label className="label" htmlFor={`${uid}-size_note`}>크기 · 개수 메모</label>
+            <input id={`${uid}-size_note`} name="size_note" required className="input"
+                   placeholder="예: 3x3 2개, 4x6 1개" />
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              형명이 없는 크기를 이 로트 하나에 적습니다. 허가 형명과 같은 크기는 그 형명으로 재단하십시오.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* 두께가 다른 형명을 골랐다는 사실만 적는다. 막지 않는다 (§8.5) */}
@@ -659,9 +680,11 @@ export function CancelForm({ id, loaded = 0, lotNo, unit = '장', started = fals
  * 되돌릴 수 없는 일이라 그 일 하나만 보이는 자리에서 묻는다 - 로트 수정 · 회수와 같은 Dialog.
  * 창 안의 차례: 지금 상태(남은 것 / 남은 것 없음) → 종료하면 바뀌는 것 → 단추.
  */
-export function FinishForm({ id, batchNo, remaining = [], pages = 0, lots = 0 }: {
+export function FinishForm({ id, batchNo, remaining = [], pages = 0, lots = 0, packs = true }: {
   id: string;
   batchNo: string;
+  /** 종료 때 재단 완료 로트를 포장 완료로 올리는가 - 재단에서 끝난 연구용 샘플은 아니다 (0197 wo_packs_on_finish) */
+  packs?: boolean;
   /** 편철 전에 남은 것 (진행 중 공정 · 남은 로트 · 기록서 미발행 · 제조번호 전). 사실만 센 것 */
   remaining?: string[];
   /** 발행된 기록서 장수 · 제품 로트 수 - 남은 것이 없을 때 무엇을 닫는지 보인다 */
@@ -700,7 +723,9 @@ export function FinishForm({ id, batchNo, remaining = [], pages = 0, lots = 0 }:
             <p className="text-sm font-semibold text-ink">종료하면 되돌릴 수 없습니다</p>
             <ul className="mt-1 space-y-0.5 text-sm leading-relaxed text-muted">
               <li>· 번호 정정 · 제조번호 부여 · 배치 취소를 더 할 수 없습니다.</li>
-              <li>· 재단 완료인 제품 로트는 포장 완료가 되어 멸균 위탁으로 보낼 수 있습니다.</li>
+              {packs
+                ? <li>· 재단 완료인 제품 로트는 포장 완료가 되어 멸균 위탁으로 보낼 수 있습니다.</li>
+                : <li>· 연구용 샘플 배치라 제품 로트는 재단 완료 그대로 둡니다.</li>}
               <li>· 다음은 이 화면 아래 «배치 종료와 편철» 의 편철 표지 인쇄입니다.</li>
             </ul>
           </div>
@@ -710,6 +735,52 @@ export function FinishForm({ id, batchNo, remaining = [], pages = 0, lots = 0 }:
             <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
             <button type="submit" disabled={pending} className="btn-primary flex-1">
               {pending ? '종료하는 중' : '배치를 종료한다'}
+            </button>
+          </div>
+        </form>
+      </Dialog>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+   연구용 샘플 배치의 끝 공정 바꾸기 (0197 · 사용자 2026-12-01 «상황에 따라 끝단을 지정할수 있도록»)
+
+   사유는 감사추적에 남는다. 이미 기록된 공정보다 앞으로 당기기 · 다른 판의 공정 · 종료 뒤는 DB 가 막는다.
+--------------------------------------------------------------------------- */
+export function EndOperationForm({ id, ops, current }: {
+  id: string;
+  ops: { id: string; seq: number; name: string }[];
+  current: string | null;
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(setEndOperation, {});
+  const { open, setOpen } = useDialog(state);
+  const uid = useId();
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="btn-quiet">끝 공정 바꾸기</button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="끝 공정 바꾸기">
+        <form action={action} className="space-y-4">
+          <input type="hidden" name="id" value={id} />
+          <div>
+            <label className="label" htmlFor={`${uid}-end`}>끝 공정</label>
+            <select id={`${uid}-end`} name="end_operation_id" required defaultValue={current ?? ''} className="input">
+              {ops.map((o) => <option key={o.id} value={o.id}>{o.seq}. {chem(o.name)}</option>)}
+            </select>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              이미 기록한 공정보다 앞으로는 당길 수 없습니다. 멸균 위탁까지 보내려면 마지막 공정을 끝으로 고르십시오.
+            </p>
+          </div>
+          <div>
+            <label className="label" htmlFor={`${uid}-reason`}>사유</label>
+            <input id={`${uid}-reason`} name="reason" required className="input" placeholder="예: 포장 상태까지 보기로 함" />
+          </div>
+          <Msg state={state} />
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="submit" disabled={pending} className="btn-primary flex-1">
+              {pending ? '바꾸는 중' : '끝 공정을 바꾼다'}
             </button>
           </div>
         </form>

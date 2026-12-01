@@ -14,11 +14,13 @@ export interface OpenBatch {
       last_op: string | null;
       /* 이 배치가 어디쯤인가. 끝난 공정 / 전체 공정 */
       ops_done: number; ops_total: number;
+      /** 용도 (0197) - 연구용 샘플이면 꼬리표 */
+      purpose: string;
     }
 
 export function openBatches(db: Db, limit: number): Promise<OpenBatch[]> {
   return db.rows<OpenBatch>(
-      `select wo.id, wo.batch_no, wo.wo_no, wo.status::text as status,
+      `select wo.id, wo.batch_no, wo.wo_no, wo.status::text as status, wo.purpose,
               i.name as item_name, i.code as item_code,
               wo.sheet_count, wo.issued_at,
               (select count(distinct pr.day_no)::int from process_record pr
@@ -35,10 +37,11 @@ export function openBatches(db: Db, limit: number): Promise<OpenBatch[]> {
                * 쓰는 잣대와 같다 (work-panel 의 doneOf). 두 곳이 다른 잣대를
                * 쓰면 같은 배치가 화면마다 다른 진행을 말한다.
                */
+              /* 연구용 샘플은 끝 공정까지가 전체다 (0197) */
               (select count(*)::int from dmr_operation o
-                where o.device_master_id = wo.device_master_id) as ops_total,
+                where o.device_master_id = wo.device_master_id and wo_op_in_scope(wo.id, o.id)) as ops_total,
               (select count(*)::int from dmr_operation o
-                where o.device_master_id = wo.device_master_id
+                where o.device_master_id = wo.device_master_id and wo_op_in_scope(wo.id, o.id)
                   and exists (select 1 from process_record pr
                                where pr.work_order_id = wo.id and pr.operation_id = o.id)
                   and not exists (select 1 from process_record pr

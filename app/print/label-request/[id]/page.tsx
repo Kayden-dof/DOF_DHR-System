@@ -67,7 +67,9 @@ export default async function LabelRequestSheet({ params, searchParams }: {
                 pl.manufactured_on, pl.expiry_date, spec_label(i.code) as spec,
                 shelf_life_basis(pl.shelf_life_ref, pl.item_id) as shelf_basis, i.udi_di as udi
            from product_lot pl join item i on i.id = pl.item_id
-          where pl.work_order_id = $1 order by pl.lot_no`, [id]),
+          where pl.work_order_id = $1
+            and not pl_is_research(pl.id)   -- 연구용 샘플에는 상용 UDI 라벨을 붙이지 않는다 (0197)
+          order by pl.lot_no`, [id]),
     };
   });
 

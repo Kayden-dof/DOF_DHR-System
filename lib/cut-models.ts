@@ -16,12 +16,23 @@ interface RowsDb {
   rows<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
 }
 
-export interface CutModel { id: string; code: string; name: string; udi: string | null }
+export interface CutModel {
+  id: string; code: string; name: string; udi: string | null;
+  /** «연구용 샘플 (형명 없음)» 품목인가 - 고르면 크기 메모를 받는다 (0197) */
+  research: boolean;
+}
 
-/** 그 제품표준서 판의 형명 중 원재료 두께 구간(band)의 것. band 가 없으면 전부 */
-export function cutModels(db: RowsDb, dm: string, band: string | null): Promise<CutModel[]> {
+/**
+ * 그 제품표준서 판의 형명 중 원재료 두께 구간(band)의 것. band 가 없으면 전부.
+ * 연구용 샘플 배치면 «연구용 샘플 (형명 없음)» 품목을 끝에 더한다 (0197) - 허가 형명 밖 크기는 그 로트 하나에
+ * 크기 메모로 적는다.
+ */
+export function cutModels(db: RowsDb, dm: string, band: string | null, research = false): Promise<CutModel[]> {
   return db.rows<CutModel>(
-    `select m.id, m.code, m.name, i.udi_di as udi from dm_models($2) m join item i on i.id = m.id
-      where ($1::text is null or model_band(m.code) is null or model_band(m.code) = $1)
-      order by m.code`, [band, dm]);
+    `select x.id, x.code, x.name, x.udi, x.k = 1 as research from (
+       select m.id, m.code, m.name, i.udi_di as udi, 0 as k from dm_models($2) m join item i on i.id = m.id
+        where ($1::text is null or model_band(m.code) is null or model_band(m.code) = $1)
+       union all
+       select i.id, i.code, i.name, null, 1 from item i where $3::boolean and i.id = research_item_id()
+     ) x order by x.k, x.code`, [band, dm, research]);
 }

@@ -266,9 +266,12 @@ export default async function ProductionOverview() {
                   <Td nowrap><Progress done={b.ops_done} total={b.ops_total} /></Td>
                   <Td right>{b.sheet_count}</Td>
                   <Td>
-                    <Tag tone={b.status === 'IN_PROCESS' ? 'brand' : b.status === 'CUT' ? 'info' : 'quiet'}>
-                      {WO_STATUS_LABEL[b.status] ?? b.status}
-                    </Tag>
+                    <div className="flex flex-wrap gap-1">
+                      <Tag tone={b.status === 'IN_PROCESS' ? 'brand' : b.status === 'CUT' ? 'info' : 'quiet'}>
+                        {WO_STATUS_LABEL[b.status] ?? b.status}
+                      </Tag>
+                      {b.purpose === 'RND' && <Tag tone="warn">연구용 샘플</Tag>}
+                    </div>
                   </Td>
                 </RowLink>
               ))}

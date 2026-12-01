@@ -81,6 +81,7 @@ export default async function ShippingOverview() {
          join item i on i.id = pl.item_id
          join work_order wo on wo.id = pl.work_order_id
         where pl.status = 'PACKED' and pl.qty_available > 0
+          and wo_runs_to_last(wo.id)   -- 마지막 공정까지 가지 않는 연구용 샘플은 멸균 위탁에 넣지 않는다 (0197)
         order by pl.manufactured_on, pl.lot_no`),
     waiting: await db.rows<SterilWait>(
       `select sb.id, sb.batch_no, sb.vendor_name, sb.shipped_at::text as shipped_at,

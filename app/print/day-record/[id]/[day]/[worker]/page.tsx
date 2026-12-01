@@ -226,8 +226,10 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
   const [hlKind, hlRef] = hl ? hl.split('|') : [];
 
   /* 아래 넷은 한 트랜잭션에서 읽는다 (최적화 2026-11-25 - 전에는 넷을 따로 열었다) */
-  const { d, forced, recIds, flags } = await withActor(user.id, async (db) => ({
+  const { d, forced, recIds, flags, rnd } = await withActor(user.id, async (db) => ({
     d: await dayRecordPayload(db, id, dayNo, worker),
+    /* 연구용 샘플인가 (0197). 자료 식별자(payload) 밖에서 읽는다 - 이미 나간 기록서의 식별자를 흔들지 않는다 */
+    rnd: (await db.val<boolean>(`select wo_is_research($1)`, [id])) ?? false,
     /*
      * 관리자 정정한 칸 (0155). 칸 값은 이기되 그 줄의 작업자 · 일자를 바꾸지 않는다. 자료 식별자(payload)
      * 밖에서 읽는다 - 나간 종이의 식별자를 흔들지 않는다.
@@ -251,6 +253,8 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
 
   if (!d || d.records.length === 0) notFound();
   const { head, records } = d;
+  /* 배치번호 옆에 늘 붙는다 (0197) */
+  const rs = rnd ? ' · 연구용 샘플' : '';
   const rotations = [...new Set(records.map((r) => r.rotation_name).filter(Boolean))];
 
   // 이 기록지에 걸린 위탁 멸균 배치와 규격별 발송 수량
@@ -536,7 +540,7 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
   const specSheet = (page: number) => (
           <Sheet meta={meta} page={page}
                  title="생산 규격 기록지"
-                 subtitle={<>배치 {head.batch_no} · {dayNo}일차 · {head.worker_name}</>}>
+                 subtitle={<>배치 {head.batch_no}{rs} · {dayNo}일차 · {head.worker_name}</>}>
             <table className="print-table">
               <tbody>
                 <tr>
@@ -627,7 +631,7 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
 
   if (plans.length > 0) {
     let n = 0;
-    const caption = <>배치 {head.batch_no} · {dayNo}일차 · {head.worker_name}</>;
+    const caption = <>배치 {head.batch_no}{rs} · {dayNo}일차 · {head.worker_name}</>;
     return (
       <PrintFrame
         raw
@@ -693,7 +697,7 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
       bare={bare}
       meta={meta}
       title="제조기록서"
-      subtitle={<>배치 {head.batch_no} · {dayNo}일차 · {head.worker_name}</>}
+      subtitle={<>배치 {head.batch_no}{rs} · {dayNo}일차 · {head.worker_name}</>}
       back={`/production/${id}`}
       after={<>
         {/*
@@ -703,7 +707,7 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
         {pageRows.slice(1).map((rows, k) => (
           <Sheet key={k} meta={meta} page={k + 2}
                  title="제조기록서"
-                 subtitle={<>배치 {head.batch_no} · {dayNo}일차 · {head.worker_name} · 이어짐</>}>
+                 subtitle={<>배치 {head.batch_no}{rs} · {dayNo}일차 · {head.worker_name} · 이어짐</>}>
             <RecordTable rows={rows} title="공정 기록 (이어짐)" />
           </Sheet>
         ))}

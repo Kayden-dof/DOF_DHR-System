@@ -319,9 +319,11 @@ export async function cutAtField(_p: FormState, form: FormData): Promise<FormSta
     }
 
     const lot = await withActor(me.id, (db) =>
-      db.val<string>(`select cut_product_lot_field($1,$2,$3,$4,$5::date)`,
+      /* 크기 메모는 «연구용 샘플 (형명 없음)» 로트만 받는다 - 필수 여부는 DB 가 본다 (0197) */
+      db.val<string>(`select cut_product_lot_field($1,$2,$3,$4,$5::date,$6)`,
         [wo, String(form.get('item_id') ?? ''), produced, sample,
-         String(form.get('manufactured_on') ?? '') || null]));
+         String(form.get('manufactured_on') ?? '') || null,
+         String(form.get('size_note') ?? '').trim() || null]));
 
     const lotNo = await withActor(me.id, (db) =>
       db.val<string>(`select lot_no from product_lot where id=$1`, [lot]));

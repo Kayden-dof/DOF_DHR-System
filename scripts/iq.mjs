@@ -278,7 +278,9 @@ const WRITE_FUNCS = [
   'retrieve_print(uuid, text)',
   'amend_material_issue(uuid, numeric, text)',
   'return_material_issue(uuid, numeric, text)',
-  'cut_product_lot(uuid, uuid, int, int, date)',
+  /* 0197 · 크기 메모가 붙어 인자가 여섯이다 */
+  'cut_product_lot(uuid, uuid, int, int, date, text)',
+  'cut_product_lot_field(uuid, uuid, int, int, date, text)',
   'complete_process(uuid)',
   /* 0097 · 0099 로 인자가 늘었다. 서명이 어긋나면 to_regprocedure 가 null 을
      내고 이 누출 검사가 조용히 잠든다 (2026-09-07) */

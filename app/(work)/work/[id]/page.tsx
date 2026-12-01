@@ -40,6 +40,8 @@ interface Wo {
   raw_lot_no: string; thickness_band: string | null; device_master_id: string;
   /* 화면의 낱말이 제품에서 나온다 (0101) */
   split_op: string | null; load_unit: string | null;
+  /** 용도 (0197). 연구용이면 꼬리표 · 재단에 연구용 샘플 품목 · 끝 공정 뒤 공정을 내지 않는다 */
+  purpose: string; rs_item: string | null;
 }
 
 export default async function WorkBatchPage({ params }: { params: Promise<{ id: string }> }) {
@@ -53,6 +55,7 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
       `select wo.id, wo.batch_no, wo.wo_no, wo.sheet_count, wo.status::text as status,
               wo.dmr_revision, wo.device_master_id,
               split_op_name(dm.id) as split_op, dm.load_unit,
+              wo.purpose, case when wo.purpose = 'RND' then research_item_id() end as rs_item,
               i.name as item_name, i.code as item_code,
               ml.lot_no as raw_lot_no, ml.thickness_band
          from work_order wo
@@ -122,7 +125,9 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
                     from item li left join item ri on ri.id = li.ribbon_item_id
                    where li.print_op_code = o.code and li.is_active), '[]'::json) as label_items
            from dmr_operation o
-          where o.device_master_id = $1 order by o.seq`,
+          where o.device_master_id = $1
+            and wo_op_in_scope($4, o.id)   -- 연구용 샘플은 끝 공정까지 (0197)
+          order by o.seq`,
         [wo.device_master_id, wo.sheet_count, user.id, wo.id]),
       records: await db.rows<Rec>(
         `select pr.id, pr.operation_id, pr.day_no, pr.attempt, pr.product_lot_id,
@@ -208,7 +213,7 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
       sampleBasis: await db.val<string | null>(
         `select sample_basis from device_master where id = $1`, [wo.device_master_id]),
       /* 이 제품의 형명 중 원재료 두께 구간의 것 (lib/cut-models) */
-      finished: await cutModels(db, wo.device_master_id, wo.thickness_band),
+      finished: await cutModels(db, wo.device_master_id, wo.thickness_band, wo.purpose === 'RND'),
       lockedDays: await db.rows<{ day_no: number }>(
         `select day_no from day_lock where work_order_id = $1 and worker_id = $2`,
         [id, user.id]),
@@ -242,6 +247,7 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
                 점검 도구가 그것을 제목으로 안다 */}
             <h1 className="font-mono text-2xl font-semibold text-ink">{wo.batch_no}</h1>
             <Tag tone="brand">{wo.item_name}</Tag>
+            {wo.purpose === 'RND' && <Tag tone="warn">연구용 샘플</Tag>}
             {/*
               * 배치 상태를 말한다 (4차 감사 E4).
               *

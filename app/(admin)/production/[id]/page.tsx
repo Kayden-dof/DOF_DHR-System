@@ -14,6 +14,7 @@ import WorkRequestForm, { type ReqValue } from './request-form';
 import { OrderLinks, type OrderLinkRow } from './order-links';
 import {
   CutForm, LotStatusForm, LotDeleteForm, CancelForm, WoNoForm, ForceReasonForm, FinishForm, RetrieveForm, EndForWorkerForm, DayPrintLink,
+  EndOperationForm,
   BatchNoForm, IssuedAtForm, ForceTimesForm, FixRecordForm,
   NonconformityForm, WipNonconformityForm, type OpOpt,
   type LotRow, type FinOpt,
@@ -57,6 +58,12 @@ interface Wo {
   prod_name: string; qa_name: string; device_master_id: string;
   /* 화면의 낱말이 제품에서 나온다 (0101). 갈림 공정 이름과 장입 단위 */
   split_op: string | null; load_unit: string | null;
+  /** 용도 · 끝 공정 (0197). 연구용이면 이 판의 공정 전부(끝 공정 바꾸기)와 끝 공정을 마쳤는지 */
+  purpose: string; end_operation_id: string | null; end_op_name: string | null;
+  end_done: boolean; packs_on_finish: boolean;
+  /** 연구용이면 «연구용 샘플 (형명 없음)» 품목 id (재단 폼) */
+  rs_item: string | null;
+  dm_ops: { id: string; seq: number; name: string }[] | null;
   /** 원재료 로트에서 장입한 양 · 공정 기록이 있는가 - 취소 창의 «재고로 되돌릴 장수» (0193) */
   loaded: number; has_records: boolean;
 }
@@ -134,7 +141,15 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
               split_op_name(dm.id) as split_op, dm.load_unit,
               coalesce(dm.product_name, i.name) as product_name,
               wo_loaded(wo.id, wo.material_lot_id)::float8 as loaded,
-              exists (select 1 from process_record pr where pr.work_order_id = wo.id) as has_records
+              exists (select 1 from process_record pr where pr.work_order_id = wo.id) as has_records,
+              wo.purpose, wo.end_operation_id, eo.name as end_op_name, wo_packs_on_finish(wo.id) as packs_on_finish,
+              case when wo.purpose = 'RND' then research_item_id() end as rs_item,
+              (wo.end_operation_id is not null
+               and exists (select 1 from process_record pr where pr.work_order_id = wo.id and pr.operation_id = wo.end_operation_id)
+               and not exists (select 1 from process_record pr where pr.work_order_id = wo.id and pr.ended_at is null)) as end_done,
+              case when wo.purpose = 'RND' then
+                (select json_agg(json_build_object('id', o.id, 'seq', o.seq, 'name', o.name) order by o.seq)
+                   from dmr_operation o where o.device_master_id = wo.device_master_id) end as dm_ops
          from work_order wo
          join device_master dm on dm.id = wo.device_master_id
          join item i on i.id = dm.item_id
@@ -142,6 +157,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
          join supplier s on s.id = ml.supplier_id
          join app_user up on up.id = wo.issued_by_prod
          join app_user uq on uq.id = wo.issued_by_qa
+         left join dmr_operation eo on eo.id = wo.end_operation_id
         where wo.id = $1`, [id]);
     if (!wo) return null;
 
@@ -219,13 +235,19 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       /* 부적합을 어느 공정에서 발견했는지 고르는 데 쓴다. 재단 전후로 갈린다 */
       ops: await db.rows<OpOpt>(
         `select id, code, name, after_cutting from dmr_operation
-          where device_master_id = $1 order by seq`, [wo.device_master_id]),
+          where device_master_id = $1 and wo_op_in_scope($2, id) order by seq`, [wo.device_master_id, id]),
       finished: await db.rows<FinOpt>(
         /* 두께 구간은 형명 체계가 정한다 (0075). 화면이 뒤 네 자리를 잘라
            쓰던 것을 DB 로 옮겼다 - 자리 수가 바뀌면 그 화면만 조용히 틀린다.
            고를 형명은 이 제품의 것만이다 (0138 dm_models) */
-        `select m.id, m.code, m.name, model_band(m.code) as band, i.udi_di as udi
-           from dm_models($1) m join item i on i.id = m.id order by m.code`, [wo.device_master_id]),
+        `select x.id, x.code, x.name, x.band, x.udi from (
+           select m.id, m.code, m.name, model_band(m.code) as band, i.udi_di as udi, 0 as k
+             from dm_models($1) m join item i on i.id = m.id
+           /* 연구용 샘플 배치면 «연구용 샘플 (형명 없음)» 품목을 끝에 (0197) */
+           union all
+           select i.id, i.code, i.name, null, null, 1 from item i
+            where i.id = research_item_id() and wo_is_research($2)
+         ) x order by x.k, x.code`, [wo.device_master_id, id]),
       /* 이 배치로 채우는 주문 줄 · 더 걸 수 있는 열린 줄 (0159) */
       orderLinks: await db.rows<OrderLinkRow>(
         `select w.id, o.customer_po_no || ' · ' || c.name || ' · ' || i.code || ' · 남음 ' || so_line_left(l.id) as label
@@ -359,6 +381,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
             <Tag tone={wo.status === 'CANCELLED' ? 'faint' : 'brand'}>
               {WO_STATUS_LABEL[wo.status] ?? wo.status}
             </Tag>
+            {wo.purpose === 'RND' && <Tag tone="warn">연구용 샘플</Tag>}
           </h1>
           <p className="mt-2 text-sm text-muted">
             {wo.item_name} · {wo.item_code} · {wo.dmr_revision}
@@ -394,10 +417,28 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           {active && !readOnly && (
             <FinishForm id={wo.id} batchNo={wo.batch_no}
                         remaining={remaining.filter((x) => x !== '배치 미종료')}
-                        pages={totalPages} lots={d.lots.length} />
+                        pages={totalPages} lots={d.lots.length} packs={wo.packs_on_finish} />
           )}
         </div>
       </div>
+
+      {/* 연구용 샘플 배치 (0197) - 끝 공정까지 기록하고, 제품은 출고 · 재고 · 경영 현황에 들어가지 않는다 */}
+      {wo.purpose === 'RND' && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 border-warn/40 bg-warn-bg p-4">
+          <div className="min-w-0 text-sm leading-relaxed text-ink">
+            <p>
+              연구용 샘플 배치입니다. 끝 공정은 <b>{chem(wo.end_op_name ?? '')}</b>이고, 이 배치의 제품은 출고 · 재고 · 경영
+              현황에 들어가지 않습니다.
+            </p>
+            {active && wo.end_done && (
+              <p className="mt-1 font-semibold text-warn">끝 공정까지 마쳤습니다. 배치를 종료하십시오.</p>
+            )}
+          </div>
+          {active && !readOnly && (
+            <EndOperationForm id={wo.id} ops={wo.dm_ops ?? []} current={wo.end_operation_id} />
+          )}
+        </div>
+      )}
 
       {wo.status === 'CANCELLED' && (
         <div className="card border-danger/30 bg-danger-bg p-4">
@@ -509,8 +550,11 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         </div>
         <div className="border-t border-line-soft px-4 py-3">
           {/* 걸기 · 떼기는 처리 함수가 받는 사람(생산관리자 · 시스템관리자)에게만 (수주 검토 M11) */}
-          <OrderLinks woId={wo.id} linked={d.orderLinks} options={d.orderLinkOpts}
-                      readOnly={readOnly || !hasRole(user, 'SYS_ADMIN', 'PROD_MGR')} />
+          {/* 연구용 샘플 배치는 주문 줄에 걸지 않는다 (0197 - DB 도 거부한다) */}
+          {wo.purpose === 'RND'
+            ? <p className="text-sm text-muted">연구용 샘플 배치는 주문 줄에 걸지 않습니다.</p>
+            : <OrderLinks woId={wo.id} linked={d.orderLinks} options={d.orderLinkOpts}
+                          readOnly={readOnly || !hasRole(user, 'SYS_ADMIN', 'PROD_MGR')} />}
         </div>
       </Panel>
 
@@ -556,7 +600,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         note="형명별 · 제조번호"
         action={d.lots.length > 0 ? (
           // 라벨요청서는 재단 뒤에 뽑는다 (§7). 재단 결과가 그대로 요청 내용이다.
-          readOnly ? null : (
+          // 연구용 샘플에는 상용 UDI 라벨을 붙이지 않는다 (0197)
+          readOnly || wo.purpose === 'RND' ? null : (
             <Link href={`/print/label-request/${wo.id}`} className="btn-ghost">
               라벨요청서
             </Link>
@@ -636,7 +681,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           */}
         {active && !readOnly && (
           <CutForm woId={wo.id} options={d.finished} today={d.today ?? ''} used={usedIds}
-                   band={wo.thickness_band} cutDate={cutDate}
+                   band={wo.thickness_band} cutDate={cutDate} researchId={wo.rs_item}
                    fix={fixAt(user, '/settings/items', '?type=FIN')} />
         )}
       </Panel>

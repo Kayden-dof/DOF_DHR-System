@@ -40,6 +40,8 @@ interface Head {
   manufactured_on: string | null; expiry_date: string | null;
   qty_produced: number; qty_sample: number; qty_available: number;
   wo_id: string; batch_no: string; wo_no: string; dmr_revision: string | null;
+  /** 용도 (0197) - 연구용 샘플이면 배치번호 옆에 */
+  purpose: string;
   issued_on: string | null; sheet_count: number; prod_name: string | null;
   raw_lot: string; raw_code: string; raw_name: string; supplier: string | null; supplier_lot_no: string | null;
   received_on: string | null; coa_no: string | null; thickness_band: string | null; raw_po: string | null;
@@ -88,7 +90,7 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
               dm.product_code, coalesce(dm.product_name, i.name) as product_name,
               pl.manufactured_on::text as manufactured_on, pl.expiry_date::text as expiry_date,
               pl.qty_produced, pl.qty_sample, pl.qty_available,
-              wo.id::text as wo_id, wo.batch_no, wo.wo_no, wo.dmr_revision::text as dmr_revision,
+              wo.id::text as wo_id, wo.batch_no, wo.wo_no, wo.dmr_revision::text as dmr_revision, wo.purpose,
               (timezone('Asia/Seoul', wo.issued_at))::date::text as issued_on, wo.sheet_count,
               up.full_name as prod_name,
               ml.lot_no as raw_lot, ri.code as raw_code, ri.name as raw_name, s.name as supplier, ml.supplier_lot_no,
@@ -250,7 +252,7 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
 
         <div className="grid grid-cols-2 gap-x-4">
           <Block title="제품 · 배치">
-            <Kv k="배치번호"><span className="font-mono">{h.batch_no}</span> <span className="text-[10px]">({h.wo_no})</span></Kv>
+            <Kv k="배치번호"><span className="font-mono">{h.batch_no}</span> <span className="text-[10px]">({h.wo_no})</span>{h.purpose === 'RND' && <b> · 연구용 샘플</b>}</Kv>
             <Kv k="제품표준서">{h.product_code ?? h.item_code}{h.dmr_revision ? ` · ${h.dmr_revision}` : ''}</Kv>
             <Kv k="지시 발행">{day(h.issued_on)}{h.prod_name ? ` · ${h.prod_name}` : ''}</Kv>
             <Kv k="제조일 · 유효기한">{day(h.manufactured_on)} · {day(h.expiry_date)}</Kv>

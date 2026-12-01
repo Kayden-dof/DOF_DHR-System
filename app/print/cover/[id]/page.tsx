@@ -172,11 +172,13 @@ export default async function CoverSheet({ params, searchParams }: {
         `select kind, detail, day_no, ref from review_flags($1)`, [id]),
       /* 마감 안 된 공정 · 남은 로트 - 배치 화면의 «아직 남은 것» 과 같은 목록 (lib/batch-open) */
       steps: await openSteps(db, id),
+      /* 연구용 샘플인가 (0197). 자료 식별자(payload) 밖 - 이미 나간 표지의 식별자를 흔들지 않는다 */
+      rnd: (await db.val<boolean>(`select wo_is_research($1)`, [id])) ?? false,
     };
   });
 
   if (!d) notFound();
-  const { head, materials, lots, days, prints, requests, certs, skips, concessions, flags, steps } = d;
+  const { head, materials, lots, days, prints, requests, certs, skips, concessions, flags, steps, rnd } = d;
 
   // 아직 남아 있는 것. 사실만 적고 판정하지 않는다 (§10).
   const openDays = days.filter((r) => r.prints === 0).length;
@@ -225,7 +227,7 @@ export default async function CoverSheet({ params, searchParams }: {
     <PrintFrame
       meta={meta}
       title="제조기록 편철 표지"
-      subtitle={<>배치 {head.batch_no}</>}
+      subtitle={<>배치 {head.batch_no}{rnd ? ' · 연구용 샘플' : ''}</>}
       back={`/production/${id}`}
     >
       <table className="print-table">
