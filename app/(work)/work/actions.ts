@@ -10,6 +10,7 @@ import type { FormState } from '@/lib/forms';
 import { brSheet, currentForm, type BrSheet } from '@/lib/br-sheet';
 import { brFormOfRecord } from '@/lib/br-scope';
 import { fixedEquipCodes } from '@/lib/br-form';
+import { resolveLotId } from '@/lib/research-lot';
 import { kstStamp } from '@/lib/kst';
 
 async function worker() {
@@ -108,13 +109,15 @@ export async function issueMaterial(_p: FormState, form: FormData): Promise<Form
   try {
     const me = await worker();
     const wo = String(form.get('work_order_id') ?? '');
-    await withActor(me.id, (db) =>
-      db.rows(
+    const picked = String(form.get('material_lot_id') ?? '');
+    await withActor(me.id, async (db) => {
+      /* «rs:품목» 은 그 품목의 연구용 시약 로트 - 없으면 만든다 (0198). 연구용 배치인지는 DB 가 본다 */
+      const lot = await resolveLotId(db, picked);
+      await db.rows(
         `insert into material_issue (process_record_id, material_lot_id, qty, issued_by)
          values ($1,$2,$3,$4)`,
-        [String(form.get('process_record_id') ?? ''),
-         String(form.get('material_lot_id') ?? ''),
-         Number(form.get('qty') ?? 0), me.id]));
+        [String(form.get('process_record_id') ?? ''), lot, Number(form.get('qty') ?? 0), me.id]);
+    });
     bump(wo);
     return { ok: true, message: '자재를 기록했습니다.' };
   } catch (e) {
@@ -540,9 +543,10 @@ export async function issueFromSheet(
     if (!lotId) return { error: '자재 로트를 고르십시오' };
     if (!Number.isFinite(qty) || qty <= 0) return { error: '투입 수량을 적으십시오' };
     const sheet = await withActor(me.id, async (db) => {
+      /* 기록서 로트 고르기도 «rs:품목» 을 낸다 (0198 · 최종 검토 I-2) */
       await db.rows(
         `insert into material_issue (process_record_id, material_lot_id, qty, issued_by)
-         values ($1,$2,$3,$4)`, [recordId, lotId, qty, me.id]);
+         values ($1,$2,$3,$4)`, [recordId, await resolveLotId(db, lotId), qty, me.id]);
       return brSheet(db, recordId, docId);
     });
     bump(woId);

@@ -27,7 +27,7 @@ export async function loadItemRows<T extends ItemPriceFields>(db: Db, o: {
               where x.item_id = i.id and x.supplier_id = i.default_supplier_id) as default_price,
             pr.price::text as price, pr.basis as price_basis
        from item i
-       left join material_lot ml on ml.item_id = i.id and ml.status = 'AVAILABLE'
+       left join material_lot ml on ml.item_id = i.id and ml.status = 'AVAILABLE' and not ml.is_research   -- 0198
        left join lateral (
          select p.price, p.basis from (
            select x.current_price as price, s.name as basis,
@@ -38,7 +38,7 @@ export async function loadItemRows<T extends ItemPriceFields>(db: Db, o: {
            union all
            select l.unit_price, case when l.made_on is null then '최근 입고' else '최근 제조' end, 3
              from (select ml2.unit_price, ml2.made_on from material_lot ml2
-                    where ml2.item_id = i.id and ml2.unit_price is not null
+                    where ml2.item_id = i.id and ml2.unit_price is not null and not ml2.is_research
                     order by ml2.received_at desc limit 1) l
             where i.type <> 'FIN'
          ) p order by p.k limit 1

@@ -83,7 +83,8 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
          from material_lot ml
          join item i on i.id = ml.item_id
          left join supplier s on s.id = ml.supplier_id
-        where ($1::text is null or ml.status::text = $1)
+        where not ml.is_research   -- 연구용 시약 로트는 자재 › 재고 «연구용 로트» 에만 (0198)
+          and ($1::text is null or ml.status::text = $1)
           and ($2::text is null
                or ml.lot_no ilike concat('%', $2::text, '%')
                or i.code ilike concat('%', $2::text, '%')

@@ -105,13 +105,13 @@ export default async function MaterialOverview() {
            from material_lot ml
            join item i on i.id = ml.item_id
            left join purchase_order po on po.id = ml.purchase_order_id
-          where i.type <> 'SOLUTION'
+          where i.type <> 'SOLUTION' and not ml.is_research   -- 0198
             and timezone('Asia/Seoul', ml.received_at)::date > (timezone('Asia/Seoul', now()))::date - 7
           order by ml.received_at desc
           limit 30`),
       recentCount: await db.val<number>(
         `select count(*)::int from material_lot ml join item i on i.id = ml.item_id
-          where i.type <> 'SOLUTION'
+          where i.type <> 'SOLUTION' and not ml.is_research   -- 0198
             and timezone('Asia/Seoul', ml.received_at)::date > (timezone('Asia/Seoul', now()))::date - 7`),
       /* 현황 띠 «기한 임박 자재» 와 같은 셈 */
       expiry: await db.one<{ soon: number; gone: number }>(

@@ -610,3 +610,30 @@ export async function runExpiry(): Promise<FormState> {
     return { error: dbMessage(e) };
   }
 }
+
+/**
+ * 연구용 시약 로트의 단가 (0198 · 사용자 2026-12-02 값은 «최근 입고 단가»). 비우면 투입한 날 기준 같은 품목의 최근
+ * 입고 단가로 셈한다. 적으면 그 로트의 표준값이라 그 로트를 쓴 연구용 배치 원가가 다시 셈된다. 정식 로트는 고치지 않는다.
+ */
+export async function setResearchLotPrice(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const id = String(form.get('id') ?? '');
+    const price = numOrNull(form.get('unit_price'), '단가');
+    if (price !== null && price < 0) return { error: '단가는 0 이상으로 적거나 비워 둡니다' };
+    const lot = await withActor(me.id, (db) =>
+      db.val<string>(`update material_lot set unit_price = $2 where id = $1 and is_research returning lot_no`, [id, price]),
+      { reason: '연구용 로트 단가' });
+    if (!lot) return { error: '연구용 로트를 찾을 수 없습니다' };
+    bump();
+    revalidatePath('/board/cost');
+    return {
+      ok: true,
+      message: price === null
+        ? `${lot} 단가를 비웠습니다. 투입한 날 기준 같은 품목의 최근 입고 단가로 셈합니다.`
+        : `${lot} 단가를 ${price.toLocaleString('ko-KR')}원으로 적었습니다. 이 로트를 쓴 연구용 배치가 다시 셈됩니다.`,
+    };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}

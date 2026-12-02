@@ -26,6 +26,15 @@ export const metadata = { title: '원가' };
      자재 지출  기간에 사들인 자재 금액. 어디에 쓰였는지와 무관하다
 --------------------------------------------------------------------------- */
 
+/** 연구용 샘플 배치의 생산 비용 (0198 · 사용자 2026-12-02 «연구용 샘플 생산 비용은 별도로 계산해주고») */
+interface ResearchCost {
+  work_order_id: string; batch_no: string; status: string; issued_at: Date; month: string;
+  end_op: string | null; raw: number; material: number; labour: number; equip: number;
+  /** 제조번호 · 크기 메모 */
+  lots: string | null;
+  /** 단가를 셈할 수 없는 연구용 투입 (그 품목에 입고 단가가 아직 없음) */
+  unpriced: number;
+}
 interface BatchCost {
   work_order_id: string; batch_no: string;
   raw_cost: string; pre_cut_cost: string; post_cut_cost: string;
@@ -74,6 +83,27 @@ export default async function CostPage() {
         /* 취소한 지시는 원가가 아니다 (정밀 점검 I) */
         where wo.status <> 'CANCELLED'
           and not wo_is_research(wo.id)   -- 연구용 샘플은 경영 원가에 넣지 않는다 (0197)
+        order by wo.issued_at desc limit 50`),
+    /*
+     * 연구용 샘플 배치 (0198). 정식 원가 · 마진과 섞지 않고 따로 센다. 연구용 시약 로트의 값은 투입한 날 기준
+     * 같은 품목의 최근 입고 단가(또는 그 로트에 적은 단가)로 v_batch_cost 가 이미 셈한다 (lot_unit_price).
+     */
+    research: await db.rows<ResearchCost>(
+      `select wo.id as work_order_id, wo.batch_no, wo.status::text as status, wo.issued_at,
+              to_char(timezone('Asia/Seoul', wo.issued_at), 'YYYY-MM') as month, eo.name as end_op,
+              bc.raw_cost::float8 as raw, (bc.pre_cut_cost + bc.post_cut_cost)::float8 as material,
+              (bc.pre_cut_labour + bc.post_cut_labour)::float8 as labour,
+              (bc.pre_cut_equip + bc.post_cut_equip)::float8 as equip,
+              (select string_agg(pl.lot_no || coalesce(' · ' || pl.size_note, ''), ' / ' order by pl.lot_no)
+                 from product_lot pl where pl.work_order_id = wo.id) as lots,
+              (select count(*)::int from v_issue_net n
+                 join process_record pr on pr.id = n.process_record_id
+                where pr.work_order_id = wo.id and n.net_qty > 0
+                  and lot_unit_price(n.material_lot_id, pr.work_date) is null) as unpriced
+         from v_batch_cost bc
+         join work_order wo on wo.id = bc.work_order_id
+         left join dmr_operation eo on eo.id = wo.end_operation_id
+        where wo_is_research(wo.id) and wo.status <> 'CANCELLED'
         order by wo.issued_at desc limit 50`),
     lots: await db.rows<LotCost>(
       `select c.product_lot_id, pl.lot_no, i.code as item_code, i.name as item_name,
@@ -254,6 +284,61 @@ export default async function CostPage() {
               </tbody>
             </table>
           </div>
+        )}
+      </Panel>
+
+      <Panel title="연구용 샘플" note="정식 원가 · 마진과 따로 셉니다 · 원">
+        {d.research.length === 0 ? (
+          <Empty hint="생산에서 용도를 «연구용 샘플» 로 발행한 배치의 생산 비용이 여기 잡힙니다.">
+            연구용 샘플 배치가 없습니다.
+          </Empty>
+        ) : (
+          <>
+            <div className="qd-table-scroll">
+              <table className="qd-table qd-table--hangul" data-grow="0">
+                <thead>
+                  <tr>
+                    <th className="th">배치</th>
+                    <th className="th">끝 공정</th>
+                    <th className="th text-right">원재료</th>
+                    <th className="th text-right">자재</th>
+                    <th className="th text-right">공수</th>
+                    <th className="th text-right">설비</th>
+                    <th className="th text-right">합계</th>
+                    <th className="th">제조번호 · 크기</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.research.map((r) => (
+                    <tr key={r.work_order_id}>
+                      <td className="td">
+                        <span className="font-mono font-semibold">{r.batch_no}</span>
+                        <span className="block text-xs text-muted">{fmtDate(r.issued_at)}</span>
+                      </td>
+                      <td className="td text-muted">{r.end_op ?? ''}</td>
+                      <td className="td tnum text-right">{won(r.raw)}</td>
+                      <td className="td tnum text-right">
+                        {won(r.material)}
+                        {r.unpriced > 0 && <span className="block text-xs text-warn">단가 없는 투입 {r.unpriced}건</span>}
+                      </td>
+                      <td className="td tnum text-right">{r.labour ? won(r.labour) : ''}</td>
+                      <td className="td tnum text-right">{r.equip ? won(r.equip) : ''}</td>
+                      <td className="td tnum text-right font-semibold">{won(r.raw + r.material + r.labour + r.equip)}</td>
+                      <td className="td text-xs text-muted">{r.lots ?? ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* 달 합계 - 발행한 달로 묶는다 */}
+            <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+              {[...d.research.reduce((m, r) => m.set(r.month, (m.get(r.month) ?? 0) + r.raw + r.material + r.labour + r.equip),
+                                     new Map<string, number>())]
+                .map(([month, sum]) => (
+                  <li key={month}>{month} 합계 <b className="tnum text-ink">{won(sum)}</b>원</li>
+                ))}
+            </ul>
+          </>
         )}
       </Panel>
 

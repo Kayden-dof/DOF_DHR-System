@@ -45,16 +45,30 @@ export default async function RecordSheetPage({ params, searchParams }: {
         order by e.code`, [pr]),
     /* 쓸 수 있는 로트: 이 공정 구성표 품목 먼저, 그 밖의 로트는 «구성표 밖» 으로 (투입 더하기 · 0165) */
     lots: await db.rows<IssueLot>(
-      `select ml.id, i.code || ' ' || i.name as item, ml.lot_no,
-              rtrim(to_char(ml.qty_available, 'FM999999990.999'), '.') as left, i.usage_uom as uom,
-              not exists (select 1 from dmr_bom b where b.operation_id = r.operation_id
-                             and b.component_item_id = ml.item_id) as outside
-         from process_record r
-         cross join material_lot ml
-         join item i on i.id = ml.item_id
-        where r.id = $1 and ml.status = 'AVAILABLE' and ml.qty_available > 0
-          and (ml.expiry_date is null or ml.expiry_date >= (timezone('Asia/Seoul', now()))::date)
-        order by outside, i.code, ml.lot_no`, [pr]),
+      `select x.id, x.item, x.lot_no, x.left, x.uom, x.outside, x.research from (
+         select ml.id::text as id, i.code || ' ' || i.name as item, ml.lot_no,
+                rtrim(to_char(ml.qty_available, 'FM999999990.999'), '.') as left, i.usage_uom as uom,
+                not exists (select 1 from dmr_bom b where b.operation_id = r.operation_id
+                               and b.component_item_id = ml.item_id) as outside,
+                false as research, i.code, 1 as k
+           from process_record r
+           cross join material_lot ml
+           join item i on i.id = ml.item_id
+          where r.id = $1 and ml.status = 'AVAILABLE' and ml.qty_available > 0
+            and (ml.expiry_date is null or ml.expiry_date >= (timezone('Asia/Seoul', now()))::date)
+            and not ml.is_research
+         union all
+         /* 연구용 샘플 배치면 품목마다 «연구용 RS-…» (0198) - 고르면 액션이 research_lot_for 로 바꾼다 */
+         select 'rs:' || i.id, i.code || ' ' || i.name, 'RS-' || i.code, '', i.usage_uom,
+                not exists (select 1 from dmr_bom b where b.operation_id = r.operation_id
+                               and b.component_item_id = i.id),
+                true, i.code, 0
+           from process_record r
+           cross join item i
+          where r.id = $1 and wo_is_research(r.work_order_id)
+            and i.is_active and i.type not in ('RAW', 'FIN') and i.id <> research_item_id()
+       ) x
+        order by x.outside, x.k, x.code, x.lot_no`, [pr]),
   }));
   if (!d.head) notFound();
   if (!d.sheet) {

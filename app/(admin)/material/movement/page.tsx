@@ -48,7 +48,7 @@ export default async function MovementPage() {
                 where n.material_lot_id = ml.id and n.net_qty > 0
                   and wo.status in ('ISSUED','IN_PROCESS','CUT')) as in_batches
          from material_lot ml join item i on i.id = ml.item_id
-        where ml.status in ('AVAILABLE','CONSUMED')
+        where ml.status in ('AVAILABLE','CONSUMED') and not ml.is_research   -- 연구용 시약 로트는 자재 › 재고 «연구용 로트» 에만 (0198)
         order by i.code, ml.lot_no`),
     /* 원액 제조에서 고를 수 있는 품목. 유형이 원액인 것만 (T2 가 다른 품목의 제조일을 거부한다) */
     solutions: await db.rows<SolutionItemOpt>(
@@ -88,7 +88,7 @@ export default async function MovementPage() {
       `select i.id, i.code, i.name from item i
         where i.is_active and i.type not in ('SOLUTION', 'FIN')
           and not exists (select 1 from material_lot ml
-                           where ml.item_id = i.id and ml.status in ('AVAILABLE','CONSUMED'))
+                           where ml.item_id = i.id and ml.status in ('AVAILABLE','CONSUMED') and not ml.is_research)
         order by i.code`),
     /*
      * 입고도 함께 (사용자 2026-11-26 «넣었는데 최근 기록에 안 뜨네»). 재고 증감에서 «로트가 없는 품목» 을 골라
@@ -111,7 +111,7 @@ export default async function MovementPage() {
            from material_lot ml
            join item i on i.id = ml.item_id
            left join app_user u on u.id = ml.registered_by
-          where ml.made_on is null
+          where ml.made_on is null and not ml.is_research   -- 0198
        ) x
        order by registered_at desc limit 100`),
   }));

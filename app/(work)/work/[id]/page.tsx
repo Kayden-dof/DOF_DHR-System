@@ -172,16 +172,31 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
           where pr.work_order_id = $1
           order by pr.day_no, pr.attempt`, [id]),
       lots: await db.rows<LotOpt>(
-        `select ml.id, ml.lot_no, i.id as item_id, i.code as item_code, i.name as item_name,
-                i.usage_uom, ml.qty_available, ml.expiry_date,
-                i.type = 'SOLUTION' as solution,
-                /* 원액 로트면 PBS 제조기록서에 적은 칸 수 - 0 이면 아직 적지 않았다 */
-                case when ml.made_on is not null then
-                  (select count(*)::int from solution_br_entry e
-                    where e.material_lot_id = ml.id and e.value <> '') end as sheet_entries
-           from material_lot ml join item i on i.id = ml.item_id
-          where ml.status = 'AVAILABLE' and ml.qty_available > 0 and i.type <> 'RAW'
-          order by i.code, ml.expiry_date nulls last, ml.lot_no`),
+        `select x.id, x.lot_no, x.item_id, x.item_code, x.item_name, x.usage_uom, x.qty_available, x.expiry_date,
+                x.solution, x.sheet_entries, x.research
+           from (
+             select ml.id::text as id, ml.lot_no, i.id as item_id, i.code as item_code, i.name as item_name,
+                    i.usage_uom, ml.qty_available, ml.expiry_date,
+                    i.type = 'SOLUTION' as solution,
+                    /* 원액 로트면 PBS 제조기록서에 적은 칸 수 - 0 이면 아직 적지 않았다 */
+                    case when ml.made_on is not null then
+                      (select count(*)::int from solution_br_entry e
+                        where e.material_lot_id = ml.id and e.value <> '') end as sheet_entries,
+                    false as research, 1 as k
+               from material_lot ml join item i on i.id = ml.item_id
+              where ml.status = 'AVAILABLE' and ml.qty_available > 0 and i.type <> 'RAW'
+                and not ml.is_research
+             union all
+             /*
+              * 연구용 샘플 배치면 품목마다 «연구용 RS-…» 를 맨 앞에 (0198 · 사용자 2026-12-02 «품목마다»).
+              * 아직 없는 로트도 나오고, 고르면 투입 액션이 research_lot_for 로 만든다.
+              */
+             select 'rs:' || i.id, 'RS-' || i.code, i.id, i.code, i.name, i.usage_uom, 0::numeric, null::date,
+                    i.type = 'SOLUTION', null::int, true, 0
+               from item i
+              where $1::boolean and i.is_active and i.type not in ('RAW', 'FIN') and i.id <> research_item_id()
+           ) x
+          order by x.k, x.item_code, x.expiry_date nulls last, x.lot_no`, [wo.purpose === 'RND']),
       /*
        * 대장의 쓰는 설비 전부 - 기록서 기기번호 칸의 «전체 설비 보기» (사용자 2026-11-11
        * «기록에 없는경우라면 버튼 한번 더 눌러서 전체 리스트»).

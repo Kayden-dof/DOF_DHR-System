@@ -67,6 +67,8 @@ const SECTIONS = {
   '52_plan_print_bw.mjs': '[0137] 배치 작업 일정표 흑백 인쇄',
   '53_research_batch.mjs': '[0197] 연구용 샘플 배치 - 용도 · 끝 공정 · 새는 길',
   '54_research_screens.mjs': '[0197] 연구용 샘플 배치 - 화면',
+  '56_research_lot.mjs': '[0198] 연구용 시약 로트 - 품목마다 무제한 · 연구용 배치만 · 따로 셈',
+  '57_research_lot_screens.mjs': '[0198] 연구용 시약 로트 - 화면',
   '40_sales_order.mjs':  '[0159] 수주 장부 · 출고는 주문 줄로 · 형명 일괄 검토',
   // 감사추적을 실제로 비우므로 08 바로 앞이다.
   '16_open_delete.mjs': '[0122]  감사추적 비우기 · 쓰지 않은 계정 지우기',

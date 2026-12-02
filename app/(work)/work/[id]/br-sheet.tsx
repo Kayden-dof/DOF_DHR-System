@@ -63,6 +63,8 @@ export interface EquipOpt {
 export interface SheetLot {
   id: string; lot_no: string; item_id: string; item_code: string; item_name: string;
   usage_uom: string; qty_available: string; expiry_date: string | null;
+  /** 연구용 시약 로트 (0198) - id 는 «rs:품목 id», 재고에서 빠지지 않아 잔여 한도가 없다 */
+  research?: boolean;
 }
 export interface SheetCtx {
   woId: string;
@@ -669,7 +671,9 @@ function LotPicker({ cell, ctx, busy, error, onSave, onNone, onClose }: {
                 {outside && <span className="chip bg-warn-bg text-warn">구성표 밖</span>}
               </span>
               <span className="text-xs text-muted">
-                {l.item_name} · 잔여 <span className="tnum">{num(l.qty_available)}</span> {l.usage_uom}
+                {l.item_name} · {l.research
+                  ? <>연구용 · 재고 무제한</>
+                  : <>잔여 <span className="tnum">{num(l.qty_available)}</span> {l.usage_uom}</>}
               </span>
               {l.expiry_date && (
                 <span className={`tnum text-xs ${over ? 'font-semibold text-danger' : soon ? 'font-semibold text-warn' : 'text-faint'}`}>
@@ -696,7 +700,7 @@ function LotPicker({ cell, ctx, busy, error, onSave, onNone, onClose }: {
       {lot && (
         <div className="mt-3">
           <NumPad key={lot.id} name="qty" label={`넣은 양 (${lot.usage_uom})`} unit={lot.usage_uom}
-                  max={Number(lot.qty_available)} initial={qty} onChange={setQty}
+                  max={lot.research ? undefined : Number(lot.qty_available)} initial={qty} onChange={setQty}
                   onEnter={() => { if (!busy && Number(qty) > 0) onSave(lot.id, Number(qty)); }}
                   hint={need !== null ? (
                     <>장입 {ctx.sheets}{ctx.loadUnit ?? ''} 의 <b className="text-ink">예상</b> 소요량{' '}
@@ -729,7 +733,8 @@ function LotNoPicker({ cell, ctx, busy, error, onSave, onClose }: {
   cell: FormCell; ctx: SheetCtx; busy: boolean; error: string | null;
   onSave: (v: string) => void; onClose: () => void;
 }) {
-  const pool = ctx.lots.filter((l) => (cell.ic ? l.item_code === cell.ic : same(l.item_name, cell.lb)));
+  /* 별첨 로트번호 칸은 실제 로트만 - 연구용 줄(rs:)을 적으면 0194 대조가 원료를 한 번 더 넣으라고 권한다 (0198 · 최종 검토 I-2) */
+  const pool = ctx.lots.filter((l) => !l.research && (cell.ic ? l.item_code === cell.ic : same(l.item_name, cell.lb)));
   const [text, setText] = useState(cell.v ?? '');
   return (
     <section className="max-h-[60vh] overflow-auto border-t-2 border-brand bg-surface px-4 py-4 shadow-lg">

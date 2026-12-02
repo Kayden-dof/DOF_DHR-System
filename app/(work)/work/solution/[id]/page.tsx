@@ -37,7 +37,7 @@ export default async function WorkSolutionSheetPage({ params, searchParams }: {
       `select ml.id, ml.lot_no, ml.item_id, i.code as item_code, i.name as item_name, i.usage_uom,
               ml.qty_available::text as qty_available, ml.expiry_date::text as expiry_date
          from material_lot ml join item i on i.id = ml.item_id
-        where ml.made_on is null and ml.status in ('AVAILABLE', 'CONSUMED')
+        where ml.made_on is null and ml.status in ('AVAILABLE', 'CONSUMED') and not ml.is_research   -- 0198
         order by i.code, ml.expiry_date nulls last, ml.lot_no`),
   }));
   const back = wo && UUID.test(wo) ? `/work/${wo}` : '/work';

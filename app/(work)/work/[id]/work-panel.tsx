@@ -94,7 +94,16 @@ export interface LotOpt {
   usage_uom: string; qty_available: string; expiry_date: string | null;
   /** 원액 로트인가, 그 PBS 제조기록서에 적은 칸 수 (0 이면 아직) */
   solution?: boolean; sheet_entries?: number | null;
+  /**
+   * 연구용 시약 로트 (0198). 연구용 샘플 배치에서만 품목마다 하나 나온다. id 는 «rs:품목 id» 이고 투입 액션이
+   * research_lot_for 로 바꾼다. 재고에서 빠지지 않아 잔여 한도가 없다
+   */
+  research?: boolean;
 }
+/** 잔여 대신 «연구용 · 재고 무제한» */
+const lotLeft = (l: LotOpt) => l.research
+  ? <>연구용 · 재고 무제한</>
+  : <>잔여 <span className="tnum">{num(l.qty_available)}</span> {l.usage_uom}</>;
 export interface PersonOpt { id: string; full_name: string }
 export interface PlOpt {
   id: string; lot_no: string; item_code: string; item_name: string;
@@ -1615,7 +1624,7 @@ function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarnDays }:
   const solutionBlock = solutionNeeds.length === 0 ? null : (
     <div className="space-y-3">
       {solutionNeeds.map((b) => {
-        const stock = lots.filter((l) => l.item_id === b.item_id && Number(l.qty_available) > 0);
+        const stock = lots.filter((l) => l.item_id === b.item_id && (Number(l.qty_available) > 0 || l.research));
         return stock.length > 0 ? (
           <div key={b.item_id}
                className="rounded-lg border border-line bg-surface-sub px-3.5 py-3 text-sm leading-relaxed text-ink">
@@ -1628,13 +1637,15 @@ function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarnDays }:
                     {l.lot_no}
                   </button>
                   <span className="text-xs text-muted">
-                    잔여 <span className="tnum">{num(l.qty_available)}</span> {l.usage_uom}
+                    {lotLeft(l)}
                     {l.expiry_date && <> · 기한 <span className="tnum">{fmtDate(l.expiry_date)}</span></>}
                   </span>
-                  <Link href={`/work/solution/${l.id}?wo=${woId}`}
-                        className="text-xs font-semibold text-brand underline">
-                    {l.sheet_entries ? '제조기록서 보기' : '제조기록서 아직 · 적기'}
-                  </Link>
+                  {!l.research && (
+                    <Link href={`/work/solution/${l.id}?wo=${woId}`}
+                          className="text-xs font-semibold text-brand underline">
+                      {l.sheet_entries ? '제조기록서 보기' : '제조기록서 아직 · 적기'}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -1648,7 +1659,7 @@ function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarnDays }:
               제조기록서로 갑니다.
             </p>
             <div className="mt-2 rounded-lg border border-line bg-surface">
-              <SolutionLotForm fixed lots={lots.filter((l) => !l.solution)}
+              <SolutionLotForm fixed lots={lots.filter((l) => !l.solution && !l.research)}
                                items={[{ id: b.item_id, code: b.item_code, name: b.item_name,
                                          usage_uom: b.usage_uom, shelf_life_months: b.shelf_life_months ?? null }]} />
             </div>
@@ -1719,7 +1730,7 @@ function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarnDays }:
                   )}
                 </span>
                 <span className="text-xs text-muted">
-                  {l.item_name} · 잔여 <span className="tnum">{num(l.qty_available)}</span> {l.usage_uom}
+                  {l.item_name} · {lotLeft(l)}
                 </span>
                 {l.expiry_date && (
                   <span className={`tnum text-xs ${
@@ -1752,7 +1763,7 @@ function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarnDays }:
           name="qty"
           label={`투입 수량 (${lot.usage_uom})`}
           unit={lot.usage_uom}
-          max={Number(lot.qty_available)}
+          max={lot.research ? undefined : Number(lot.qty_available)}
           /*
            * 자재 구성표에서 계산한 예상 소요량을 미리 채운다. 장갑 낀 손으로
            * 같은 숫자를 매번 찍는 일을 없앤다.

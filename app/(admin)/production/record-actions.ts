@@ -5,6 +5,7 @@ import { withActor, dbMessage } from '@/lib/db';
 import { requireRole } from '@/lib/session';
 import { brSheet, type BrSheet } from '@/lib/br-sheet';
 import type { FormState } from '@/lib/forms';
+import { resolveLotId } from '@/lib/research-lot';
 
 /* ---------------------------------------------------------------------------
    관리자 기록서 정정 (0155 · 사용자 2026-11-20 «관리자는 수정 기록할수있게 열어줘»)
@@ -74,8 +75,11 @@ export async function addForcedIssue(
     if (!lot) return { error: '자재 로트를 고르십시오' };
     if (!Number.isFinite(qty) || qty <= 0) return { error: '수량은 0 보다 커야 합니다' };
     if (!why) return { error: '왜 더하는지 적으십시오' };
-    await withActor(me.id, (db) =>
-      db.rows(`select force_material_issue($1,$2,$3,$4)`, [recordId, lot, qty, why]));
+    await withActor(me.id, async (db) => {
+      /* «rs:품목» 은 그 품목의 연구용 시약 로트 - 없으면 만든다 (0198). 연구용 배치인지는 DB 가 본다 */
+      const lotId = await resolveLotId(db, lot);
+      await db.rows(`select force_material_issue($1,$2,$3,$4)`, [recordId, lotId, qty, why]);
+    });
     revalidatePath(`/production/${woId}`);
     revalidatePath(`/production/${woId}/record/${recordId}`);
     return { ok: true, message: '투입을 더했습니다.' };

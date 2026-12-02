@@ -10,6 +10,7 @@ import { ITEM_TYPES } from '@/lib/forms';
 import { Panel, Empty, Tag } from '@/components/ui';
 import StockTools from './stock-tools';
 import MinStockCell from './min-stock-cell';
+import ResearchLotPrice, { type ResearchLotRow } from './research-lot-price';
 import { loadItemProducts, loadProductCodes } from '@/lib/item-products';
 
 export const dynamic = 'force-dynamic';
@@ -57,6 +58,24 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
          left join device_master dm on dm.id = wo.device_master_id
         where f.qty_available > 0
         order by f.expiry_date, f.lot_no`),
+    /*
+     * 연구용 시약 로트 (0198). 재고가 아니라 위 품목 표에는 없다 - 연구용 샘플 배치가 처음 쓸 때 품목마다 하나 생기고,
+     * 써도 줄지 않는다. 여기서는 쓴 양과 단가만 본다.
+     */
+    researchLots: await db.rows<ResearchLotRow & { item_code: string; item_name: string; usage_uom: string;
+                                                  used: string; batches: number }>(
+      `select ml.id, ml.lot_no, i.code as item_code, i.name as item_name, i.usage_uom,
+              ml.unit_price::text as unit_price,
+              (select r.unit_price::text from material_lot r
+                where r.item_id = ml.item_id and not r.is_research and r.unit_price is not null
+                order by r.received_at desc limit 1) as ref_price,
+              coalesce((select sum(n.net_qty) from v_issue_net n where n.material_lot_id = ml.id), 0)::text as used,
+              (select count(distinct pr.work_order_id)::int from material_issue mi
+                 join process_record pr on pr.id = mi.process_record_id
+                where mi.material_lot_id = ml.id) as batches
+         from material_lot ml join item i on i.id = ml.item_id
+        where ml.is_research
+        order by i.code`),
     /*
      * 품목이 어느 제품에 드는가 - 구성표 · 판 원료 · 원액 원료 · 품목에 손으로 적은 쓰는 제품
      * (lib/item-products.ts, 품목 수정 창과 같은 셈). 여러 제품에 들면 탭마다 나오고, 어디에도
@@ -187,6 +206,39 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           </Panel>
         );
       })}
+
+      <Panel title="연구용 로트" note="연구용 샘플 배치만 씁니다 · 재고에서 빠지지 않습니다">
+        {d.researchLots.length === 0 ? (
+          <Empty hint="연구용 샘플 배치에서 품목의 연구용 로트를 처음 고르면 여기 생깁니다.">
+            연구용 로트가 없습니다.
+          </Empty>
+        ) : (
+          <div className="qd-table-scroll">
+            <table className="qd-table qd-table--hangul" data-grow="2">
+              <thead>
+                <tr>
+                  <th className="th">번호</th>
+                  <th className="th">품목</th>
+                  <th className="th text-right">쓴 양</th>
+                  <th className="th text-right">쓴 배치</th>
+                  <th className="th text-right">단가</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.researchLots.map((l) => (
+                  <tr key={l.id}>
+                    <td className="td font-mono">{l.lot_no}</td>
+                    <td className="td">{l.item_name}</td>
+                    <td className="td tnum text-right">{num(l.used)} {l.usage_uom}</td>
+                    <td className="td tnum text-right">{l.batches || ''}</td>
+                    <td className="td text-right"><ResearchLotPrice lot={l} readOnly={viewer} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
 
       <Panel title="완제품" note="유효기한 순">
         {finished.length === 0 ? (
