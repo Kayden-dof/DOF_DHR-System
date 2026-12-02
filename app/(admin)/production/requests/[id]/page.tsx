@@ -7,15 +7,15 @@ import { WO_STATUS_LABEL } from '@/lib/forms';
 import Denied from '@/components/denied';
 import { Panel, Empty, Tag } from '@/components/ui';
 import {
-  EditRequestForm, LinkForm, UnlinkForm, HandoverForm, CancelHandoverForm, CloseForm, PURPOSES,
+  EditRequestForm, LinkForm, UnlinkForm, HandoverForm, CancelHandoverForm, CloseForm,
   type RequestValue, type WoOpt, type LotOpt,
 } from '../request-forms';
+import { REQUEST_PURPOSE_LABEL as PURPOSE_LABEL } from '@/lib/request-ledger';
 
 /* ---------------------------------------------------------------------------
    요청 한 건 (0201). F705 1 · 2번 칸, 이어진 배치(3번 칸은 그 배치 화면), 인계, 닫기.
 --------------------------------------------------------------------------- */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PURPOSE_LABEL = Object.fromEntries(PURPOSES.map((p) => [p.code, p.label]));
 /* 대장과 같은 말 - 열린 요청은 이어진 배치나 인계가 있으면 진행 */
 const STAGE: Record<string, { label: string; tone: string }> = {
   OPEN: { label: '접수', tone: 'info' }, PROGRESS: { label: '진행', tone: 'brand' },

@@ -7,7 +7,8 @@ import { SubNav } from '../../nav';
 import { PRODUCTION_NAV } from '../../sections';
 import { PageShell, FilterBar } from '@/components/shell';
 import { Table, Th, Td, IdCell, TwoLine, ActionTh, RowLink } from '@/components/table';
-import { NewRequestForm, PURPOSES } from './request-forms';
+import { NewRequestForm } from './request-forms';
+import { REQUEST_PURPOSES as PURPOSES, REQUEST_PURPOSE_LABEL as PURPOSE_LABEL } from '@/lib/request-ledger';
 
 /* ---------------------------------------------------------------------------
    요청 대장 (0201 · 사용자 2026-12-03 «A F705 올리기»)
@@ -29,7 +30,6 @@ const STAGE: Record<string, { label: string; tone: string }> = {
   DONE: { label: '완료', tone: 'ok' },
   CANCELLED: { label: '취소', tone: 'faint' },
 };
-const PURPOSE_LABEL = Object.fromEntries(PURPOSES.map((p) => [p.code, p.label]));
 
 export default async function RequestsPage({ searchParams }: { searchParams: Search }) {
   const user = await requireUser();

@@ -9,6 +9,7 @@
 import { useActionState, useEffect, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import type { FormState } from '@/lib/forms';
+import { REQUEST_PURPOSES } from '@/lib/request-ledger';
 import { Msg } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
 import {
@@ -24,12 +25,6 @@ export interface RequestValue {
 export interface WoOpt { id: string; label: string }
 export interface LotOpt { id: string; label: string; mine: boolean }
 
-export const PURPOSES = [
-  { code: 'SALES', label: '영업/주문' },
-  { code: 'PLAN', label: '재고/생산 계획' },
-  { code: 'RND', label: '연구/개발' },
-  { code: 'OTHER', label: '기타' },
-];
 
 /** F705 1 · 2번 칸과 접수일 */
 function RequestFields({ value, today }: { value: RequestValue | null; today: string }) {
@@ -58,7 +53,7 @@ function RequestFields({ value, today }: { value: RequestValue | null; today: st
           <label className="label" htmlFor={`${uid}-pp`}>작업목적</label>
           <select id={`${uid}-pp`} name="purpose" defaultValue={value?.purpose ?? ''} className="input">
             <option value="">고르지 않음</option>
-            {PURPOSES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}
+            {REQUEST_PURPOSES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}
           </select>
         </div>
         <div>

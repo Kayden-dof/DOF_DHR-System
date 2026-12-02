@@ -79,4 +79,19 @@ export default [
   },
 },
 
+{
+  id: 'RLGS-04', expect: '통과',
+  name: '서버 화면은 use client 파일의 상수를 가져다 쓰지 않는다 - 목적 목록은 lib 에 (12-03 운영 빌드 실패 «PURPOSES.map is not a function»)',
+  async run(t) {
+    const forms = src('app/(admin)/production/requests/request-forms.tsx');
+    t.ok(!/^export const /m.test(forms), 'use client 파일은 상수를 내보내지 않는다');
+    t.ok(src('lib/request-ledger.ts').includes('export const REQUEST_PURPOSES'), '목적 목록은 lib/request-ledger.ts');
+    for (const f of ['app/(admin)/production/requests/page.tsx', 'app/(admin)/production/requests/[id]/page.tsx']) {
+      const p = src(f);
+      const fromForms = p.split('\n').some((l) => l.includes('PURPOSES') && l.includes('request-forms'));
+      t.ok(!fromForms && p.includes("from '@/lib/request-ledger'"), `${f} 는 목적 목록을 lib 에서 읽는다`);
+    }
+  },
+},
+
 ];
