@@ -56,6 +56,8 @@ export interface ItemRow {
   off_bom_basis?: string | null;
   off_bom_per?: string | null;
   off_bom_round?: boolean;
+  /** 이 공정을 마감할 때 구성표 밖 사용량만큼 재고에서 뺀다 (0200). 비면 소요 · 알림에만 센다 */
+  use_op_code?: string | null;
   /** 라벨 출력 (0186) - 출력하는 공정 코드 · 1장에 풀리는 리본 mm */
   print_op_code?: string | null;
   ribbon_mm?: string | null;
@@ -324,7 +326,12 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
         <td className="td font-mono font-semibold">{it.code}</td>
         <td className="td">
           {it.name}
-          {offBomLabel(it) && <div className="text-xs text-faint">구성표 밖 · {offBomLabel(it)}</div>}
+          {offBomLabel(it) && (
+            <div className="text-xs text-faint">
+              구성표 밖 · {offBomLabel(it)}
+              {it.use_op_code && <> · <span className="font-mono">{it.use_op_code}</span> 마감 때 재고에서 뺌</>}
+            </div>
+          )}
           {it.print_op_code && (
             <div className="text-xs text-faint">
               라벨 출력 · <span className="font-mono">{it.print_op_code}</span>
