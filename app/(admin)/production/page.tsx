@@ -10,7 +10,7 @@ import { PageShell, FilterBar } from '@/components/shell';
 import { Table, Th, Td, IdCell, TwoLine, ActionTh, RowLink } from '@/components/table';
 import { fixAt } from '@/lib/unblock';
 import IssueForm, {
-  type DmOpt, type RawLotOpt, type UserOpt, type FinOpt, type OrderLineOpt, type FromPlan,
+  type DmOpt, type RawLotOpt, type UserOpt, type FinOpt, type OrderLineOpt, type FromPlan, type FromRequest,
 } from './issue-form';
 
 export const dynamic = 'force-dynamic';
@@ -41,7 +41,7 @@ interface WoRow {
  * 있는 배치다. 현황 숫자 띠가 세는 것과 같은 잣대로 거른다 (UI/UX 검수 2026-11-11) -
  * 전에는 숫자를 눌러도 거르지 않은 목록이 열려 그 숫자가 무엇인지 다시 찾아야 했다.
  */
-type Search = Promise<{ status?: string; due?: string; q?: string; plan?: string }>;
+type Search = Promise<{ status?: string; due?: string; q?: string; plan?: string; request?: string; purpose?: string }>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -188,6 +188,12 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
           and (bp.work_order_id is null
                or exists (select 1 from work_order w where w.id = bp.work_order_id and w.status = 'CANCELLED'))`,
       [sp.plan]),
+    /* 요청 대장에서 «연구용 · 정식 배치 발행» 으로 왔으면 그 요청 (0201). 열린 요청만 */
+    fromRequest: readOnly || !sp.request || !UUID.test(sp.request) ? null : await db.one<FromRequest>(
+      `select id::text, request_no, btrim(coalesce(request_dept, '') || ' ' || coalesce(requester, '')) as who,
+              case when $2 = 'RND' then 'RND' else 'STD' end as purpose
+         from request_ledger where id = $1::uuid and status = 'OPEN'`,
+      [sp.request, sp.purpose ?? '']),
     finished: await db.rows<FinOpt>(
       `select id, code, name from item where type = 'FIN' and is_active order by code`),
     today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
@@ -238,7 +244,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
       </>}
       action={readOnly ? null : (<IssueForm masters={d.masters} rawLots={d.rawLots} finished={d.finished}
                          users={d.users} today={d.today ?? ''} fixes={fixes} me={user.id}
-                         orderLines={d.orderLines} fromPlan={d.fromPlan} />)}
+                         orderLines={d.orderLines} fromPlan={d.fromPlan} fromRequest={d.fromRequest} />)}
       nav={<SubNav items={PRODUCTION_NAV} />}
     >
       {/*

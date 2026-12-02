@@ -6,17 +6,21 @@
    종이 작업요청 및 지시서의 1 · 2 · 3 을 그 칸 차례대로 옮겨 적는다. 서명과
    수신확인은 종이에 한다. 처음 열 때는 시스템이 아는 제품명을 첫 줄에 미리 둔다.
 --------------------------------------------------------------------------- */
+import Link from 'next/link';
 import { useActionState, useId, useState } from 'react';
 import type { FormState } from '@/lib/forms';
 import { Msg } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
 import { saveWorkRequest } from './request-actions';
+import { linkWorkOrder } from '../requests/actions';
 
 export interface ReqValue {
   request_dept: string | null; requester: string | null;
   purpose: string | null; purpose_note: string | null; urgent: boolean;
   lines: { product?: string; model?: string; qty?: string; due?: string; note?: string }[];
   notes: string | null; complete_by: string | null; instruction: string | null;
+  /** 이어진 요청 (0201 요청 대장). 없으면 저장할 때 새 요청을 만들어 잇는다 */
+  request_id?: string | null; request_no?: string | null;
 }
 
 const PURPOSES = [
@@ -44,9 +48,13 @@ export default function WorkRequestForm({ woId, woNo, value, productName }: {
       <button type="button" onClick={() => setOpen(true)} className="btn-quiet">
         {value ? '작업요청 고치기' : '작업요청 옮겨 적기'}
       </button>
+      {value?.request_id && (
+        <Link href={`/production/requests/${value.request_id}`} className="btn-quiet font-mono">{value.request_no}</Link>
+      )}
       <Dialog open={open} onClose={() => setOpen(false)} wide
               title="작업요청 옮겨 적기"
-              note={<>F705-01 작업요청 및 지시서 · 지시서 <span className="font-mono">{woNo}</span></>}>
+              note={<>F705-01 작업요청 및 지시서 · 지시서 <span className="font-mono">{woNo}</span>
+                    {value?.request_no ? <> · 요청 <span className="font-mono">{value.request_no}</span></> : null}</>}>
         <form action={action} className="space-y-4">
           <input type="hidden" name="work_order_id" value={woId} />
           <input type="hidden" name="purpose" value={purpose} />
@@ -55,6 +63,9 @@ export default function WorkRequestForm({ woId, woNo, value, productName }: {
           <p className="text-xs leading-relaxed text-muted">
             종이 작업요청 및 지시서에 요청자가 적은 것을 그대로 옮겨 적습니다. 작업 지시서 인쇄 첫 장에
             파란 글씨로 나갑니다. 서명 · 수신확인은 종이에 합니다. 고친 사실은 감사추적에 남습니다.
+            {value?.request_no
+              ? <> 요청부서 · 요청자 · 목적 · 품목 · 특이사항은 요청 {value.request_no} 에 적혀, 그 요청에 이어진 다른 지시서에도 같이 나갑니다.</>
+              : <> 저장하면 요청 대장에 새 요청으로 올라가고 이 지시에 이어집니다.</>}
           </p>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -147,6 +158,40 @@ export default function WorkRequestForm({ woId, woNo, value, productName }: {
           <button type="submit" disabled={pending} className="btn-primary">
             {pending ? '저장하는 중' : '저장'}
           </button>
+        </form>
+      </Dialog>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+   이 지시를 열린 요청에 잇기 (0201 요청 대장). 이으면 작업 지시서 첫 장에 그 요청이 나간다.
+--------------------------------------------------------------------------- */
+export function LinkRequestForm({ woId, options }: { woId: string; options: { id: string; label: string }[] }) {
+  const uid = useId();
+  const [state, action, pending] = useActionState<FormState, FormData>(linkWorkOrder, {});
+  const { open, setOpen } = useDialog(state);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="btn-quiet">요청 잇기</button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="요청 잇기">
+        <form action={action} className="space-y-4">
+          <input type="hidden" name="work_order_id" value={woId} />
+          <div>
+            <label className="label" htmlFor={`${uid}-req`}>열린 요청</label>
+            <select id={`${uid}-req`} name="id" required className="input">
+              <option value="">요청을 고르십시오</option>
+              {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              이으면 작업 지시서 첫 장에 그 요청이 나갑니다. 새 요청이면 «작업요청 옮겨 적기» 로 적습니다.
+            </p>
+          </div>
+          <Msg state={state} />
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="submit" disabled={pending} className="btn-primary flex-1">{pending ? '잇는 중' : '요청에 잇는다'}</button>
+          </div>
         </form>
       </Dialog>
     </>

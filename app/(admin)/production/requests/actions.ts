@@ -1,0 +1,172 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { withActor, dbMessage } from '@/lib/db';
+import { requireUser, hasRole } from '@/lib/session';
+import type { FormState } from '@/lib/forms';
+
+/* ---------------------------------------------------------------------------
+   요청 대장 (0201 · 사용자 2026-12-03 «A F705 올리기»)
+
+   종이 F705 작업요청서를 작업 지시 없이 먼저 옮겨 적고, 그 요청에 배치를 잇고, 만든 샘플을 넘긴 것(인계)을
+   남긴다. 번호 · 닫힌 요청 · 인계 수량 · 취소 사유는 DB 가 본다. 생산관리자 · 시스템관리자만 쓴다.
+--------------------------------------------------------------------------- */
+const PURPOSES = new Set(['SALES', 'PLAN', 'RND', 'OTHER']);
+const txt = (v: FormDataEntryValue | null) => String(v ?? '').trim() || null;
+
+async function mgr() {
+  const me = await requireUser();
+  if (!hasRole(me, 'SYS_ADMIN', 'PROD_MGR')) throw new Error('생산관리자 또는 시스템관리자만 요청 대장을 고칠 수 있습니다');
+  return me;
+}
+
+const bump = (id?: string) => {
+  revalidatePath('/production/requests');
+  if (id) revalidatePath(`/production/requests/${id}`);
+};
+
+/** F705 1 · 2번 칸 - 요청부서 · 요청자 · 목적 · 긴급 · 품목 다섯 줄 · 특이사항 */
+function head(form: FormData) {
+  const purpose = txt(form.get('purpose'));
+  if (purpose && !PURPOSES.has(purpose)) throw new Error('작업목적이 올바르지 않습니다');
+  const lines = [0, 1, 2, 3, 4].map((i) => ({
+    product: txt(form.get(`product_${i}`)) ?? undefined,
+    model: txt(form.get(`model_${i}`)) ?? undefined,
+    qty: txt(form.get(`qty_${i}`)) ?? undefined,
+    due: txt(form.get(`due_${i}`)) ?? undefined,
+    note: txt(form.get(`note_${i}`)) ?? undefined,
+  })).filter((l) => Object.values(l).some(Boolean));
+  return [txt(form.get('request_dept')), txt(form.get('requester')), purpose,
+          purpose === 'OTHER' ? txt(form.get('purpose_note')) : null,
+          form.get('urgent') === '1', JSON.stringify(lines), txt(form.get('notes'))] as const;
+}
+
+export async function createRequest(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const on = txt(form.get('received_on'));
+    const r = await withActor(me.id, (db) =>
+      db.one<{ id: string; request_no: string }>(
+        `insert into request_ledger (received_on, request_dept, requester, purpose, purpose_note, urgent, lines, notes)
+         values (coalesce($1::date, (timezone('Asia/Seoul', now()))::date), $2,$3,$4,$5,$6,$7::jsonb,$8)
+         returning id, request_no`, [on, ...head(form)]));
+    bump();
+    return { ok: true, message: `요청 ${r!.request_no}를 등록했습니다.`, href: `/production/requests/${r!.id}` };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
+export async function updateRequest(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const id = String(form.get('id') ?? '');
+    await withActor(me.id, (db) =>
+      db.rows(
+        `update request_ledger
+            set received_on = coalesce($2::date, received_on), request_dept = $3, requester = $4, purpose = $5,
+                purpose_note = $6, urgent = $7, lines = $8::jsonb, notes = $9
+          where id = $1`, [id, txt(form.get('received_on')), ...head(form)]),
+      { reason: '요청 고치기 (F705-01)' });
+    bump(id);
+    return { ok: true, message: '요청을 고쳤습니다.' };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
+/** 이미 낸 배치를 이 요청에 잇는다. 한 지시에 요청 하나 - 다른 요청에 이어져 있으면 DB 가 거부한다 */
+export async function linkWorkOrder(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const id = String(form.get('id') ?? '');
+    const wo = String(form.get('work_order_id') ?? '');
+    if (!wo) return { error: '이을 배치를 고르십시오' };
+    const batch = await withActor(me.id, async (db) => {
+      await db.rows(`insert into request_ledger_wo (request_id, work_order_id) values ($1,$2)`, [id, wo]);
+      return db.val<string>(`select batch_no from work_order where id = $1`, [wo]);
+    });
+    bump(id);
+    revalidatePath(`/production/${wo}`);
+    return { ok: true, message: `배치 ${batch ?? ''}를 이었습니다. 그 작업 지시서 첫 장에 이 요청이 나갑니다.` };
+  } catch (e) {
+    const m = dbMessage(e);
+    return { error: /request_ledger_wo_one|중복|duplicate/i.test(m) ? '그 배치는 이미 다른 요청에 이어져 있습니다' : m };
+  }
+}
+
+export async function unlinkWorkOrder(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const id = String(form.get('id') ?? '');
+    const link = String(form.get('link_id') ?? '');
+    const why = txt(form.get('reason'));
+    if (!why) return { error: '이음을 푸는 사유를 적으십시오' };
+    await withActor(me.id, (db) =>
+      db.rows(`update request_ledger_wo set unlinked_at = now(), unlink_reason = $2 where id = $1 and request_id = $3`,
+        [link, why, id]), { reason: why });
+    bump(id);
+    return { ok: true, message: '이음을 풀었습니다. 그 작업 지시서 첫 장에서 이 요청이 빠집니다.' };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
+export async function addHandover(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const id = String(form.get('id') ?? '');
+    const lot = String(form.get('product_lot_id') ?? '');
+    const qty = Number(form.get('qty') ?? 0);
+    if (!lot) return { error: '인계할 로트를 고르십시오' };
+    if (!Number.isInteger(qty) || qty < 1) return { error: '수량은 1 이상의 정수로 적으십시오' };
+    const lotNo = await withActor(me.id, async (db) => {
+      await db.rows(
+        `insert into request_handover (request_id, product_lot_id, qty, handed_on, receiver, note)
+         values ($1,$2,$3, coalesce($4::date, (timezone('Asia/Seoul', now()))::date), $5, $6)`,
+        [id, lot, qty, txt(form.get('handed_on')), txt(form.get('receiver')) ?? '', txt(form.get('note'))]);
+      return db.val<string>(`select lot_no from product_lot where id = $1`, [lot]);
+    });
+    bump(id);
+    revalidatePath('/material/stock');
+    return { ok: true, message: `${lotNo ?? ''} ${qty}개를 인계했습니다. 그 로트의 남은 수량이 줄었습니다.` };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
+export async function cancelHandover(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const id = String(form.get('id') ?? '');
+    const h = String(form.get('handover_id') ?? '');
+    const why = txt(form.get('reason'));
+    if (!why) return { error: '인계를 취소하는 사유를 적으십시오' };
+    await withActor(me.id, (db) =>
+      db.rows(`update request_handover set cancelled_at = now(), cancel_reason = $2 where id = $1 and request_id = $3`,
+        [h, why, id]), { reason: why });
+    bump(id);
+    revalidatePath('/material/stock');
+    return { ok: true, message: '인계를 취소했습니다. 그 로트의 남은 수량이 돌아왔습니다.' };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
+/** 요청 닫기(DONE · 사유는 적어도 그만) · 취소(CANCELLED · 사유 필수). 닫힌 요청은 다시 열지 않는다 */
+export async function closeRequest(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const id = String(form.get('id') ?? '');
+    const status = String(form.get('status') ?? '');
+    if (status !== 'DONE' && status !== 'CANCELLED') return { error: '닫는 방식이 올바르지 않습니다' };
+    const why = txt(form.get('reason'));
+    await withActor(me.id, (db) =>
+      db.rows(`update request_ledger set status = $2, closed_reason = $3 where id = $1`, [id, status, why]),
+      { reason: why ?? (status === 'DONE' ? '요청 완료' : '요청 취소') });
+    bump(id);
+    return { ok: true, message: status === 'DONE' ? '요청을 완료로 닫았습니다.' : '요청을 취소했습니다.' };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}

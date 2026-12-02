@@ -10,7 +10,7 @@ import { KIND_LABEL, viewHref } from '@/lib/print';
 import Denied from '@/components/denied';
 import { ChangeNote } from '@/components/change-note';
 import { Panel, Empty, Tag, Field } from '@/components/ui';
-import WorkRequestForm, { type ReqValue } from './request-form';
+import WorkRequestForm, { LinkRequestForm, type ReqValue } from './request-form';
 import { OrderLinks, type OrderLinkRow } from './order-links';
 import {
   CutForm, LotStatusForm, LotDeleteForm, CancelForm, WoNoForm, ForceReasonForm, FinishForm, RetrieveForm, EndForWorkerForm, DayPrintLink,
@@ -277,10 +277,15 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
        * 이상이 없으면 빈 배열이고, 그때는 아무것도 그리지 않는다.
        */
       /* 옮겨 적은 작업요청 (F705-01 · 0136). 작업 지시서 인쇄 첫 장이 이 값을 쓴다 */
+      /* 이을 수 있는 열린 요청 (0201) - 이 지시에 요청이 없을 때 «요청 잇기» */
+      openRequests: await db.rows<{ id: string; label: string }>(
+        `select id::text as id, concat(request_no, ' · ', coalesce(request_dept, ''), ' ', coalesce(requester, '')) as label
+           from request_ledger where status = 'OPEN' order by received_on desc, request_no desc limit 100`),
+      /* 이어진 요청의 F705 (0201 요청 대장) - 번호를 누르면 그 요청으로 간다 */
       request: await db.one<ReqValue>(
         `select request_dept, requester, purpose, purpose_note, urgent, lines, notes,
-                complete_by::text as complete_by, instruction
-           from work_request where work_order_id = $1`, [id]),
+                complete_by::text as complete_by, instruction, request_id::text as request_id, request_no
+           from v_work_request where work_order_id = $1`, [id]),
       review: await db.rows<{ kind: string; detail: string; day_no: number | null; ref: string }>(
         `select kind, detail, day_no, ref from review_flags($1)`, [id]),
       prints: await db.rows<PrintRow>(
@@ -413,6 +418,9 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           {!readOnly && (
             <WorkRequestForm woId={wo.id} woNo={wo.wo_no} value={d.request ?? null}
                              productName={wo.product_name ?? wo.item_name} />
+          )}
+          {!readOnly && !d.request && d.openRequests.length > 0 && (
+            <LinkRequestForm woId={wo.id} options={d.openRequests} />
           )}
           {active && !readOnly && (
             <FinishForm id={wo.id} batchNo={wo.batch_no}

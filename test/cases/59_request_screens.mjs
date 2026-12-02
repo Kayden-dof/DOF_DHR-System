@@ -1,0 +1,82 @@
+// =============================================================================
+// 59_request_screens.mjs - 요청 대장 화면 (0201)
+// 근거: 58_request_ledger 와 같다 (사용자 2026-12-01 · 12-03). 규칙은 DB 가 보고(58), 여기서는 지시서 첫 장 · 발행 폼 ·
+//       배치 화면 · 요청 화면이 요청 대장을 읽고 쓰는지 원본을 읽어 본다 (선례 54 · 57).
+// =============================================================================
+
+import { readFileSync } from 'node:fs';
+
+const src = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+
+export default [
+
+{
+  id: 'RLGS-01', expect: '통과',
+  name: '지시서 첫 장은 v_work_request 를 같은 칸 · 차례로 읽고, 발행 폼 · 발행이 요청에 잇고, 배치 화면 F705 가 요청 대장으로 간다',
+  async run(t) {
+    const print = src('app/print/work-order/[id]/page.tsx');
+    t.ok(/select request_dept, requester, purpose, purpose_note, urgent, lines, notes,\s+complete_by::text as complete_by, instruction\s+from v_work_request where work_order_id = \$1/.test(print),
+      '지시서 payload req 는 v_work_request 에서 같은 칸 · 차례');
+    t.ok(!/from work_request\b/.test(print), '옛 work_request 를 읽지 않는다');
+
+    const act = src('app/(admin)/production/actions.ts');
+    t.ok(/insert into request_ledger_wo \(request_id, work_order_id\)/.test(act), '요청에서 발행하면 잇는다');
+    const form = src('app/(admin)/production/issue-form.tsx');
+    t.ok(form.includes('name="request_id"') && form.includes('fromRequest'), '발행 폼이 요청을 싣는다');
+    t.ok(/sp\.request/.test(src('app/(admin)/production/page.tsx')), '작업 지시 화면이 ?request= 로 발행 폼을 연다');
+
+    const page = src('app/(admin)/production/[id]/page.tsx');
+    t.ok(/from v_work_request where work_order_id = \$1/.test(page), '배치 화면은 이어진 요청을 읽는다');
+    t.ok(src('app/(admin)/production/[id]/request-form.tsx').includes('/production/requests/'),
+      '배치 화면 작업요청 칸에서 그 요청으로 간다');
+    const ra = src('app/(admin)/production/[id]/request-actions.ts');
+    t.ok(ra.includes('insert into request_ledger') && ra.includes('request_ledger_wo') && ra.includes('is distinct from'),
+      'F705 저장은 요청 대장으로 (없으면 새 요청 + 이음, 있으면 바뀐 칸만)');
+  },
+},
+
+{
+  id: 'RLGS-02', expect: '통과',
+  name: '생산 › 요청: 대장(목적 · 상태 · 검색) · 한 건(발행 · 잇기 · 인계 · 닫기 · 취소) · 고정 안내 · 인쇄 지시서 경고 · 메뉴',
+  async run(t) {
+    const list = src('app/(admin)/production/requests/page.tsx');
+    for (const w of ['request_no', 'received_on', 'request_dept', 'requester', 'purpose', 'request_ledger_wo', 'request_handover']) {
+      t.ok(list.includes(w), `대장 질의에 ${w}`);
+    }
+    t.ok(/sp\.purpose/.test(list) && /sp\.status/.test(list) && /sp\.q/.test(list), '목적 · 상태 · 검색 거르기');
+
+    const one = src('app/(admin)/production/requests/[id]/page.tsx');
+    t.ok(one.includes('purpose=RND') && one.includes('purpose=STD'), '연구용 · 정식 배치 발행 (발행 폼을 요청 값으로 연다)');
+    t.ok(/order by mine desc/.test(one), '인계 로트는 이어진 배치 것이 먼저');
+    t.ok(/record_print[\s\S]{0,300}WORK_ORDER/.test(one), '이어진 지시 중 인쇄한 지시서를 센다');
+
+    const forms = src('app/(admin)/production/requests/request-forms.tsx');
+    for (const w of ['배치 잇기', '인계 더하기', '요청 닫기', '요청 취소',
+                     '인계하면 그 로트의 남은 수량이 줄어듭니다', '취소한 요청은 다시 열 수 없습니다', '첫 장이 바뀝니다']) {
+      t.ok(forms.includes(w), `요청 화면 «${w}»`);
+    }
+    const act = src('app/(admin)/production/requests/actions.ts');
+    for (const f of ['createRequest', 'updateRequest', 'linkWorkOrder', 'unlinkWorkOrder', 'addHandover', 'cancelHandover', 'closeRequest']) {
+      t.ok(new RegExp(`export async function ${f}\\(`).test(act), `액션 ${f}`);
+    }
+    t.ok(/href: '\/production\/requests', label: '요청'/.test(src('app/(admin)/sections.ts')), '생산 메뉴 «요청»');
+    t.ok(/request_handover:\s+'인계'/.test(src('lib/forms.ts')), '감사추적 이름표');
+  },
+},
+
+{
+  id: 'RLGS-03', expect: '통과',
+  name: '추적 보고서에 «인계» 칸 · 배치 화면에서 열린 요청에 잇기 · 요청 화면 상태는 대장과 같은 말 (최종 검토)',
+  async run(t) {
+    const tr = src('app/print/trace/page.tsx');
+    t.ok(tr.includes('from request_handover') && tr.includes('<Title>인계</Title>'), '추적 보고서 인계 칸');
+    const rf = src('app/(admin)/production/[id]/request-form.tsx');
+    t.ok(rf.includes('export function LinkRequestForm(') && rf.includes('linkWorkOrder'), '배치 화면 «요청 잇기» 폼');
+    const bp = src('app/(admin)/production/[id]/page.tsx');
+    t.ok(bp.includes('LinkRequestForm') && /from request_ledger where status = 'OPEN'/.test(bp), '배치 화면이 열린 요청을 고르게 한다');
+    const one = src('app/(admin)/production/requests/[id]/page.tsx');
+    t.ok(!one.includes('열림') && one.includes('접수') && one.includes('진행'), '요청 화면 상태는 접수 · 진행 · 완료 · 취소');
+  },
+},
+
+];

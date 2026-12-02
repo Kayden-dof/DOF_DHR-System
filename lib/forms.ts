@@ -171,6 +171,9 @@ export const TABLE_LABEL: Record<string, string> = {
   work_calendar:        '근무 달력',
   work_order_so_line:   '지시 · 주문 줄 이음',
   work_request:         '작업 요청',
+  request_ledger:       '요청 대장',
+  request_ledger_wo:    '요청 · 지시 이음',
+  request_handover:     '인계',
 };
 
 export const tableLabel = (name: string) => TABLE_LABEL[name] ?? name;

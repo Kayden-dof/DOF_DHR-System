@@ -34,24 +34,45 @@ export async function saveWorkRequest(_p: FormState, form: FormData): Promise<Fo
       note: txt(form.get(`note_${i}`)) ?? undefined,
     })).filter((l) => Object.values(l).some(Boolean));
 
-    await withActor(me.id, (db) =>
-      db.rows(
-        `insert into work_request (work_order_id, request_dept, requester, purpose, purpose_note,
-                                   urgent, lines, notes, complete_by, instruction, registered_by)
-         values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9::date,$10, current_user_id())
-         on conflict (work_order_id) do update set
-           request_dept = excluded.request_dept, requester = excluded.requester,
-           purpose = excluded.purpose, purpose_note = excluded.purpose_note,
-           urgent = excluded.urgent, lines = excluded.lines, notes = excluded.notes,
-           complete_by = excluded.complete_by, instruction = excluded.instruction`,
-        [id, txt(form.get('request_dept')), txt(form.get('requester')), purpose,
-         purpose === 'OTHER' ? txt(form.get('purpose_note')) : null,
-         form.get('urgent') === '1', JSON.stringify(lines), txt(form.get('notes')),
-         txt(form.get('complete_by')), txt(form.get('instruction'))]),
-      { reason: '작업요청 옮겨 적기 (F705-01)' });
+    /*
+     * 요청 대장 (0201). 1 · 2번 칸은 요청에, 3번 칸(완료예정일 · 지시사항)은 이 지시의 이음에 둔다.
+     * 이어진 요청이 없으면 새 요청을 만들어 잇는다. 있으면 바뀐 칸만 고친다 - 3번 칸만 고칠 때 닫힌 요청을 건드리지 않게.
+     */
+    const head = [txt(form.get('request_dept')), txt(form.get('requester')), purpose,
+                  purpose === 'OTHER' ? txt(form.get('purpose_note')) : null,
+                  form.get('urgent') === '1', JSON.stringify(lines), txt(form.get('notes'))];
+    const third = [txt(form.get('complete_by')), txt(form.get('instruction'))];
+    const no = await withActor(me.id, async (db) => {
+      const cur = await db.one<{ link_id: string; request_id: string; request_no: string }>(
+        `select x.id as link_id, x.request_id, r.request_no
+           from request_ledger_wo x join request_ledger r on r.id = x.request_id
+          where x.work_order_id = $1 and x.unlinked_at is null`, [id]);
+      if (!cur) {
+        const req = await db.one<{ id: string; request_no: string }>(
+          `insert into request_ledger (request_dept, requester, purpose, purpose_note, urgent, lines, notes)
+           values ($1,$2,$3,$4,$5,$6::jsonb,$7) returning id, request_no`, head);
+        await db.rows(
+          `insert into request_ledger_wo (request_id, work_order_id, complete_by, instruction)
+           values ($1,$2,$3::date,$4)`, [req!.id, id, ...third]);
+        return req!.request_no;
+      }
+      await db.rows(
+        `update request_ledger
+            set request_dept = $2, requester = $3, purpose = $4, purpose_note = $5, urgent = $6, lines = $7::jsonb, notes = $8
+          where id = $1
+            and (request_dept, requester, purpose, purpose_note, urgent, lines, notes)
+                is distinct from ($2::text, $3::text, $4::text, $5::text, $6::boolean, $7::jsonb, $8::text)`,
+        [cur.request_id, ...head]);
+      await db.rows(
+        `update request_ledger_wo set complete_by = $2::date, instruction = $3
+          where id = $1 and (complete_by, instruction) is distinct from ($2::date, $3::text)`,
+        [cur.link_id, ...third]);
+      return cur.request_no;
+    }, { reason: '작업요청 옮겨 적기 (F705-01)' });
 
     revalidatePath(`/production/${id}`);
-    return { ok: true, message: '작업요청을 옮겨 적었습니다. 작업 지시서 인쇄 첫 장에 나갑니다.' };
+    revalidatePath('/production/requests');
+    return { ok: true, message: `작업요청 ${no}에 적었습니다. 작업 지시서 인쇄 첫 장에 나갑니다.` };
   } catch (e) {
     return { error: dbMessage(e) };
   }

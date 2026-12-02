@@ -185,8 +185,15 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
          join customer c on c.id = o.customer_id
         where w.work_order_id = $1::uuid and w.unlinked_at is null`, [head.wo_id]);
 
+    /* 요청 대장의 인계 (0201) - 출고가 아니라 품질 · 연구개발에 넘긴 샘플. 남은 수량이 준 까닭을 같이 보인다 */
+    const hands = await db.rows<{ handed_on: string; request_no: string; request_dept: string | null; receiver: string; qty: number }>(
+      `select h.handed_on::text as handed_on, r.request_no, r.request_dept, h.receiver, h.qty
+         from request_handover h join request_ledger r on r.id = h.request_id
+        where h.product_lot_id = $1::uuid and h.cancelled_at is null
+        order by h.handed_on, h.registered_at`, [id]);
+
     const printedAt = await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD HH24:MI')`);
-    return { hits, byBatch, head, inputs, ops, steril, skip, nc, ships, orders, printedAt };
+    return { hits, byBatch, head, inputs, ops, steril, skip, nc, ships, hands, orders, printedAt };
   });
 
   /* --- 찾지 못함 · 여럿 ------------------------------------------------------ */
@@ -220,12 +227,13 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
     );
   }
 
-  const { head: h, inputs, ops, steril, skip, nc, ships, orders, printedAt } = d;
+  const { head: h, inputs, ops, steril, skip, nc, ships, hands, orders, printedAt } = d;
   const hit = d.hits[0];
   const cost = h.lot_cost == null ? null : Number(h.lot_cost);
   const unitCost = cost != null && h.qty_produced > 0 ? cost / h.qty_produced : null;
   const price = ships.find((s) => s.unit_price != null)?.unit_price;
   const shipped = ships.reduce((a, s) => a + s.qty, 0);
+  const handed = hands.reduce((a, x) => a + x.qty, 0);
   /* 개체 범위 없이 통째로 나간 로트는 find_unit 이 개체를 «재고» 로 본다. 남은 수량이 0 이고 출고가 있으면 나간 것이다 */
   const standing = hit.seq == null ? null
     : hit.standing === '재고' && h.qty_available === 0 && ships.length > 0 ? '출고됨' : hit.standing;
@@ -256,7 +264,7 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
             <Kv k="제품표준서">{h.product_code ?? h.item_code}{h.dmr_revision ? ` · ${h.dmr_revision}` : ''}</Kv>
             <Kv k="지시 발행">{day(h.issued_on)}{h.prod_name ? ` · ${h.prod_name}` : ''}</Kv>
             <Kv k="제조일 · 유효기한">{day(h.manufactured_on)} · {day(h.expiry_date)}</Kv>
-            <Kv k="수량">생산 {num(h.qty_produced)} · 시료 {num(h.qty_sample)} · 출고 {num(shipped)} · 남음 {num(h.qty_available)}</Kv>
+            <Kv k="수량">생산 {num(h.qty_produced)} · 시료 {num(h.qty_sample)} · 출고 {num(shipped)}{handed > 0 ? ` · 인계 ${num(handed)}` : ''} · 남음 {num(h.qty_available)}</Kv>
             <Kv k="수주">{orders ?? '-'}</Kv>
           </Block>
           <Block title="원재료">
@@ -359,6 +367,26 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
               ))}
             </tbody>
           </table>
+        )}
+
+        {hands.length > 0 && (
+          <>
+            <Title>인계</Title>
+            <table className="print-table w-full">
+              <thead><tr><th className="w-[12%]">인계일</th><th className="w-[18%]">요청</th><th className="w-[30%]">요청부서 · 받은 사람</th><th className="w-[10%] text-right">수량</th><th /></tr></thead>
+              <tbody>
+                {hands.map((x, i) => (
+                  <tr key={i}>
+                    <td className="tnum">{day(x.handed_on)}</td>
+                    <td className="font-mono">{x.request_no}</td>
+                    <td>{x.request_dept ? `${x.request_dept} · ` : ''}{x.receiver}</td>
+                    <td className="text-right tnum">{num(x.qty)}</td>
+                    <td />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         )}
 
         <footer className="mt-3 flex justify-between border-t border-black pt-1 text-[9px]">

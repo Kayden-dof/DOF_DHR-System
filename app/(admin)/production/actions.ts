@@ -173,7 +173,15 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
         if (!planLabel) throw new Error('이 배치 계획에는 이미 다른 작업 지시가 이어져 있습니다. 일정 화면을 새로 고치십시오');
       }
 
-      return { id: row!.id, woNo, batchNo, planned: units, lines: lines.length, planLabel, rnd };
+      /* 요청 대장에서 냈으면 그 요청에 잇는다 (0201). 닫힌 요청이면 DB 가 거부하고 발행도 되돌린다 */
+      const requestId = String(form.get('request_id') ?? '').trim();
+      let requestNo: string | null = null;
+      if (requestId) {
+        await db.rows(`insert into request_ledger_wo (request_id, work_order_id) values ($1::uuid, $2)`, [requestId, row!.id]);
+        requestNo = (await db.val<string>(`select request_no from request_ledger where id = $1::uuid`, [requestId])) ?? null;
+      }
+
+      return { id: row!.id, woNo, batchNo, planned: units, lines: lines.length, planLabel, rnd, requestNo };
     });
 
     bump(out.id);
@@ -184,6 +192,7 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
         (out.planned ? `예정 ${out.planned}개. ` : '') +
         (out.lines ? `주문 줄 ${out.lines}개에 걸었습니다. ` : '') +
         (out.planLabel ? `배치 계획 ${out.planLabel}에 이었습니다. ` : '') +
+        (out.requestNo ? `요청 ${out.requestNo}에 이었습니다. ` : '') +
         '작업 지시서를 인쇄해 현장에 내리십시오.',
       /*
        * 발행 뒤 인쇄로 가는 길 (UI/UX 검수 2026-11-11). 전에는 «인쇄해 내리십시오»

@@ -17,6 +17,7 @@ export const PRODUCTION_NAV: NavItem[] = [
   { href: '/production/overview', label: '개요' },
   { href: '/production', label: '작업 지시' },
   { href: '/production/plan', label: '일정' },
+  { href: '/production/requests', label: '요청' },
   { href: '/production/setup', label: '제품' },
 ];
 

@@ -47,6 +47,8 @@ export interface OrderLineOpt { id: string; label: string; dm_ids: string[] }
 export interface FromPlan {
   id: string; label: string; dm: string; sheets: number | null; units: number | null; line: string | null;
 }
+/** 요청 대장에서 열었을 때 그 요청 (0201). 발행하면 이 지시가 그 요청에 이어진다. purpose 는 고른 단추(연구용 · 정식) */
+export interface FromRequest { id: string; request_no: string; who: string; purpose: 'STD' | 'RND' }
 
 /* ---------------------------------------------------------------------------
    작업 지시 발행
@@ -55,7 +57,9 @@ export interface FromPlan {
    장입 장수를 넣으면 자재 구성표로 소요량을 미리 계산해 보여 준다. 이 값이
    작업 지시서에 인쇄된다. 경고는 표시만 하고 발행을 막지 않는다 (§2).
 --------------------------------------------------------------------------- */
-export default function IssueForm({ masters, rawLots, finished, users, today, fixes, me, orderLines = [], fromPlan = null }: {
+export default function IssueForm({ masters, rawLots, finished, users, today, fixes, me, orderLines = [], fromPlan = null, fromRequest = null }: {
+  /** 요청 대장에서 열었으면 그 요청 (0201) */
+  fromRequest?: FromRequest | null;
   masters: DmOpt[]; rawLots: RawLotOpt[]; finished: FinOpt[];
   /** 배치 계획에서 열었으면 그 계획 - 값을 채워 펼친 채로 연다 */
   fromPlan?: FromPlan | null;
@@ -71,7 +75,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
   const uid = useId();
 
   const [state, action, pending] = useActionState<FormState, FormData>(issueWorkOrder, {});
-  const [open, setOpen] = useState(!!fromPlan);
+  const [open, setOpen] = useState(!!fromPlan || !!fromRequest);
   /*
    * null 은 «아직 손대지 않음», '' 는 «선택하십시오 를 고름» 이다 (UI/UX 검수
    * 2026-11-11). 둘을 가르지 않으면 사람이 비운 칸에 처음 값이 다시 들어선다.
@@ -114,7 +118,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
    * 용도 (0197 · 사용자 2026-12-01). 연구용 샘플은 끝 공정을 고르고(기본 재단 공정) 주문 줄에 걸지 않는다.
    * 주문 줄에 이어진 계획에서 열었으면 연구용으로 낼 수 없다 - DB 가 거부한다.
    */
-  const [purpose, setPurpose] = useState<'STD' | 'RND'>('STD');
+  const [purpose, setPurpose] = useState<'STD' | 'RND'>(fromRequest?.purpose ?? 'STD');
   const rnd = purpose === 'RND';
   const [endOp, setEndOp] = useState<string | null>(null);
   const dmOps = dmSel?.ops ?? [];
@@ -212,6 +216,15 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
       <p className="mt-1 text-xs leading-relaxed text-muted">
         지시서번호와 배치번호는 채번 규칙이 만듭니다. 원재료 로트는 배치당 하나입니다.
       </p>
+      {fromRequest && (
+        <>
+          <input type="hidden" name="request_id" value={fromRequest.id} />
+          <p className="qd-notice mt-2 block" data-tone="neutral" role="note">
+            요청 <b className="font-mono">{fromRequest.request_no}</b>{fromRequest.who ? ` (${fromRequest.who})` : ''} 으로
+            발행합니다. 발행하면 이 지시가 그 요청에 이어지고, 작업 지시서 첫 장에 그 요청이 나갑니다.
+          </p>
+        </>
+      )}
       {fromPlan && (
         <>
           <input type="hidden" name="plan_id" value={fromPlan.id} />

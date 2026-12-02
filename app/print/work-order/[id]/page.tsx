@@ -207,7 +207,7 @@ export default async function WorkOrderSheet({ params, searchParams }: {
       req: await db.one<WorkRequest>(
         `select request_dept, requester, purpose, purpose_note, urgent, lines, notes,
                 complete_by::text as complete_by, instruction
-           from work_request where work_order_id = $1`, [id]),
+           from v_work_request where work_order_id = $1`, [id]),   /* 요청 대장 (0201) - 칸 · 차례 그대로라 payload 가 같다 */
       /*
        * 함께 적을 단위 (0143 · 과산화수소 kg 옆 L). 표시만 하므로 자료 식별자(payload)에
        * 넣지 않는다 - 넣으면 이미 나간 지시서의 식별자가 모두 달라진다.
