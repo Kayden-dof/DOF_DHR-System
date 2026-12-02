@@ -368,6 +368,19 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
 
       <div ref={wrap} className="flex-1 overflow-auto px-2 py-3">
         {sheet.solutionCheck && sheet.solutionCheck.length > 0 && <SolutionCheckPanel rows={sheet.solutionCheck} />}
+        {/* 적으면 바로 투입 (사용자 2026-12-03 «넣고 자동으로도») - 방금 칸을 적으며 넣은 원액 */}
+        {sheet.autoIssued && sheet.autoIssued.length > 0 && (
+          <p className="mx-auto mb-3 max-w-3xl rounded-md border border-ok/30 bg-ok-bg px-3 py-2 text-sm leading-relaxed text-ink">
+            기록서에 적은 대로 투입했습니다:{' '}
+            {sheet.autoIssued.map((u, i) => (
+              <span key={u.lot_no}>
+                {i > 0 && ' · '}<b>{u.item_name}</b> <span className="font-mono">{u.lot_no}</span>{' '}
+                <span className="tnum">{num(u.qty)} {u.uom}</span>
+              </span>
+            ))}
+            . 재고에서 빠졌습니다. 양을 잘못 골랐으면 칸을 고쳐도 투입은 그대로이니 «자재 기록» 의 투입 줄에서 정정합니다.
+          </p>
+        )}
         {sheet.unissued && sheet.unissued.length > 0 && (
           <div className="mx-auto mb-3 max-w-3xl rounded-md border border-warn/40 bg-warn-bg px-3 py-2 text-sm leading-relaxed text-ink">
             <p>

@@ -8,6 +8,7 @@ import { requireUser } from '@/lib/session';
 import { isWorker, isAdmin } from '@/lib/roles';
 import type { FormState } from '@/lib/forms';
 import { brSheet, currentForm, type BrSheet } from '@/lib/br-sheet';
+import { autoIssueWritten } from '@/lib/auto-issue';
 import { brFormOfRecord } from '@/lib/br-scope';
 import { fixedEquipCodes } from '@/lib/br-form';
 import { resolveLotId } from '@/lib/research-lot';
@@ -434,6 +435,7 @@ export async function saveBrEntry(
     const v = String(value ?? '').slice(0, 2000);
     const reason = String(why ?? '').trim().slice(0, 500);
     let signKind: 'worker' | 'date' | null = null;
+    let autoWo: string | null = null;
     const sheet = await withActor(me.id, async (db) => {
       /*
        * 그 지시의 제품표준서 판이 쓰는 양식에만 적는다 (br_form_in_scope · lib/br-scope).
@@ -457,8 +459,18 @@ export async function saveBrEntry(
          on conflict (process_record_id, doc_id, field)
            do update set value = excluded.value, sign = excluded.sign, why = excluded.why`,
         [recordId, docId, field, v, me.id, signKind, signKind ? reason || null : null]);
-      return brSheet(db, recordId, docId);
+      /*
+       * 적으면 바로 투입 (사용자 2026-12-03 «넣고 자동으로도»). 이 칸으로 원액 관리번호와 양이 다 적혔으면
+       * 단추를 기다리지 않고 넣는다 - 고르는 조건은 lib/auto-issue 머리말.
+       */
+      const after = await brSheet(db, recordId, docId);
+      const auto = await autoIssueWritten(db, me.id, recordId, after?.unissued);
+      if (!auto.length) return after;
+      autoWo = (await db.val<string>(`select work_order_id::text from process_record where id = $1`, [recordId])) ?? null;
+      const again = await brSheet(db, recordId, docId);
+      return again && { ...again, autoIssued: auto };
     }, { reason: v ? '제조기록서 칸 적음' : '제조기록서 칸 비움' });
+    if (autoWo) bump(autoWo);
     return sheet ?? { error: '제조기록서를 다시 읽지 못했습니다' };
   } catch (e) {
     return { error: dbMessage(e) };

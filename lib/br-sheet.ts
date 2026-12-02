@@ -112,6 +112,8 @@ export interface BrSheet {
    * qty · text: 본 기록서 세부공정 줄에서 읽은 양과 그 칸 글 (기록서대로 투입 · 2026-12-02). 못 읽으면 없다
    */
   unissued?: { lot_id: string; lot_no: string; item_name: string; uom: string; qty?: number; text?: string }[];
+  /** 방금 칸을 적으며 바로 넣은 원액 투입 (lib/auto-issue · saveBrEntry). 그 한 번의 응답에만 실린다 */
+  autoIssued?: { lot_no: string; item_name: string; uom: string; qty: number; text?: string }[];
 }
 
 interface FormRow { id: string; doc_no: string; title: string | null; form: BrForm }
