@@ -67,6 +67,7 @@ const SECTIONS = {
   '52_plan_print_bw.mjs': '[0137] 배치 작업 일정표 흑백 인쇄',
   '53_research_batch.mjs': '[0197] 연구용 샘플 배치 - 용도 · 끝 공정 · 새는 길',
   '54_research_screens.mjs': '[0197] 연구용 샘플 배치 - 화면',
+  '55_written_issue.mjs': '[2026-12-02] 기록서대로 투입 - 기록서에 고른 양으로 빠진 로트를 넣는다',
   '56_research_lot.mjs': '[0198] 연구용 시약 로트 - 품목마다 무제한 · 연구용 배치만 · 따로 셈',
   '57_research_lot_screens.mjs': '[0198] 연구용 시약 로트 - 화면',
   '40_sales_order.mjs':  '[0159] 수주 장부 · 출고는 주문 줄로 · 형명 일괄 검토',

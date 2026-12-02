@@ -283,6 +283,8 @@ export function fillForm(form: BrForm, given: FillData): {
   pages: FormPage[]; placed: Set<number>; lost: string[]; changes: SignChange[];
   /** 재단 줄 칸 (0159) */
   cut: CutRowCell[];
+  /** 세부공정 줄의 관리항목과 결과 칸 (기록서대로 투입 · writtenQty) */
+  steps: StepCell[];
 } {
   /* 반납한 양을 뺀 투입 (netIssues). 아래의 투입은 모두 이것이다 */
   const d: FillData = given.returns?.length
@@ -1008,7 +1010,42 @@ export function fillForm(form: BrForm, given: FillData): {
   }
 
   /* 특이사항 칸이 없는 양식이면 부르는 쪽이 장 아래에 적는다 */
-  return { pages, placed, lost: noteCell ? [] : lines, changes, cut };
+  return { pages, placed, lost: noteCell ? [] : lines, changes, cut,
+           steps: stepRows.map((r) => ({ item: r.item, cell: r.result })) };
+}
+
+/* ---------------------------------------------------------------------------
+   기록서대로 투입 (사용자 2026-12-02 «0.8L PBS 쓴다고 기입하는데.. 왜 사용량 정보가 없다고 함?»)
+
+   기록서 칸에 로트를 적었는데 투입이 없으면(0194 br_unissued_lots) 알리기만 했다. 같은 기록서의
+   세부공정 줄에서 고른 양이 있으면 그 양으로 한 번에 넣는다. 읽는 모양은 둘뿐이다.
+     «0.8 L»          0.8 L
+     «0.8 L, 2개»     0.8 L x 2 = 1.6 L
+   단위가 자재의 사용 단위와 다르거나 다른 모양이면 읽지 않는다 - 그때는 «자재 기록» 으로 넣는다.
+--------------------------------------------------------------------------- */
+export interface StepCell { item: string; cell: FormCell }
+
+export function readQty(text: string | undefined, uom: string): number | null {
+  const m = (text ?? '').trim().match(/^(\d+(?:\.\d+)?)\s*([A-Za-zµμ]+)(?:\s*,\s*(\d+)\s*개)?$/);
+  if (!m || m[2].toLowerCase() !== (uom ?? '').trim().toLowerCase()) return null;
+  const q = Number(m[1]) * (m[3] ? Number(m[3]) : 1);
+  return Number.isFinite(q) && q > 0 ? +q.toFixed(6) : null;
+}
+
+/*
+ * 그 자재의 관리항목 줄이 딱 하나이고(투입량 → 결과 칸과 같은 잣대), 그 결과 칸에 고른 값(□ 보기)이나
+ * 적은 수치(인쇄된 단위와 함께)가 읽힐 때만 양을 낸다.
+ */
+export function writtenQty(steps: StepCell[], itemName: string, uom: string):
+  { qty: number; text: string; item: string } | null {
+  const rows = steps.filter((s) => sameThing(s.item, itemName));
+  if (rows.length !== 1) return null;
+  const c = rows[0].cell;
+  const text = c.k === 'choice' ? (c.v ?? '').split('|')[0]
+    : c.k === 'number' && c.v ? `${c.v} ${c.u ?? ''}` : '';
+  const qty = readQty(text, uom);
+  return qty == null ? null
+    : { qty, text: text.trim(), item: rows[0].item.replace(/\s*\n\s*/g, ' ').trim() };
 }
 
 /* ---------------------------------------------------------------------------

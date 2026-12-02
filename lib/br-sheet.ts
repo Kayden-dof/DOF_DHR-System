@@ -21,6 +21,7 @@ import type { Db } from './db';
 import {
   fillForm, fieldsOf, cellDone, type BrForm, type Entry, type FillData, type FillIssue, type FillReturn, type FormPage,
   type SignChange, type SolutionFill, type CutLot, solutionCheck, type SolutionCheckRow,
+  type StepCell, writtenQty,
 } from './br-form';
 import type { CutRowCell } from './ship-check';
 
@@ -106,8 +107,11 @@ export interface BrSheet {
   printed?: string[];
   /** 원액 제조 때 차감한 원료와 PBS 제조기록서에 적은 부여로트번호 · 결과를 품목마다 견준 것 */
   solutionCheck?: SolutionCheckRow[];
-  /** 기록서에 적었는데 이 기록의 투입에 없는 자재 로트 (0194 br_unissued_lots · 정밀 점검 H) */
-  unissued?: { lot_no: string; item_name: string }[];
+  /**
+   * 기록서에 적었는데 이 기록의 투입에 없는 자재 로트 (0194 br_unissued_lots · 정밀 점검 H).
+   * qty · text: 본 기록서 세부공정 줄에서 읽은 양과 그 칸 글 (기록서대로 투입 · 2026-12-02). 못 읽으면 없다
+   */
+  unissued?: { lot_id: string; lot_no: string; item_name: string; uom: string; qty?: number; text?: string }[];
 }
 
 interface FormRow { id: string; doc_no: string; title: string | null; form: BrForm }
@@ -498,9 +502,32 @@ export async function brSheet(db: Db, recordId: string, docId?: string | null): 
     linked: at > 0 && !!sol, solutionLot: sol?.info.lot_no ?? null, solutionLotId: sol?.lotId ?? null,
     cut: mainFilled.cut,
     solutionCheck: check,
-    unissued: await db.rows<{ lot_no: string; item_name: string }>(
-      `select lot_no, item_name from br_unissued_lots($1) order by lot_no`, [recordId]),
+    unissued: await unissuedOf(db, recordId, mainFilled.steps),
   };
+}
+
+/*
+ * 기록서에 적었는데 투입이 없는 로트 (0194) 와, 본 기록서 세부공정 줄에서 읽은 그 양 (기록서대로 투입 ·
+ * 사용자 2026-12-02). 양은 이럴 때만 낸다 - 이 기록에 같은 품목의 투입이 없고(있으면 그 줄의 양이 이미
+ * 그 투입 몫일 수 있다), 같은 품목의 빠진 로트가 하나이고, 그 품목의 세부공정 줄이 하나이고 값이 읽힐 때.
+ * 별첨(PBS 제조기록서)의 줄은 원액을 만들 때 이미 빠진 시약이라 보지 않는다 (FieldKind lotno 설명).
+ */
+async function unissuedOf(db: Db, recordId: string, steps: StepCell[]): Promise<NonNullable<BrSheet['unissued']>> {
+  const rows = await db.rows<{
+    lot_id: string; lot_no: string; item_name: string; uom: string; item_id: string; item_issued: boolean;
+  }>(
+    `select u.material_lot_id as lot_id, u.lot_no, u.item_name, i.usage_uom as uom, ml.item_id,
+            exists (select 1 from v_issue_net n join material_lot m2 on m2.id = n.material_lot_id
+                     where n.process_record_id = $1 and m2.item_id = ml.item_id and n.net_qty > 0) as item_issued
+       from br_unissued_lots($1) u
+       join material_lot ml on ml.id = u.material_lot_id
+       join item i on i.id = ml.item_id
+      order by u.lot_no`, [recordId]);
+  return rows.map(({ item_id, item_issued, ...x }) => {
+    const alone = rows.filter((y) => y.item_id === item_id).length === 1;
+    const w = !item_issued && alone ? writtenQty(steps, x.item_name, x.uom) : null;
+    return w ? { ...x, qty: w.qty, text: w.text } : x;
+  });
 }
 
 /** 그 기록에 적힌 칸을 양식별로. 빈 값(비운 칸)은 뺀다 */

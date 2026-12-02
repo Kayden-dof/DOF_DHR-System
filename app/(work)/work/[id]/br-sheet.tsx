@@ -32,7 +32,7 @@ import { Tag } from '@/components/ui';
 import { daysUntilKST, todayKST } from '@/lib/kst';
 import { fmtDate, num } from '@/lib/fmt';
 import { isNoExpiry } from '@/lib/equipment-check';
-import { loadBrSheet, saveBrEntry, setRecordEquipment, issueFromSheet } from '../actions';
+import { loadBrSheet, saveBrEntry, setRecordEquipment, issueFromSheet, issueAsWritten } from '../actions';
 import { ChangeNote } from '@/components/change-note';
 
 const PX = 4 / 3; // 1pt = 4/3 px
@@ -179,6 +179,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
   const [cell, setCell] = useState<FormCell | null>(null);
   const [ending, setEnding] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [wErr, setWErr] = useState<string | null>(null);
   const [saving, start] = useTransition();
 
   useEffect(() => {
@@ -239,6 +240,19 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
   /* 자재: 투입 한 줄 */
   const saveLot = (lotId: string, qty: number) =>
     start(async () => { take(await issueFromSheet(sheet.recordId, ctx.woId, lotId, qty, sheet.docId)); });
+
+  /*
+   * 기록서대로 투입 - 양은 서버가 지금 기록서에서 다시 읽는다 (actions issueAsWritten).
+   * 오류는 알림 안에 보인다 - 아래 오류 줄은 양식 끝이라 위에서 누른 사람에게 안 보인다.
+   */
+  const written = ro || api ? [] : (sheet.unissued ?? []).filter((u) => u.qty);
+  const putWritten = (lotId: string) =>
+    start(async () => {
+      const r = await issueAsWritten(sheet.recordId, ctx.woId, lotId, sheet.docId);
+      if ('error' in r) { setWErr(r.error); return; }
+      setWErr(null);
+      take(r);
+    });
 
   /* 양식 바꾸기 (본 기록서 · 별첨). 고른 칸 · 마감 자리는 접고 맨 위로 */
   const switchTo = (docId: string) => {
@@ -355,16 +369,41 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
       <div ref={wrap} className="flex-1 overflow-auto px-2 py-3">
         {sheet.solutionCheck && sheet.solutionCheck.length > 0 && <SolutionCheckPanel rows={sheet.solutionCheck} />}
         {sheet.unissued && sheet.unissued.length > 0 && (
-          <p className="mx-auto mb-3 max-w-3xl rounded-md border border-warn/40 bg-warn-bg px-3 py-2 text-sm leading-relaxed text-ink">
-            기록서에 적은{' '}
-            {sheet.unissued.map((u, i) => (
-              <span key={u.lot_no}>
-                {i > 0 && ' · '}<b>{u.item_name}</b> <span className="font-mono">{u.lot_no}</span>
-              </span>
+          <div className="mx-auto mb-3 max-w-3xl rounded-md border border-warn/40 bg-warn-bg px-3 py-2 text-sm leading-relaxed text-ink">
+            <p>
+              기록서에 적은{' '}
+              {sheet.unissued.map((u, i) => (
+                <span key={u.lot_no}>
+                  {i > 0 && ' · '}<b>{u.item_name}</b> <span className="font-mono">{u.lot_no}</span>
+                </span>
+              ))}
+              {' '}이(가) 이 공정의 투입에 없습니다.{' '}
+              {written.length === 0 ? '재고에서 빼려면 «자재 기록» 으로 투입을 남기십시오.'
+                : written.length < sheet.unissued.length
+                  ? '«기록서대로 투입» 을 누르면 기록서에 고른 양만큼 재고에서 뺍니다. 양을 읽지 못한 로트는 «자재 기록» 으로 투입을 남기십시오.'
+                  : '«기록서대로 투입» 을 누르면 기록서에 고른 양만큼 재고에서 뺍니다.'}
+              {' '}일차가 잠겼으면 생산관리자가 배치 화면의 «투입 더하기» 로 넣습니다.
+            </p>
+            {/*
+              * 기록서대로 투입 (사용자 2026-12-02 «0.8L PBS 쓴다고 기입하는데.. 왜 사용량 정보가 없다고 함?»).
+              * 세부공정 줄에서 양을 읽은 로트만. 잠긴 일차 · 보기만 · 원액 로트 화면에서는 내지 않는다.
+              */}
+            {written.map((u) => (
+              <div key={u.lot_id} className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <button type="button" className="btn-primary" disabled={saving || busy}
+                        onClick={() => putWritten(u.lot_id)}>
+                  기록서대로 투입 · {u.item_name} <span className="font-mono">{u.lot_no}</span>{' '}
+                  <span className="tnum">{num(u.qty)} {u.uom}</span>
+                </button>
+                <span className="text-xs text-muted">
+                  기록서 «{u.text}» · 바로 재고에서 빠집니다. 틀리면 «자재 기록» 의 투입 줄에서 정정합니다.
+                </span>
+              </div>
             ))}
-            {' '}이(가) 이 공정의 투입에 없습니다. 재고에서 빼려면 «자재 기록» 으로 투입을 남기십시오.
-            일차가 잠겼으면 생산관리자가 배치 화면의 «투입 더하기» 로 넣습니다.
-          </p>
+            {wErr && written.length > 0 && (
+              <p role="alert" className="mt-2 text-sm font-semibold text-danger">{wErr}</p>
+            )}
+          </div>
         )}
         {ro ? (
           <p className="mb-2 px-1 text-sm text-muted">

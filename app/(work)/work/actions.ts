@@ -556,6 +556,38 @@ export async function issueFromSheet(
   }
 }
 
+/*
+ * 기록서대로 투입 (사용자 2026-12-02 «0.8L PBS 쓴다고 기입하는데.. 왜 사용량 정보가 없다고 함?»).
+ * 기록서 칸에 적었는데 투입이 없는 로트(0194 br_unissued_lots)를, 본 기록서 세부공정 줄에서 고른 양
+ * («0.8 L, 1개» → 0.8 L · lib/br-form writtenQty)으로 넣는다. 양은 화면이 보낸 것을 믿지 않고 지금
+ * 기록서에서 다시 읽는다. 넣는 길은 issueMaterial 과 같은 insert 다 - 본인 기록(trg_issue_own_record) ·
+ * 잠긴 일차(S04) · 잔량 차감 · 유효기한을 DB 가 본다.
+ */
+export async function issueAsWritten(
+  recordId: string, woId: string, lotId: string, docId?: string | null,
+): Promise<BrSheet | { error: string }> {
+  try {
+    const me = await worker();
+    const sheet = await withActor(me.id, async (db) => {
+      const now = await brSheet(db, recordId, docId);
+      const u = now?.unissued?.find((x) => x.lot_id === lotId);
+      if (!u) throw new Error('이미 투입했거나 기록서에 적지 않은 로트입니다');
+      if (!u.qty) throw new Error('기록서에서 양을 읽지 못했습니다. «자재 기록» 으로 투입을 남기십시오');
+      /* 감사추적에 그 양이 어느 칸 글에서 왔는지 남긴다 */
+      await db.rows(`select set_config('app.change_reason', $1, true)`,
+        [`기록서대로 투입 · ${u.item_name} ${u.lot_no} «${u.text ?? ''}»`]);
+      await db.rows(
+        `insert into material_issue (process_record_id, material_lot_id, qty, issued_by)
+         values ($1,$2,$3,$4)`, [recordId, lotId, u.qty, me.id]);
+      return brSheet(db, recordId, docId);
+    });
+    bump(woId);
+    return sheet ?? { error: '제조기록서를 다시 읽지 못했습니다' };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
 /**
  * 일차 마감 전에 기록서 빈 칸을 센다 (UI/UX 검수 2026-11-11). 막지 않는다 - 알린다.
  * 조건부 칸(해당할 때만)은 세지 않는다. 한 공정에 양식이 둘 이상이면 본 기록서와
