@@ -185,6 +185,8 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
                     false as research, 1 as k
                from material_lot ml join item i on i.id = ml.item_id
               where ml.status = 'AVAILABLE' and ml.qty_available > 0 and i.type <> 'RAW'
+                /* 기한이 지난 로트는 매일 넘기기 전에도 내지 않는다 - 관리자 정정 목록과 같은 거름 (감사 1-1) */
+                and (ml.expiry_date is null or ml.expiry_date >= (timezone('Asia/Seoul', now()))::date)
                 and not ml.is_research
              union all
              /*

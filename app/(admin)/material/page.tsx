@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireUser, canWrite, blocksScreen } from '@/lib/session';
 import Denied from '@/components/denied';
 import { withUser } from '@/lib/db';
-import { RECEIVE_ORDERS_SQL } from '@/lib/purchase-forms-db';
+import { RECEIVE_ORDERS_SQL, RECEIVE_ITEMS_SQL } from '@/lib/purchase-forms-db';
 import { getBrand } from '@/lib/brand';
 import { PageShell, FilterBar } from '@/components/shell';
 import { SubNav } from '../nav';
@@ -103,10 +103,7 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
      * (재고 증감 화면의 원액 제조). 넣으려 해도 DB 가 거부하지만, 고를 수 없는
      * 것은 보이지 않는다.
      */
-    items: await db.rows<ItemOpt>(
-      `select id, code, name, type::text as type, purchase_uom, usage_uom, conversion,
-              shelf_life_months, default_supplier_id, lot_tracked
-         from item where is_active and type <> 'SOLUTION' order by type, code`),
+    items: await db.rows<ItemOpt>(RECEIVE_ITEMS_SQL),   // 발주 탭 · 자재 개요와 같은 질의 (0203)
     suppliers: await db.rows<SupplierOpt>(
       /* 승인된 공급자가 먼저 (UI/UX 검수 2026-11-11). 전에는 status desc 라
        * SUSPENDED · PENDING 이 맨 위에 와서 기본값으로 골라졌다 */

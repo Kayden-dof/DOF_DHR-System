@@ -22,6 +22,19 @@ export const RECEIVE_ORDERS_SQL =
           po_received(id) as received
      from purchase_order where status = 'ORDERED' order by ordered_at desc`;
 
+/**
+ * 입고 창이 고르는 품목 (발주 탭 · 자재 개요 · 자재 로트가 함께 쓴다). 원액은 만드는 것이라 뺀다.
+ * 쓰지 않음으로 내린 품목도 열린 발주가 있으면 낸다 - 없으면 그 발주를 입고 창에서 열 때 품목이 목록 첫 줄로
+ * 바뀌어 다른 품목으로 입고되었다 (0203 · 연결 감사 5-1). 로트 없이 쓰는 소모품 · 기본 공급자도 함께 읽는다 (5-15).
+ */
+export const RECEIVE_ITEMS_SQL =
+  `select id, code, name, type::text as type, purchase_uom, usage_uom, conversion,
+          shelf_life_months, default_supplier_id, lot_tracked
+     from item
+    where type <> 'SOLUTION'
+      and (is_active or exists (select 1 from purchase_order po where po.item_id = item.id and po.status = 'ORDERED'))
+    order by type, code`;
+
 export async function loadPurchaseForms(db: Db): Promise<PurchaseForms> {
   return {
     /*
@@ -44,10 +57,7 @@ export async function loadPurchaseForms(db: Db): Promise<PurchaseForms> {
      * 원액은 뺀다. 입고하지 않고 만드는 것이라, 고를 수 없는 것은 보이지
      * 않는다 (자재 로트 화면의 입고 등록과 같다).
      */
-    receiveItems: await db.rows<ReceiveItemOpt>(
-      `select id, code, name, type::text as type, purchase_uom, usage_uom, conversion,
-              shelf_life_months
-         from item where is_active and type <> 'SOLUTION' order by type, code`),
+    receiveItems: await db.rows<ReceiveItemOpt>(RECEIVE_ITEMS_SQL),
     receiveOrders: await db.rows<OrderOpt>(RECEIVE_ORDERS_SQL),
     today: (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`)) ?? '',
   };

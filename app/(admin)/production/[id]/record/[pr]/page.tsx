@@ -56,6 +56,8 @@ export default async function RecordSheetPage({ params, searchParams }: {
            join item i on i.id = ml.item_id
           where r.id = $1 and ml.status = 'AVAILABLE' and ml.qty_available > 0
             and (ml.expiry_date is null or ml.expiry_date >= (timezone('Asia/Seoul', now()))::date)
+            /* 이 배치에 장입한 원재료 로트는 장입으로 이미 들어갔다 - 투입으로 다시 고르지 않는다 (0203 · 감사 1-5) */
+            and ml.id is distinct from (select wo.material_lot_id from work_order wo where wo.id = r.work_order_id)
             and not ml.is_research
          union all
          /* 연구용 샘플 배치면 품목마다 «연구용 RS-…» (0198) - 고르면 액션이 research_lot_for 로 바꾼다 */

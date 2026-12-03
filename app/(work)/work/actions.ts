@@ -574,7 +574,7 @@ export async function issueFromSheet(
  * 기록서 칸에 적었는데 투입이 없는 로트(0194 br_unissued_lots)를, 본 기록서 세부공정 줄에서 고른 양
  * («0.8 L, 1개» → 0.8 L · lib/br-form writtenQty)으로 넣는다. 양은 화면이 보낸 것을 믿지 않고 지금
  * 기록서에서 다시 읽는다. 넣는 길은 issueMaterial 과 같은 insert 다 - 본인 기록(trg_issue_own_record) ·
- * 잠긴 일차(S04) · 잔량 차감 · 유효기한을 DB 가 본다.
+ * 잠긴 일차(S04) · 잔량 차감 · 장입한 원재료 로트(0203)를 DB 가 본다. 기한 경과는 검토가 짚는다(§2).
  */
 export async function issueAsWritten(
   recordId: string, woId: string, lotId: string, docId?: string | null,

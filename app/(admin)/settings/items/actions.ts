@@ -5,6 +5,7 @@ import { withActor, dbMessage } from '@/lib/db';
 import { requireRole } from '@/lib/session';
 import { ITEM_TYPES, type FormState } from '@/lib/forms';
 import { recordPrice } from '@/lib/price';
+import { loadItemProducts } from '@/lib/item-products';
 
 // 생산 품목 셋업은 생산관리자의 일이다 (사용자 지시 2026-08-27).
 // 계정 · 채번 · 공급자는 여전히 시스템관리자만 만진다.
@@ -225,7 +226,18 @@ export async function updateItem(_p: FormState, form: FormData): Promise<FormSta
       if (form.has('product_codes_shown')) {
         const known = new Set((await db.rows<{ code: string }>(
           `select distinct product_code as code from device_master where product_code is not null`)).map((r) => r.code));
-        const picked = [...new Set(form.getAll('product_codes').map(String))].filter((c) => known.has(c)).sort();
+        /*
+         * 구성표로 잡혀 잠긴 칸은 폼에 실리지 않는다. 그 제품이 이미 product_codes 에 있으면 지우지 않는다 -
+         * 지우면 구성표에 없는 판(예: 시행 중인 옛 개정)의 구성표 밖 사용량 · 공정 소모가 말없이 멈췄다
+         * (0185 dm_off_bom_items 는 판마다 본다 · 연결 감사 5-2).
+         */
+        const bomCodes = new Set((await loadItemProducts(db))
+          .filter((r) => r.item_id === id && r.how === 'BOM').map((r) => r.product_code));
+        const had = (await db.val<string[] | null>(`select product_codes from item where id = $1`, [id])) ?? [];
+        const picked = [...new Set([
+          ...form.getAll('product_codes').map(String),
+          ...had.filter((c) => bomCodes.has(c)),
+        ])].filter((c) => known.has(c)).sort();
         await db.rows(`update item set product_codes = $2 where id = $1`, [id, picked.length ? picked : null]);
       }
 
