@@ -198,13 +198,29 @@ export async function dayRecordPayload(
    라 빠져 부여로트번호 칸이 비었다). 현장 화면(lib/br-sheet)은 처음부터 forced 까지 그린다.
 
    자료 식별자 밖이다 - 그리는 데만 쓰고 hashable 에는 넣지 않는다. 줄 모양 · 기록 차례는 payload 와
-   같다 (기록마다 한 배열, 같은 order by).
+   같다 (기록마다 한 줄, 같은 order by). 줄마다 공정 · 회차 · 제조번호를 함께 돌려 부르는 쪽이 payload 의
+   기록과 맞는지 보고 잇는다 (차례만 믿지 않는다).
+
+   ── 지난 회차 열람 (asOf) ────────────────────────────────────────────────
+   강제 투입은 자료 식별자에 없어서, 인쇄 뒤에 더한 강제 투입을 열람이 그대로 그리면 «그 종이 그대로» 라고
+   하면서 종이에 없던 줄을 보인다 (B261104-01 2 · 4일차: 11-20 인쇄, 11-25 PBS 강제 투입). 그 회차를 찍은
+   때(asOf)를 주면 그 뒤의 강제 투입은 그리지 않고 later 로 센다 - 화면이 «인쇄 뒤 관리자 투입» 을 알린다.
+   0f40477 앞에 찍은 종이에는 강제 투입이 아예 없었는데, 운영에서 강제 투입보다 뒤에 찍은 종이는 없다.
 --------------------------------------------------------------------------- */
+export interface ShownIssues {
+  operation_code: string;
+  attempt: number;
+  product_lot_no: string | null;
+  issues: RecRow['issues'];
+  /** asOf 뒤에 더한 강제 투입 (그리지 않은 줄) */
+  later: number;
+}
 export async function dayRecordIssues(
-  db: Db, id: string, dayNo: number, worker: string,
-): Promise<RecRow['issues'][]> {
-  return (await db.rows<{ issues: RecRow['issues'] }>(
-    `select coalesce((
+  db: Db, id: string, dayNo: number, worker: string, asOf: string | null = null,
+): Promise<ShownIssues[]> {
+  return db.rows<ShownIssues>(
+    `select o.code as operation_code, pr.attempt, pl.lot_no as product_lot_no,
+            coalesce((
               select json_agg(json_build_object(
                 'item_code', i.code, 'item_name', i.name, 'lot_no', ml.lot_no,
                 'qty', mi.qty, 'usage_uom', i.usage_uom,
@@ -212,10 +228,14 @@ export async function dayRecordIssues(
                 from material_issue mi
                 join material_lot ml on ml.id = mi.material_lot_id
                 join item i on i.id = ml.item_id
-               where mi.process_record_id = pr.id), '[]'::json) as issues
+               where mi.process_record_id = pr.id
+                 and (not mi.forced or $4::timestamptz is null or mi.issued_at <= $4::timestamptz)), '[]'::json) as issues,
+            (select count(*)::int from material_issue mi
+              where mi.process_record_id = pr.id and mi.forced
+                and $4::timestamptz is not null and mi.issued_at > $4::timestamptz) as later
        from process_record pr
        join dmr_operation o on o.id = pr.operation_id
        left join product_lot pl on pl.id = pr.product_lot_id
       where pr.work_order_id = $1 and pr.day_no = $2 and pr.worker_id = $3
-      order by o.seq, pr.attempt, pl.lot_no nulls first, pr.id`, [id, dayNo, worker])).map((x) => x.issues);
+      order by o.seq, pr.attempt, pl.lot_no nulls first, pr.id`, [id, dayNo, worker, asOf]);
 }

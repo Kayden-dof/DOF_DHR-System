@@ -226,8 +226,20 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
   const [hlKind, hlRef] = hl ? hl.split('|') : [];
 
   /* 아래 넷은 한 트랜잭션에서 읽는다 (최적화 2026-11-25 - 전에는 넷을 따로 열었다) */
-  const { d, forced, recIds, flags, rnd } = await withActor(user.id, async (db) => ({
+  const { d, shownIssues, forced, recIds, flags, rnd } = await withActor(user.id, async (db) => ({
     d: await dayRecordPayload(db, id, dayNo, worker),
+    /*
+     * 종이에 찍을 투입 - 관리자 강제 투입(forced)까지 (lib/print-payload dayRecordIssues). 자료 식별자 밖이다.
+     * payload 와 같은 트랜잭션에서 읽는다. 지난 회차 열람이면 그 회차를 찍은 때까지의 강제 투입만 그린다.
+     */
+    shownIssues: await dayRecordIssues(db, id, dayNo, worker, view
+      ? (await db.val<string>(
+          `select rp.printed_at::text from record_print rp
+            where rp.kind = 'DAY_RECORD' and rp.work_order_id = $1 and rp.day_no = $2 and rp.worker_id = $3
+              and ($4::int is null or rp.seq = $4::int)
+            order by rp.seq desc limit 1`,
+          [id, dayNo, worker, typeof view === 'number' ? view : null])) ?? null
+      : null),
     /* 연구용 샘플인가 (0197). 자료 식별자(payload) 밖에서 읽는다 - 이미 나간 기록서의 식별자를 흔들지 않는다 */
     rnd: (await db.val<boolean>(`select wo_is_research($1)`, [id])) ?? false,
     /*
@@ -235,9 +247,11 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
      * 밖에서 읽는다 - 나간 종이의 식별자를 흔들지 않는다.
      */
     forced: await db.rows<{ k: string }>(
-      `select o.code || ':' || pr.attempt || ':' || e.doc_id || ':' || e.field as k
+      /* 열쇠에 제조번호까지 - 재단 뒤 공정은 같은 공정 · 회차 기록이 로트마다 있어 정정 칸이 다른 로트 줄로 번졌다 */
+      `select o.code || ':' || pr.attempt || ':' || coalesce(pl.lot_no, '') || ':' || e.doc_id || ':' || e.field as k
          from br_entry e join process_record pr on pr.id = e.process_record_id
          join dmr_operation o on o.id = pr.operation_id
+         left join product_lot pl on pl.id = pr.product_lot_id
         where e.forced and pr.work_order_id = $1 and pr.day_no = $2 and pr.worker_id = $3`,
       [id, dayNo, worker]),
     recIds: canFix ? await db.rows<{ code: string; id: string; name: string }>(
@@ -395,16 +409,29 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
          from product_lot pl join item i on i.id = pl.item_id
         where pl.work_order_id = $1
         order by pl.lot_no`, [id]);
-    /* 종이에 찍을 투입 - 관리자 강제 투입(forced)까지 (lib/print-payload dayRecordIssues). 자료 식별자 밖이다 */
-    const issues = await dayRecordIssues(db, id, dayNo, worker);
-    return { forms, noLot, woNo: wdm?.wo_no ?? null, returns, solLots, solutions, cutLots, issues };
+    return { forms, noLot, woNo: wdm?.wo_no ?? null, returns, solLots, solutions, cutLots };
   });
   /*
    * 종이에 그리는 기록 (사용자 2026-12-03 «재발행 버튼 누르면 고쳐진 제조기록서가 불러와지질않네?»). payload
    * 의 투입은 forced 를 빼므로 잠긴 일차를 강제 투입으로 고쳐도 종이에 오르지 않았다. 그리는 데는 forced 까지
-   * 든 투입을 쓰고, 자료 식별자(logPrint payload)는 아래에서 records 그대로 낸다.
+   * 든 투입을 쓰고, 자료 식별자(logPrint payload)는 아래에서 records 그대로 낸다. 같은 기록인지(공정 · 회차 ·
+   * 제조번호)를 보고 잇는다 - 어긋나면 payload 의 투입 그대로.
    */
-  const shown: RecRow[] = records.map((r, i) => ({ ...r, issues: look.issues[i] ?? r.issues }));
+  const shown: RecRow[] = records.map((r, i) => {
+    const s = shownIssues[i];
+    return s && s.operation_code === r.operation_code && s.attempt === r.attempt
+      && (s.product_lot_no ?? null) === (r.product_lot_no ?? null) ? { ...r, issues: s.issues } : r;
+  });
+  /* 지난 회차 열람에서 그 종이를 찍은 뒤 더한 강제 투입 - 그리지 않고 화면에만 알린다 */
+  const later = shownIssues.reduce((a, s) => a + (s.later ?? 0), 0);
+  const laterNote = later > 0 ? (
+    <div className="no-print mx-auto mb-5 max-w-[210mm] rounded-lg border border-warn/40 bg-warn-bg px-4 py-3">
+      <p className="text-sm leading-relaxed text-ink">
+        이 종이를 찍은 뒤 관리자 투입 <b>{later}</b>건이 더해졌습니다. 이 화면은 그 종이대로 그 줄을 빼고 그립니다.
+        재발행하면 새 종이에 오릅니다.
+      </p>
+    </div>
+  ) : null;
 
   /* 줄을 장에 나눠 담는다. 장 수가 곧 pages 다 - 예측이 아니라 결과다 */
   const pageRows = chunkRows(shown, ROWS_FIRST, ROWS_NEXT);
@@ -442,7 +469,7 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
     const entriesOf = (docId: string) => Object.fromEntries((r.br ?? [])
       .filter((e) => e.doc === docId)
       .map((e) => [e.field, { value: e.value, by: e.by, at: e.at,
-        forced: forcedKeys.has(`${r.operation_code}:${r.attempt}:${docId}:${e.field}`) || undefined }]));
+        forced: forcedKeys.has(`${r.operation_code}:${r.attempt}:${r.product_lot_no ?? ''}:${docId}:${e.field}`) || undefined }]));
     /* 본 기록서를 먼저 채워 «관리번호 부여» 칸이 가리키는 원액 로트를 안다 (현장 화면과 같은 갈래) */
     const main = fillOne(docs[0].form, { ...base, entries: entriesOf(docs[0].id) }, false);
     const linked = linkedSolution(main.pages);
@@ -671,6 +698,7 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
             <MarkScroll />
           </div>
         )}
+        {laterNote}
         {plans.flatMap((p, k) => p.pages.map((pg, i) => {
           n += 1;
           return (
@@ -732,6 +760,7 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
       ) : null}
       </>}
     >
+      {laterNote}
       <table className="print-table">
         <tbody>
           <tr>

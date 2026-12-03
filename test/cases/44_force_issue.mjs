@@ -250,12 +250,27 @@ export default [
     t.eq(d.records.map((r) => r.issues.length), [0], '자료 식별자(payload)에는 여전히 들지 않는다');
     t.eq(typeof dayRecordIssues, 'function', '종이에 찍을 투입을 따로 읽는 함수가 있다');
     const shown = await dayRecordIssues(t, s.wo, 1, m.worker);
-    t.eq(shown.map((l) => l.map((x) => [x.lot_no, Number(x.qty)])), [[[lotNo, 0.8]]],
+    t.eq(shown.map((l) => l.issues.map((x) => [x.lot_no, Number(x.qty)])), [[[lotNo, 0.8]]],
       '종이에 찍을 투입에는 강제 투입이 든다 (기록 차례 그대로)');
+    t.eq(shown.map((l) => [l.operation_code, l.attempt, l.later]), [[d.records[0].operation_code, 1, 0]],
+      '줄마다 공정 · 회차를 함께 돌려 payload 기록과 맞춰 잇는다');
+
+    /*
+     * 지난 회차 열람: 그 회차를 찍은 때 뒤의 강제 투입은 그리지 않고 센다 (B261104-01 2 · 4일차 - 11-20 인쇄 뒤
+     * 11-25 PBS 강제 투입. 자료 식별자에 없어 열람이 «그 종이 그대로» 라면서 종이에 없던 줄을 그렸다).
+     */
+    const at = await t.val(`select issued_at::text from material_issue where process_record_id = $1 and forced`, [s.pr]);
+    const before = await dayRecordIssues(t, s.wo, 1, m.worker,
+      await t.val(`select ($1::timestamptz - interval '1 minute')::text`, [at]));
+    t.eq(before.map((l) => [l.issues.length, l.later]), [[0, 1]], '그 종이를 찍은 뒤의 강제 투입은 빼고 센다');
+    const after = await dayRecordIssues(t, s.wo, 1, m.worker,
+      await t.val(`select ($1::timestamptz + interval '1 minute')::text`, [at]));
+    t.eq(after.map((l) => [l.issues.length, l.later]), [[1, 0]], '찍기 전에 넣은 강제 투입은 그린다');
 
     const page = readFileSync(new URL('../../app/print/day-record/[id]/[day]/[worker]/page.tsx', import.meta.url), 'utf8');
-    t.ok(page.includes('dayRecordIssues(db, id, dayNo, worker)'), '기록서 인쇄가 그것을 읽는다');
+    t.ok(page.includes('dayRecordIssues(db, id, dayNo, worker, view'), '기록서 인쇄가 그것을 읽는다 (열람이면 그 회차 때까지)');
     t.ok(page.includes('payload: hashable({ head, records })'), '자료 식별자는 payload 그대로');
+    t.ok(page.includes('이 종이를 찍은 뒤 관리자 투입'), '인쇄 뒤에 더한 강제 투입은 화면에 알린다');
   },
 },
 

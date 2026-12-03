@@ -457,7 +457,8 @@ export async function saveBrEntry(
         `insert into br_entry (process_record_id, doc_id, field, value, entered_by, sign, why)
          values ($1, $2, $3, $4, $5, $6, $7)
          on conflict (process_record_id, doc_id, field)
-           do update set value = excluded.value, sign = excluded.sign, why = excluded.why`,
+           /* 작업자가 다시 적으면 그 칸은 작업자 것이다 - 관리자 정정(forced · 0155) 표시를 걷는다 */
+           do update set value = excluded.value, sign = excluded.sign, why = excluded.why, forced = false`,
         [recordId, docId, field, v, me.id, signKind, signKind ? reason || null : null]);
       /*
        * 적으면 바로 투입 (사용자 2026-12-03 «넣고 자동으로도»). 이 칸으로 원액 관리번호와 양이 다 적혔으면

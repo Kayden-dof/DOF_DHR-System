@@ -8,6 +8,7 @@
 // 않는지 본다.
 // =============================================================================
 
+import { readFileSync } from 'node:fs';
 import { masterData as master, newWorkOrder } from '../fixtures.mjs';
 
 async function asUser(t, userId, fn) {
@@ -116,6 +117,26 @@ export default [
     await t.rows(`update process_record set no_material_reason = '자재 사용 없음' where work_order_id = $1`, [wo.id]);
     t.eq((await missing()).length, 1, '다른 사유는 짚는다');
     await t.setActor(null);
+  },
+},
+
+{
+  id: 'FB-04', expect: '통과',
+  name: '정정 칸 표시는 그 기록 줄에만 - 인쇄 열쇠에 제조번호, 작업자가 다시 적으면 정정 표시를 걷는다 (2026-12-03 연결 감사)',
+  async run(t) {
+    /*
+     * 재단 뒤 공정은 같은 공정 · 회차 기록이 제품 로트마다 있다. 인쇄가 정정 칸을 «공정:회차:양식:칸» 으로만
+     * 찾아 L1 줄의 정정이 L2 줄에도 번졌고(그 줄 작업자 서명 · 일자가 비었다), 작업자가 정정된 칸을 다시 적어도
+     * forced 가 남아 현장 화면 · 인쇄 모두 그 줄 서명을 비웠다.
+     */
+    const src = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+    const page = src('app/print/day-record/[id]/[day]/[worker]/page.tsx');
+    t.ok(page.includes("coalesce(pl.lot_no, '') || ':' || e.doc_id") && page.includes("${r.product_lot_no ?? ''}:${docId}:${e.field}"),
+      '인쇄 정정 칸 열쇠에 제조번호');
+    const act = src('app/(work)/work/actions.ts');
+    const fn = act.slice(act.indexOf('export async function saveBrEntry('));
+    t.ok(/do update set value = excluded\.value, sign = excluded\.sign, why = excluded\.why, forced = false/.test(fn.slice(0, 6000)),
+      '작업자가 다시 적으면 forced 를 걷는다');
   },
 },
 
