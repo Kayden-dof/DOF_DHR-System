@@ -70,6 +70,8 @@ interface Wo {
 interface DayRow {
   day_no: number; work_date: string; worker_id: string; worker_name: string;
   records: number; locked: boolean; printed: number;
+  /** 마지막 인쇄의 회차 (record_print.seq). printed 는 그 회차의 장수다 (연결 감사 2-8) */
+  print_seq: number;
 }
 interface PrintRow {
   id: string; kind: string; short_hash: string; seq: number; pages: number;
@@ -172,13 +174,14 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                 q.rework, q.concession, q.scrap,
                 pl.manufactured_on, pl.expiry_date, pl.status::text as status, pl.location,
                 h.months as shelf_months,
-                coalesce((select sum(sh.qty)::int from shipment sh
-                           where sh.product_lot_id = pl.id), 0) as shipped,
+                /* 출고 · 인계 · 불량은 로트가 나간 길 한 벌에서 (0206) */
+                o.shipped, o.handed,
                 /* 이 번호로 적힌 기록이 있는가 - 없으면 지울 수 있다 (0151) */
                 product_lot_used(pl.id) as used
            from product_lot pl
            join item i on i.id = pl.item_id
            join v_lot_quality q on q.product_lot_id = pl.id
+           join v_lot_outflow o on o.product_lot_id = pl.id
            left join shelf_life_history h on h.id = pl.shelf_life_ref
           where pl.work_order_id = $1 order by i.code`, [id]),
       days: await db.rows<DayRow>(
@@ -192,7 +195,11 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                   select rp.pages from record_print rp
                    where rp.kind = 'DAY_RECORD' and rp.work_order_id = pr.work_order_id
                      and rp.day_no = pr.day_no and rp.worker_id = pr.worker_id
-                   order by rp.seq desc limit 1), 0) as printed
+                   order by rp.seq desc limit 1), 0) as printed,
+                coalesce((
+                  select max(rp.seq) from record_print rp
+                   where rp.kind = 'DAY_RECORD' and rp.work_order_id = pr.work_order_id
+                     and rp.day_no = pr.day_no and rp.worker_id = pr.worker_id), 0) as print_seq
            from process_record pr join app_user u on u.id = pr.worker_id
           where pr.work_order_id = $1
           group by pr.work_order_id, pr.day_no, pr.worker_id, u.full_name
@@ -637,8 +644,11 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                   <th className="th">형명</th>
                   <th className="th text-right">생산</th>
                   <th className="th text-right">샘플</th>
-                  <th className="th text-right">출하 가능</th>
+                  {/* 연구용 로트는 출고가 막혀 있다 (0197) - 나갈 수 없는 수량에 «출하 가능» 을 붙이지 않는다 */}
+                  <th className="th text-right">{wo.purpose === 'RND' ? '남음' : '출하 가능'}</th>
                   <th className="th text-right">출고</th>
+                  <th className="th text-right">인계</th>
+                  <th className="th text-right">불량</th>
                   <th className="th">제조일</th>
                   <th className="th">유효기한</th>
                   <th className="th">상태</th>
@@ -657,6 +667,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                     <td className="td tnum text-right text-muted">{l.qty_sample || ''}</td>
                     <td className="td tnum text-right font-semibold">{num(l.qty_available)}</td>
                     <td className="td tnum text-right text-muted">{l.shipped || ''}</td>
+                    <td className="td tnum text-right text-muted">{l.handed || ''}</td>
+                    <td className="td tnum text-right text-muted">{l.scrap || ''}</td>
                     <td className="td tnum ">{fmtDate(l.manufactured_on)}</td>
                     <td className="td tnum ">
                       {fmtDate(l.expiry_date)}
@@ -740,7 +752,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                   <th className="th">작업자</th>
                   <th className="th text-right">기록</th>
                   <th className="th">잠금</th>
-                  <th className="th text-right">인쇄 회차</th>
+                  <th className="th text-right">인쇄 회차 · 장</th>
                   <th className="th" />
                 </tr>
               </thead>
@@ -754,7 +766,9 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                     <td className="td">
                       <Tag tone={r.locked ? 'ok' : 'quiet'}>{r.locked ? '잠김' : '작성 중'}</Tag>
                     </td>
-                    <td className="td tnum text-right text-muted">{r.printed || ''}</td>
+                    <td className="td tnum text-right text-muted">
+                      {r.print_seq > 0 ? `${r.print_seq}회 · ${r.printed}장` : ''}
+                    </td>
                     <td className="td text-right">
                       <span className="inline-flex items-center gap-2">
                         {/* 읽기로 연다 - 인쇄하지 않고 잠그지 않는다 (사용자 2026-11-20 «관리자는 제조기록서 읽기로라도») */}

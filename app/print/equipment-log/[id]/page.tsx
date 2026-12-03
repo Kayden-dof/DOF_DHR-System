@@ -31,7 +31,8 @@ interface Val {
 }
 interface Use {
   work_date: string; batch_no: string; op_code: string; op_name: string;
-  worker_name: string; started: string | null; ended: string | null;
+  /** 그 설비를 쓴 시각 - 제조기록서 시각 칸 값 그대로 (v_equipment_use 0206). 옮겨 적은 때는 쓰지 않는다 */
+  worker_name: string; times: string | null;
   attempt: number; day_no: number;
   valid_report: string | null;
   /** 그 사용일을 덮는 교정 보고서. 교정 이력이 없는 설비는 null (F4) */
@@ -54,8 +55,7 @@ function UseTable({ rows, hasCalib }: { rows: Use[];
                   <th className="w-[24%]">공정</th>
                   <th className="w-[7%] text-right">일차</th>
                   <th className="w-[12%]">작업자</th>
-                  <th className="w-[7%]">시작</th>
-                  <th className="w-[7%]">종료</th>
+                  <th className="w-[14%]">시각 (기록서)</th>
                   <th className="w-[18%]">당시 밸리데이션</th>
                 </tr>
               </thead>
@@ -70,8 +70,7 @@ function UseTable({ rows, hasCalib }: { rows: Use[];
                     </td>
                     <td className="text-right tnum">{u.day_no}</td>
                     <td>{u.worker_name}</td>
-                    <td className="tnum">{u.started ?? ''}</td>
-                    <td className="tnum">{u.ended ?? ''}</td>
+                    <td className="tnum text-[10px]">{u.times ?? ''}</td>
                     <td className={u.valid_report ? 'font-mono text-[10px]' : 'font-bold'}>
                       {u.valid_report ?? '해당 이력 없음'}
                       {/*
@@ -132,8 +131,7 @@ export default async function EquipmentLogSheet({
       uses: await db.rows<Use>(
         `select pr.work_date::text as work_date, wo.batch_no,
                 o.code as op_code, o.name as op_name, u.full_name as worker_name,
-                to_char(timezone('Asia/Seoul', pr.started_at), 'HH24:MI') as started,
-                to_char(timezone('Asia/Seoul', pr.ended_at),   'HH24:MI') as ended,
+                ve.times,
                 pr.attempt, pr.day_no,
                 (select ev.report_no from equipment_validation ev
                   where ev.equipment_id = $1
@@ -148,13 +146,13 @@ export default async function EquipmentLogSheet({
                     and ev.performed_on <= pr.work_date
                     and ev.valid_until  >= pr.work_date
                   order by ev.valid_until desc limit 1) as calib_report
-           from process_record pr
+           /* 공정 기록의 설비와 시각 칸에서 고른 설비를 함께 (v_equipment_use 0206 · 연결 감사 2-5) */
+           from v_equipment_use ve
+           join process_record pr on pr.id = ve.process_record_id
            join work_order wo on wo.id = pr.work_order_id
            join dmr_operation o on o.id = pr.operation_id
            join app_user u on u.id = pr.worker_id
-          -- 참조를 먼저 보고 없으면 그때 찍힌 코드로 떨어진다 (v_process_equipment)
-          where exists (select 1 from v_process_equipment ve
-                         where ve.process_record_id = pr.id and ve.equipment_id = $1)
+          where ve.equipment_id = $1
           order by pr.work_date desc, pr.started_at desc
           limit 200`, [id]),
     };

@@ -39,6 +39,8 @@ export interface ItemRow {
   shelf_life_months: number | null;
   is_active: boolean;
   lot_count: number;
+  /** 단위 잠금에 세는 로트(다 쓴 것 · 연구용까지) · 열린 발주 (lib/item-list.ts · 연결 감사 5-17) */
+  unit_lots?: number; open_pos?: number;
   /** 거짓이면 로트 없이 쓰는 소모품. 현장이 투입을 적지 않는다 (0129) */
   lot_tracked: boolean;
   /** 사용 단위 단가 (사용자 2026-11-26). 자재는 공급처 · 입고, 원액은 제조, 완제품은 자재 원가 */
@@ -441,7 +443,7 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
                 * 전부 사용 단위 기준의 숫자라, 로트가 있는 품목의 단위를
                 * 바꾸면 이미 적힌 숫자의 뜻이 바뀐다 (§4.2 · §2.1).
                 */}
-              {it.lot_count === 0 ? (
+              {(it.unit_lots ?? it.lot_count) === 0 && !it.open_pos ? (
                 <>
                   <div>
                     <label className="label" htmlFor={`${uid}-purchase_uom`}>구매 단위</label>
@@ -467,7 +469,9 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
                       ? it.usage_uom
                       : `${it.purchase_uom} → ${it.usage_uom} (x${num(it.conversion)})`}
                   </b>이고 더 이상 고칠 수 없습니다.
-                  이 품목으로 들어온 로트가 {it.lot_count}건 있고, 재고 · 불출 · 단가가
+                  {(it.unit_lots ?? it.lot_count) > 0
+                    ? `이 품목으로 들어온 로트가 ${it.unit_lots ?? it.lot_count}건 있고`
+                    : `이 품목의 열린 발주가 ${it.open_pos}건 있고`}, 재고 · 불출 · 단가 · 발주 수량이
                   모두 사용 단위 기준의 숫자로 적혀 있습니다 - 단위를 바꾸면 이미
                   적힌 숫자의 뜻이 바뀝니다.
                 </div>

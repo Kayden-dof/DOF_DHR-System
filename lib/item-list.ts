@@ -23,6 +23,10 @@ export async function loadItemRows<T extends ItemPriceFields>(db: Db, o: {
 }): Promise<T[]> {
   const rows = await db.rows<T>(
     `select i.*, count(ml.id)::int as lot_count,
+            /* 단위 잠금 - 저장(settings/items/actions.ts)과 같은 규칙: 로트(다 쓴 것 · 연구용까지) 또는 열린 발주가
+               있으면 잠근다. 위 lot_count 는 지금 쓸 수 있는 정식 로트 수라 잠금에 쓰지 않는다 (연결 감사 5-17) */
+            (select count(*)::int from material_lot m where m.item_id = i.id) as unit_lots,
+            (select count(*)::int from purchase_order po where po.item_id = i.id and po.status = 'ORDERED') as open_pos,
             (select x.current_price::text from item_supplier x
               where x.item_id = i.id and x.supplier_id = i.default_supplier_id) as default_price,
             pr.price::text as price, pr.basis as price_basis

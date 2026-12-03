@@ -22,6 +22,13 @@
    그 판으로 낸 지시만 이 양식을 쓰고, 다른 판의 지시는 지금 양식 그대로다
    (br_form_in_scope). 자료의 docs 배열(작업표준서 개정안 등 모양 없는 문서)도
    같은 길로 세운다. 이미 있는 줄은 판 묶음만 맞춘다.
+
+   ── 이미 적힌 칸이 있는 양식은 덮어쓰지 않는다 (연결 감사 2-2 · 2026-12-03) ─────
+   칸 자리는 위치(p · t · r · c)로 정해지고 기록(br_entry)은 그 자리를 가리킨다. 현장이 이미 적은 양식의 모양을
+   그 자리에서 바꾸면 지난 일차를 다시 그릴 때 값이 다른 칸 아래 찍히거나 빠진다 - 자료 식별자는 같은 채로.
+   판 묶음을 옮겨도 그 일차의 양식이 범위(br_form_in_scope)에서 빠진다. 그래서 적힌 칸이 있는 문서는 모양 ·
+   판 묶음을 건드리지 않고 이름을 댄다. 고친 양식은 새 개정(revision)으로 올린다. 칸 자리를 바꾸지 않는
+   고침(글자 오기 등)임을 확인했으면 --allow-written 으로 넘긴다.
 =========================================================================== */
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -36,6 +43,7 @@ const asIdx = args.indexOf('--as');
 const AS = asIdx >= 0 ? args[asIdx + 1] : '000000';
 const dmIdx = args.indexOf('--dmr');
 const DMR = dmIdx >= 0 ? args[dmIdx + 1] : null;
+const ALLOW_WRITTEN = args.includes('--allow-written');
 const file = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--as' && args[i - 1] !== '--dmr');
 if (!file || !existsSync(file)) {
   console.error('자료 파일 경로를 주십시오:  node scripts/load-br-forms.mjs <양식.json> [--prod] [--as 사번]');
@@ -65,7 +73,7 @@ console.log(`대상 ${local ? '로컬' : '운영'} · 제품 ${P} · 양식 ${da
 const actor = (await c.query(`select id from app_user where login_code = $1`, [AS])).rows[0]?.id;
 if (!actor) { console.error(`사번 ${AS} 계정이 없습니다`); process.exit(2); }
 
-const n = { set: 0, same: 0, missing: [], made: 0 };
+const n = { set: 0, same: 0, missing: [], made: 0, written: [] };
 try {
   await c.query('begin');
   await c.query('set local role app_role');
@@ -82,6 +90,16 @@ try {
       ...(data.docs ?? []),
     ];
     for (const d of docs) {
+      /* 적힌 칸이 있는 문서는 판 묶음을 옮기지 않는다 - 그 일차의 양식이 범위에서 빠진다 (연결 감사 2-2) */
+      if (!ALLOW_WRITTEN && (await c.query(
+        `select 1 from mfg_doc m
+          where m.product_code = $1 and m.doc_no = $2 and m.revision = $3 and m.kind = $4
+            and m.device_master_id is distinct from $5
+            and exists (select 1 from br_entry e where e.doc_id = m.id)`,
+        [P, d.doc_no, d.revision, d.kind, dm])).rowCount) {
+        n.written.push(`${d.doc_no} ${d.revision} (판 묶음)`);
+        continue;
+      }
       const had = await c.query(
         `update mfg_doc set device_master_id = $5
           where product_code = $1 and doc_no = $2 and revision = $3 and kind = $4
@@ -104,6 +122,16 @@ try {
   }
   for (const f of data.forms) {
     const { doc_no, revision, ...form } = f;
+    /* 적힌 칸이 있는 양식의 모양은 그 자리에서 바꾸지 않는다 - 새 개정으로 (연결 감사 2-2) */
+    if (!ALLOW_WRITTEN && (await c.query(
+      `select 1 from mfg_doc m
+        where m.product_code = $1 and m.doc_no = $2 and m.revision = $3 and m.kind = 'BR'
+          and m.form is not null and m.form is distinct from $4::jsonb
+          and exists (select 1 from br_entry e where e.doc_id = m.id)`,
+      [P, doc_no, revision, JSON.stringify(form)])).rowCount) {
+      n.written.push(`${doc_no} ${revision} (모양)`);
+      continue;
+    }
     const r = await c.query(
       `update mfg_doc set form = $4::jsonb
         where product_code = $1 and doc_no = $2 and revision = $3 and kind = 'BR'
@@ -122,4 +150,6 @@ try {
   process.exitCode = 1;
 }
 await c.end();
-console.log(`${DMR ? `문서 세움 ${n.made} · ` : ''}붙임 ${n.set} · 같아서 넘김 ${n.same}${n.missing.length ? ` · 문서 없음 ${n.missing.join(', ')}` : ''}`);
+console.log(`${DMR ? `문서 세움 ${n.made} · ` : ''}붙임 ${n.set} · 같아서 넘김 ${n.same}${n.missing.length ? ` · 문서 없음 ${n.missing.join(', ')}` : ''}`
+  + (n.written.length ? `
+적힌 칸이 있어 건드리지 않음: ${n.written.join(', ')} - 고친 양식은 새 개정으로 올리십시오 (칸 자리를 바꾸지 않는 고침이면 --allow-written)` : ''));

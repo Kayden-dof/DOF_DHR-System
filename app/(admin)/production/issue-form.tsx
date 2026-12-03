@@ -458,8 +458,15 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
                 </tr>
               </thead>
               <tbody>
-                {pv.requirements.map((r, i) => (
-                  <tr key={i}>
+                {pv.requirements.map((r, i) => {
+                  /*
+                   * 연구용 샘플은 끝 공정 뒤를 하지 않고(0197 wo_op_in_scope), 재고에서 빠지지 않는 연구용 로트로
+                   * 투입한다(0198) - 준비 카드(lib/prep-stock prepShort)와 같은 규칙으로 «모자람» 을 짚지 않는다 (연결 감사 1-7)
+                   */
+                  const endSeq = dmOps.find((o) => o.id === endSel)?.seq ?? Infinity;
+                  const past = rnd && r.operation_seq > endSeq;
+                  return (
+                  <tr key={i} className={past ? 'opacity-50' : undefined}>
                     <td className="td text-muted">{chem(r.operation_name)}</td>
                     <td className="td ">
                       <span className="font-mono">{r.item_code}</span> {r.item_name}
@@ -478,7 +485,9 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
                       * 아니다.
                       */}
                     <td className="td tnum text-right ">
-                      {(() => {
+                      {past ? <span className="text-faint">끝 공정 뒤 · 하지 않음</span>
+                        : rnd ? <span className="text-muted">연구용 · 재고에서 안 빠짐</span>
+                        : (() => {
                         const have = Number(r.on_hand ?? 0);
                         const need = r.required === null ? null : Number(r.required);
                         const short = need !== null && have < need;
@@ -503,7 +512,8 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
                       ) : <span className="text-faint">-</span>}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

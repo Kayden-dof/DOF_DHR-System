@@ -33,10 +33,10 @@ export default function SolutionSheetClient({ initial, lotId, lots, canWrite, ba
   const notice = canWrite && printed.length > 0 ? (
     <div className="qd-notice block" data-tone="warning" role="note">
       <p className="text-sm font-semibold text-ink">
-        이 원액을 쓴 {printed.join(' · ')}는 이미 인쇄 · 마감됐습니다.
+        이 원액을 쓴 {printed.join(' · ')}는 이미 마감됐습니다.
       </p>
       <p className="mt-1 text-sm text-body">
-        여기서 고치면 다시 뽑는 종이가 처음 종이와 달라집니다. 고치는 사유를 적은 뒤 칸을 고치십시오.
+        여기서 고치면 그 일차를 뽑는 종이(이미 뽑았으면 처음 종이와)가 달라집니다. 고치는 사유를 적은 뒤 칸을 고치십시오.
         사유는 감사추적에 남습니다.
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">

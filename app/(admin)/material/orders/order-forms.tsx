@@ -169,6 +169,16 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
                 사용 단위로 <span className="tnum">{usageQty.toLocaleString('ko-KR', { maximumFractionDigits: 6 })}</span> {usage}
               </p>
             )}
+            {/*
+              * 입고 창은 품목의 환산으로 센다(receive-form). 품목 구매 단위와 같은 단위를 다른 환산으로 적으면
+              * 같은 BOX 를 입고에서 다른 양으로 세어 미입고가 남는다. 막지 않고 알린다 (연결 감사 5-16)
+              */}
+            {unit === item?.purchase_uom && known[unit] && factor && Number(factor) !== Number(known[unit]) && (
+              <p className="mt-1 text-xs text-warn">
+                품목의 환산은 1 {unit} = {known[unit]} {usage}입니다. 입고 창은 품목 환산으로 세므로 같은 단위가
+                다른 양으로 잡힙니다. 환산이 바뀌었으면 품목 설정에서 먼저 고치십시오.
+              </p>
+            )}
           </div>
         )}
         <div>

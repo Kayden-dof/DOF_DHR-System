@@ -111,10 +111,22 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
     setPrice(o.unit_price ? String(Number(o.unit_price)) : '');
   };
 
+  /*
+   * 품목을 고르면 그 품목의 열린 발주가 하나뿐일 때 그 발주를 미리 고른다 (연결 감사 5-4). 발주에 잇지 않은 입고는
+   * 발주를 «발주중» 으로 남겨 재고와 발주중에 두 번 잡힌다. 여럿이면 고르지 않고 아래에서 알린다.
+   * 기존 보유분(existing)은 발주로 들어온 것이 아니라 잇지 않는다.
+   */
+  const pickItem = (id: string) => {
+    setItemId(id); setSupplierId(''); setPoId('');
+    if (existing) return;
+    const open = orders.filter((o) => o.item_id === id && remain(o) > 0);
+    if (open.length === 1) takePo(open[0].id);
+  };
+
   /* 발주 줄에서 열면 늘 그 발주로, 재고 증감에서 열면 그 품목으로 시작한다 */
   const start = () => {
     if (presetPo) takePo(presetPo);
-    else if (presetItem) { setItemId(presetItem); setPoId(''); setSupplierId(''); }
+    else if (presetItem) pickItem(presetItem);
     setOpen(true);
   };
 
@@ -193,7 +205,7 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
         <div className="lg:col-span-2">
           <label className="label" htmlFor={`${uid}-item_id`}>품목</label>
           <select id={`${uid}-item_id`} name="item_id" required value={item?.id ?? ''}
-                  onChange={(e) => { setItemId(e.target.value); setSupplierId(''); }} className="input">
+                  onChange={(e) => pickItem(e.target.value)} className="input">
             {pool.map((i) => (
               <option key={i.id} value={i.id}>{i.code} · {i.name}</option>
             ))}
@@ -225,6 +237,15 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
               </option>
             ))}
           </select>
+          {!po && !existing && item && (() => {
+            const n = orders.filter((o) => o.item_id === item.id && remain(o) > 0).length;
+            return n > 0 ? (
+              <p className="mt-1 text-xs text-warn">
+                이 품목에 열린 발주가 {n}건 있습니다. 발주로 들어온 것이면 고르십시오 - 고르지 않으면 그 발주가
+                계속 «발주중» 으로 남아 재고와 두 번 잡힙니다.
+              </p>
+            ) : null;
+          })()}
           {po && Number(po.received ?? 0) > 0 && (
             <p className="mt-1 text-xs text-muted">
               이미 <b className="tnum text-ink">{num(Number(po.received))}</b> 들어왔습니다.

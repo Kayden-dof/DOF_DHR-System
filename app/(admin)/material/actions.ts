@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { withActor, dbMessage } from '@/lib/db';
 import { requireUser, hasRole } from '@/lib/session';
-import type { FormState } from '@/lib/forms';
+import { MOVEMENT_TYPES, type FormState } from '@/lib/forms';
 import { BOM_BASIS_SQL } from '@/lib/min-stock';
 
 async function mgr() {
@@ -334,6 +334,8 @@ export async function moveStock(_p: FormState, form: FormData): Promise<FormStat
   try {
     const me = await mgr();
     const type = String(form.get('type') ?? '');
+    /* 화면이 내는 넷만 받는다 - 원액 원료(SOLUTION) · 장입(BATCH_LOAD) 같은 시스템 줄은 그 자리의 함수만 쓴다 (연결 감사 1-17) */
+    if (!MOVEMENT_TYPES.some((m) => m.code === type)) return { error: '증감 종류를 고르십시오' };
     const raw = num(form.get('qty'), '수량');
     const qty = type === 'RETURN' ? Math.abs(raw)
               : type === 'ADJUSTMENT' ? raw

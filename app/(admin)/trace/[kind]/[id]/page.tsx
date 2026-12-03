@@ -72,6 +72,8 @@ interface ProductLotRow {
   qty_produced: number; qty_sample: number; qty_available: number;
   manufactured_on: string; expiry_date: string; status: string;
   shipped: number; customers: string | null;
+  /** 요청 대장 인계 · 불량 · 받은 사람 · 연구용 (v_lot_outflow 0206) */
+  handed: number; scrapped: number; receivers: string | null; research: boolean;
 }
 
 export default async function TraceDetail({ params }: {
@@ -445,11 +447,10 @@ async function BatchView({ me, kind, id }: {
         `select pl.id, pl.lot_no, i.code as item_code, i.name as item_name,
                 pl.qty_produced, pl.qty_sample, pl.qty_available,
                 pl.manufactured_on, pl.expiry_date, pl.status::text as status,
-                coalesce((select sum(sh.qty)::int from shipment sh
-                           where sh.product_lot_id = pl.id), 0) as shipped,
-                (select string_agg(distinct sh.customer_name, ', ') from shipment sh
-                  where sh.product_lot_id = pl.id) as customers
+                /* 출고 · 인계 · 불량은 로트가 나간 길 한 벌에서 (0206) - 추적 인쇄와 같은 수량 줄 */
+                o.shipped, o.customers, o.handed, o.scrapped, o.receivers, o.research
            from product_lot pl join item i on i.id = pl.item_id
+           join v_lot_outflow o on o.product_lot_id = pl.id
           where pl.work_order_id = $1 order by i.code`, [woId]),
       /*
        * 공정 기록. 시각은 to_char 로 글자로 받는다 - 화면이 Date 를 받아 자르면
@@ -541,7 +542,9 @@ async function BatchView({ me, kind, id }: {
                   <th className="th text-right">샘플</th>
                   <th className="th text-right">잔여</th>
                   <th className="th text-right">출고</th>
-                  <th className="th">거래처</th>
+                  <th className="th text-right">인계</th>
+                  <th className="th text-right">불량</th>
+                  <th className="th">거래처 · 받은 사람</th>
                   <th className="th">유효기한</th>
                 </tr>
               </thead>
@@ -555,7 +558,12 @@ async function BatchView({ me, kind, id }: {
                     <td className="td tnum text-right text-muted">{l.qty_sample || ''}</td>
                     <td className="td tnum text-right">{num(l.qty_available)}</td>
                     <td className="td tnum text-right text-muted">{l.shipped || ''}</td>
-                    <td className="td text-muted">{l.customers ?? ''}</td>
+                    <td className="td tnum text-right text-muted">{l.handed || ''}</td>
+                    <td className="td tnum text-right text-muted">{l.scrapped || ''}</td>
+                    <td className="td text-muted">
+                      {[l.customers, l.receivers && `인계 ${l.receivers}`].filter(Boolean).join(' · ')}
+                      {l.research && <span className="ml-1 text-xs text-faint">연구용 샘플</span>}
+                    </td>
                     <td className="td tnum ">{fmtDate(l.expiry_date)}</td>
                   </tr>
                 ))}

@@ -39,6 +39,8 @@ export interface EquipRow extends EquipBuy {
   check_cycle: string; check_items: string | null;
   ops: { operation_id: string; code: string; name: string }[];
   used: number;
+  /** 쓰인 기록 수 - 시각 칸에서 고른 것까지 (v_equipment_use 0206) */
+  uses?: number;
   /** 최신 밸리데이션. 없으면 전부 null */
   performed_on: string | null; valid_until: string | null; report_no: string | null;
   days_left: number | null;
@@ -297,7 +299,7 @@ export function EquipCard({ e, ops, warnDays, writable = true }: {
           ) : (
             <span className="tnum text-xs text-muted">밸리데이션 만료 {fmtDate(e.valid_until)}</span>
           )}
-          <span className="tnum text-xs text-muted">기록 {e.used}건</span>
+          <span className="tnum text-xs text-muted">기록 {e.uses ?? e.used}건</span>
           <Link href={`/print/equipment-log/${e.id}`} className="qd-text-action">
             사용 기록
           </Link>

@@ -36,7 +36,7 @@ export const metadata = { title: '현황' };
 
 interface Counts {
   wo_open: number; wo_issued: number;
-  lots_packed: number; lots_await_release: number; lots_shippable: number;
+  lots_await_release: number;
   reorder: number; expiring: number; expired: number;
   eq_due: number; eq_gone: number;
   open_records: number; unprinted_days: number;
@@ -44,7 +44,7 @@ interface Counts {
 }
 
 interface Lists {
-  wo_open:        { batch_no: string; item_name: string; status: string }[];
+  wo_open:        { batch_no: string; item_name: string; status: string; research: boolean }[];
   open_records:   { batch_no: string; op_name: string; worker: string; day_no: number }[];
   unprinted_days: { batch_no: string; worker: string; day_no: number }[];
   await_release:  { lot_no: string; item_name: string; status: string }[];
@@ -66,15 +66,9 @@ export default async function Dashboard() {
         (select count(*)::int from work_order
           where status in ('ISSUED','IN_PROCESS','CUT'))                    as wo_open,
         (select count(*)::int from work_order where status = 'ISSUED')      as wo_issued,
-        /* 멸균 위탁으로 보낼 로트 - 마지막 공정까지 가지 않는 연구용 샘플은 빼고 (0197) */
-        (select count(*)::int from product_lot
-          where status = 'PACKED' and wo_runs_to_last(work_order_id))          as lots_packed,
         /* 출고 대기 - 지금 출고할 수 있는 수량이 남은 로트. 출고 화면과 같은 셈 (lot_ship_left · 0180 - 상태 · 멸균 보고서 · 멸균 수량) */
         (select count(*)::int from product_lot
           where lot_ship_left(id) > 0)                                      as lots_await_release,
-        (select count(*)::int from product_lot
-          where release_approved_by is not null and qty_available > 0
-            and not pl_is_research(id))                                     as lots_shippable,
         (select count(*)::int from v_reorder_alert)                         as reorder,
         (select count(*)::int from material_lot
           where status = 'AVAILABLE' and expiry_date is not null
@@ -93,10 +87,13 @@ export default async function Dashboard() {
                              where e.id = s.id and e.check_cycle = 'NONE')
             and (valid_until is null
                  or valid_until < (timezone('Asia/Seoul', now()))::date))      as eq_gone,
-        (select count(*)::int from process_record where ended_at is null)   as open_records,
+        /* 취소한 배치의 기록은 세지 않는다 - 그 배치 화면의 «남은 일» 이 비는 것과 같은 규칙 (연결 감사 3-11) */
+        (select count(*)::int from process_record pr join work_order wo on wo.id = pr.work_order_id
+          where pr.ended_at is null and wo.status <> 'CANCELLED')           as open_records,
         (select count(*)::int from (
            select pr.work_order_id, pr.day_no, pr.worker_id
-             from process_record pr
+             from process_record pr join work_order wo on wo.id = pr.work_order_id
+            where wo.status <> 'CANCELLED'
             group by 1,2,3
            having not exists (select 1 from day_lock dl
                                where dl.work_order_id = pr.work_order_id
@@ -150,7 +147,8 @@ export default async function Dashboard() {
     lists: await db.one<Lists>(
       `select
         (select coalesce(json_agg(x), '[]'::json) from (
-           select wo.batch_no, i.name as item_name, wo.status::text as status
+           select wo.batch_no, i.name as item_name, wo.status::text as status,
+                  wo_is_research(wo.id) as research
              from work_order wo
              join device_master dm on dm.id = wo.device_master_id
              join item i on i.id = dm.item_id
@@ -163,7 +161,7 @@ export default async function Dashboard() {
              join work_order wo on wo.id = pr.work_order_id
              join dmr_operation o on o.id = pr.operation_id
              join app_user u on u.id = pr.worker_id
-            where pr.ended_at is null
+            where pr.ended_at is null and wo.status <> 'CANCELLED'
             order by pr.work_date desc, pr.day_no desc limit 9) x)         as open_records,
 
         (select coalesce(json_agg(x), '[]'::json) from (
@@ -173,7 +171,8 @@ export default async function Dashboard() {
              from process_record pr
              join work_order wo on wo.id = pr.work_order_id
              join app_user u on u.id = pr.worker_id
-            where not exists (select 1 from day_lock dl
+            where wo.status <> 'CANCELLED'
+              and not exists (select 1 from day_lock dl
                                where dl.work_order_id = pr.work_order_id
                                  and dl.day_no = pr.day_no
                                  and dl.worker_id = pr.worker_id)
@@ -276,7 +275,7 @@ export default async function Dashboard() {
   const stats: StatItem[] = [
     { label: '진행 중인 배치', value: c.wo_open, unit: '건', href: '/production?status=OPEN',
       detail: statRows(L.wo_open.map((r) => ({
-        left: mono(r.batch_no), sub: r.item_name,
+        left: mono(r.batch_no), sub: r.research ? `${r.item_name} · 연구용 샘플` : r.item_name,
         right: WO_STATUS_LABEL[r.status] ?? r.status,
       })), '진행 중인 배치가 없습니다', c.wo_open) },
 

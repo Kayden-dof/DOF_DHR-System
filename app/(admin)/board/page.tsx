@@ -180,9 +180,10 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
               o.ship_by::text as ship_by,
               (o.ship_by - (timezone('Asia/Seoul', now()))::date)::int as days_left,
               i.code, i.name, l.qty, so_line_shipped(l.id) as shipped, so_line_left(l.id) as left_qty,
+              /* 취소한 배치는 뺀다 - 덮인 개수(so_line_covered)와 같은 모집단 (연결 감사 3-8) */
               (select string_agg(wo.batch_no, ', ' order by wo.batch_no)
                  from work_order_so_line w join work_order wo on wo.id = w.work_order_id
-                where w.sales_order_line_id = l.id and w.unlinked_at is null) as batches
+                where w.sales_order_line_id = l.id and w.unlinked_at is null and wo.status <> 'CANCELLED') as batches
          from sales_order o
          join customer c on c.id = o.customer_id
          join sales_order_line l on l.sales_order_id = o.id and l.cancelled_at is null

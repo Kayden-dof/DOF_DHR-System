@@ -63,7 +63,9 @@ export default async function SalesOrdersPage() {
                          'free_qty', l.free_qty,
                          'shipped', so_line_shipped(l.id), 'left', so_line_left(l.id),
                          'cancelled', l.cancelled_at is not null,
-                         'batches', (select string_agg(wo.batch_no, ', ' order by wo.batch_no)
+                         /* 취소한 배치는 «(취소)» 를 붙인다 - 덮인 개수에는 들지 않는다 (연결 감사 3-8) */
+                         'batches', (select string_agg(wo.batch_no || case when wo.status = 'CANCELLED' then ' (취소)' else '' end,
+                                                       ', ' order by wo.batch_no)
                                        from work_order_so_line w join work_order wo on wo.id = w.work_order_id
                                       where w.sales_order_line_id = l.id and w.unlinked_at is null),
                          'shipments', coalesce((

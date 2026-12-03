@@ -24,6 +24,8 @@ export interface LotRow {
   manufactured_on: string; expiry_date: string; status: string;
   location: string | null; shelf_months: number | null; shipped: number;
   rework: number; concession: number; scrap: number;
+  /** 요청 대장으로 넘긴 수량 (0201 · v_lot_outflow 0206) */
+  handed?: number;
   /** 이 제조번호를 가리키는 기록이 있는가 (0151). 없으면 지울 수 있다 */
   used?: boolean;
 }

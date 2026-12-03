@@ -235,7 +235,12 @@ export async function solutionLink(db: Db, lotNo: string | null): Promise<Soluti
  */
 export async function solutionLockedDays(db: Db, lotId: string): Promise<string[]> {
   return (await db.rows<{ label: string }>(
-    `select distinct wo.batch_no, pr.day_no, wo.batch_no || ' ' || pr.day_no || '일차' as label
+    /* 마감(잠금)은 인쇄 없이도 된다(현장 closeDay · 0054) - 인쇄하지 않은 날은 그렇다고 적는다 (연결 감사 2-12) */
+    `select distinct wo.batch_no, pr.day_no, wo.batch_no || ' ' || pr.day_no || '일차'
+            || case when exists (select 1 from record_print rp
+                                  where rp.kind = 'DAY_RECORD' and rp.work_order_id = pr.work_order_id
+                                    and rp.day_no = pr.day_no and rp.worker_id = pr.worker_id)
+                    then '' else ' (마감만 · 인쇄 전)' end as label
        from process_record pr
        join work_order wo on wo.id = pr.work_order_id
        join material_lot sl on sl.id = $1::uuid

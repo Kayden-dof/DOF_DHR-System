@@ -71,6 +71,13 @@ export default async function RecordSheetPage({ params, searchParams }: {
             and i.is_active and i.type not in ('RAW', 'FIN') and i.id <> research_item_id()
        ) x
         order by x.outside, x.k, x.code, x.lot_no`, [pr]),
+    /*
+     * 기록서 칸에 적었는데 순 투입이 없는 자재 로트 (0194 br_unissued_lots). 현장의 «적으면 투입»(lib/auto-issue)은
+     * 본인 · 잠기지 않은 일차만이라, 관리자가 여기서 적은 원액은 투입되지 않는다 - 투입 판에 띄우고 미리 고른다
+     * (연결 감사 2-13). 자동으로 넣지는 않는다.
+     */
+    unissued: await db.rows<{ id: string; lot_no: string; item_name: string }>(
+      `select material_lot_id::text as id, lot_no, item_name from br_unissued_lots($1) order by lot_no`, [pr]),
   }));
   if (!d.head) notFound();
   if (!d.sheet) {
@@ -86,7 +93,7 @@ export default async function RecordSheetPage({ params, searchParams }: {
       <RecordSheetClient initial={{ ...d.sheet, locked: false }} recordId={pr} woId={id}
                          title={`${d.head.batch_no} · ${d.head.day_no}일차 · ${chem(d.head.op_name)} · ${d.head.worker}`}
                          locked={d.head.locked} equip={d.equip} />
-      <IssuePanel recordId={pr} woId={id} lots={d.lots} />
+      <IssuePanel recordId={pr} woId={id} lots={d.lots} unissued={d.unissued} />
     </div>
   );
 }

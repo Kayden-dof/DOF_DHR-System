@@ -112,7 +112,8 @@ export default async function ProductionOverview() {
           (select count(*)::int from work_order where status in ('ISSUED','IN_PROCESS','CUT')) as wo_open,
           (select count(*)::int from (
              select pr.work_order_id, pr.day_no, pr.worker_id
-               from process_record pr
+               from process_record pr join work_order wo on wo.id = pr.work_order_id
+              where wo.status <> 'CANCELLED'   -- 취소한 배치는 뺀다 (연결 감사 3-11)
               group by 1,2,3
              having not exists (select 1 from day_lock dl
                                  where dl.work_order_id = pr.work_order_id

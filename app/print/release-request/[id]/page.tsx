@@ -34,6 +34,8 @@ interface Row {
   qty_produced: number; qty_sample: number; qty_available: number;
   manufactured_on: string; expiry_date: string;
   shipped: number; steril_cert: string | null; spec: string; shelf_basis: string;
+  /** 요청 대장 인계 · 불량 (v_lot_outflow 0206) - 잔여가 생산 - 기출고와 다른 까닭. 자료 식별자 밖 */
+  handed: number; scrapped: number;
 }
 
 /* 규격 문구는 DB 의 spec_label() 하나에서만 만든다 (0057 · 3차 검수 결함 1) */
@@ -118,14 +120,14 @@ export default async function ReleaseRequestSheet({
               shelf_life_basis(pl.shelf_life_ref, pl.item_id) as shelf_basis,
               pl.qty_produced, pl.qty_sample, pl.qty_available,
               pl.manufactured_on, pl.expiry_date,
-              coalesce((select sum(sh.qty)::int from shipment sh
-                         where sh.product_lot_id = pl.id), 0) as shipped,
+              o.shipped, o.handed, o.scrapped,
               (select sb.cert_no from steril_batch_lot sbl
                  join steril_batch sb on sb.id = sbl.steril_batch_id
                 where sbl.product_lot_id = pl.id and sb.cert_no is not null
                 order by sb.received_at desc limit 1) as steril_cert
          from product_lot pl
          join item i on i.id = pl.item_id
+         join v_lot_outflow o on o.product_lot_id = pl.id
         where pl.work_order_id = $1 and pl.id = any($2::uuid[])
           and not pl_is_research(pl.id)   -- 연구용 샘플은 출하 승인을 요청하지 않는다 (0197)
         order by i.code`, [id, [...sel.keys()]]);
@@ -222,7 +224,14 @@ export default async function ReleaseRequestSheet({
                 <div className="text-[8px] font-normal leading-tight">{r.shelf_basis}</div>
               </td>
               <td className="text-right tnum">{r.qty_produced}</td>
-              <td className="text-right tnum">{r.shipped || ''}</td>
+              <td className="text-right tnum">
+                {r.shipped || ''}
+                {(r.handed > 0 || r.scrapped > 0) && (
+                  <div className="text-[8px] leading-tight">
+                    {[r.handed > 0 ? `인계 ${r.handed}` : '', r.scrapped > 0 ? `불량 ${r.scrapped}` : ''].filter(Boolean).join(' · ')}
+                  </div>
+                )}
+              </td>
               <td className="text-right tnum">{r.qty_available}</td>
               <td className="text-right tnum text-base font-bold">{sel.get(r.id)}</td>
               <td className="font-mono text-[10px]">{r.steril_cert ?? ''}</td>

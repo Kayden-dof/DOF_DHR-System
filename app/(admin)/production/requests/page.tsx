@@ -44,14 +44,17 @@ export default async function RequestsPage({ searchParams }: { searchParams: Sea
       `select x.* from (
          select r.id, r.request_no, r.received_on::text as received_on, r.request_dept, r.requester, r.purpose, r.urgent,
                 case when r.status <> 'OPEN' then r.status
-                     when exists (select 1 from request_ledger_wo w where w.request_id = r.id and w.unlinked_at is null)
+                     /* 취소한 배치는 «진행» 으로 세지 않는다 (연결 감사 3-7) */
+                     when exists (select 1 from request_ledger_wo w join work_order wo on wo.id = w.work_order_id
+                                   where w.request_id = r.id and w.unlinked_at is null and wo.status <> 'CANCELLED')
                        or exists (select 1 from request_handover h where h.request_id = r.id and h.cancelled_at is null)
                      then 'PROGRESS' else 'OPEN' end as stage,
                 (select string_agg(concat_ws(' ', nullif(l->>'model', ''), nullif(l->>'note', ''),
                                              case when nullif(l->>'qty', '') is not null then 'x' || (l->>'qty') end), ' · ')
                    from jsonb_array_elements(r.lines) l) as items,
                 (select min(nullif(l->>'due', '')) from jsonb_array_elements(r.lines) l) as due,
-                (select string_agg(wo.batch_no, ' · ' order by wo.issued_at)
+                (select string_agg(wo.batch_no || case when wo.status = 'CANCELLED' then ' (취소)' else '' end,
+                                   ' · ' order by wo.issued_at)
                    from request_ledger_wo w join work_order wo on wo.id = w.work_order_id
                   where w.request_id = r.id and w.unlinked_at is null) as batches,
                 coalesce((select sum(h.qty) from request_handover h

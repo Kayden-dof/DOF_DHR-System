@@ -36,6 +36,8 @@ interface LotRow {
   qty_received: string; qty_available: string;
   status: string; expiry_date: string | null;
   thickness_band: string | null; qc_passed_on: string | null; used_in: number;
+  /** 장입 · 투입 · 재고 증감 · 원액 원료 · 라벨 인쇄 등 이 로트를 가리키는 기록이 있는가 (0206) */
+  used: boolean;
   /* 정정 화면이 지금 값을 그대로 들고 열려야 한다 (5차 감사 A1) */
   unit_price: string | null; location: string | null;
 }
@@ -77,9 +79,15 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
               ml.status::text as status, ml.expiry_date, ml.thickness_band,
               ml.qc_passed_on,
               ml.unit_price, ml.location,
-              (select count(distinct pr.work_order_id)::int
-                 from material_issue mi join process_record pr on pr.id = mi.process_record_id
-                where mi.material_lot_id = ml.id) as used_in
+              /* 쓰인 배치 - 투입과 장입(원재료)을 함께 센다 (연결 감사 1-16) */
+              (select count(distinct w)::int from (
+                 select pr.work_order_id as w
+                   from material_issue mi join process_record pr on pr.id = mi.process_record_id
+                  where mi.material_lot_id = ml.id
+                 union all
+                 select wo.id from work_order wo where wo.material_lot_id = ml.id) u) as used_in,
+              /* 이 로트를 가리키는 기록이 있는가 - 있으면 지우기 단추를 내지 않는다 (0206 material_lot_used) */
+              material_lot_used(ml.id) as used
          from material_lot ml
          join item i on i.id = ml.item_id
          left join supplier s on s.id = ml.supplier_id
@@ -278,7 +286,7 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
                         thickness_band: l.thickness_band,
                         qc_passed_on: l.qc_passed_on as unknown as string | null,
                       }} />}
-                        {!l.used_in && <DeleteLotForm lot={{ id: l.id, lot_no: l.lot_no, item_name: l.item_name }} />}
+                        {!l.used && <DeleteLotForm lot={{ id: l.id, lot_no: l.lot_no, item_name: l.item_name }} />}
                       </RowMenu>
                     </Td>}
                   </tr>

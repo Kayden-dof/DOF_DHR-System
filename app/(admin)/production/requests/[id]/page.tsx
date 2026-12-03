@@ -61,20 +61,35 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
            from request_handover h join product_lot pl on pl.id = h.product_lot_id join item i on i.id = pl.item_id
           where h.request_id = $1
           order by h.handed_on, h.registered_at`, [id]),
-      /* 인계할 로트: 이 요청에 이어진 배치의 로트가 먼저, 그다음 요청 품목 줄의 형명 로트 (연구용 로트는 그 배치 것만) */
+      /*
+       * 인계할 로트: 이 요청에 이어진 배치의 로트가 먼저, 그다음 요청 품목 줄의 형명 로트 (연구용 로트는 그 배치 것만).
+       * 주문에 걸린 배치의 로트는 뒤로 미루고 «주문 … 몫» 을 붙인다 - 인계하면 그 주문의 덮인 개수가 준다.
+       * 포장 전 · 멸균 위탁 중(실물이 밖에 있음)도 이름표에 적는다. 막지는 않는다 (연결 감사 3-4 · 4-8)
+       */
       lots: await db.rows<LotOpt>(
         `select pl.id, concat(pl.lot_no, ' · ', i.code, coalesce(' · ' || pl.size_note, ''), ' · 남음 ', pl.qty_available,
-                              ' · ', wo.batch_no) as label,
+                              ' · ', wo.batch_no,
+                              case pl.status when 'CUT' then ' · 포장 전'
+                                             when 'STERILIZING' then ' · 멸균 위탁 중 (밖에 있음)' else '' end,
+                              ' · 주문 ' || so.po_nos || ' 몫') as label,
                 exists (select 1 from request_ledger_wo x where x.request_id = $1 and x.unlinked_at is null
                                                            and x.work_order_id = pl.work_order_id) as mine
            from product_lot pl join item i on i.id = pl.item_id join work_order wo on wo.id = pl.work_order_id
-          where pl.qty_available > 0 and pl.status <> 'DISPOSED'
+           left join lateral (
+             select string_agg(distinct o.customer_po_no, ', ') as po_nos
+               from work_order_so_line w
+               join sales_order_line l on l.id = w.sales_order_line_id
+               join sales_order o on o.id = l.sales_order_id
+              where w.work_order_id = wo.id and w.unlinked_at is null and l.item_id = pl.item_id
+                and l.cancelled_at is null and o.cancelled_at is null
+           ) so on true
+          where pl.qty_available > 0 and pl.status <> 'DISPOSED' and wo.status <> 'CANCELLED'
             and (exists (select 1 from request_ledger_wo x where x.request_id = $1 and x.unlinked_at is null
                                                             and x.work_order_id = pl.work_order_id)
                  or (not pl_is_research(pl.id)
                      and i.code in (select nullif(l->>'model', '') from request_ledger r, jsonb_array_elements(r.lines) l
                                      where r.id = $1)))
-          order by mine desc, i.code, pl.lot_no`, [id]),
+          order by mine desc, (so.po_nos is not null), i.code, pl.lot_no`, [id]),
       /* 이을 수 있는 배치: 취소하지 않았고 다른 요청에 이어지지 않은 것 */
       woOpts: await db.rows<WoOpt>(
         `select wo.id, concat(wo.batch_no, ' · ', wo.wo_no, case when wo.purpose = 'RND' then ' · 연구용 샘플' else '' end,
@@ -97,8 +112,10 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   const handed = d.hands.filter((h) => !h.cancelled).reduce((a, h) => a + h.qty, 0);
   const modelSum = new Map(d.byModel.map((x) => [x.code, x.qty]));
   const printed = d.links.filter((l) => l.printed).length;
+  /* 취소한 배치는 이음을 두되 «진행» 으로 세지 않는다 - 이을 때 고르는 목록(woOpts)과 같은 규칙 (연결 감사 3-7) */
+  const live = d.links.filter((l) => l.status !== 'CANCELLED');
   const stage = head.status !== 'OPEN' ? head.status
-    : d.links.length > 0 || d.hands.some((h) => !h.cancelled) ? 'PROGRESS' : 'OPEN';
+    : live.length > 0 || d.hands.some((h) => !h.cancelled) ? 'PROGRESS' : 'OPEN';
 
   return (
     <div className="space-y-5">
@@ -180,8 +197,15 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
               <li key={l.link_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
                 <Link href={`/production/${l.wo_id}`} className="font-mono font-semibold text-ink underline">{l.batch_no}</Link>
                 <span className="font-mono text-muted">{l.wo_no}</span>
-                <Tag tone="quiet">{WO_STATUS_LABEL[l.status] ?? l.status}</Tag>
+                <Tag tone={l.status === 'CANCELLED' ? 'warn' : 'quiet'}>{WO_STATUS_LABEL[l.status] ?? l.status}</Tag>
+                {l.status === 'CANCELLED' && open && (
+                  <span className="text-xs text-muted">취소한 배치입니다. 샘플을 다시 만들려면 새 배치를 잇습니다.</span>
+                )}
                 {l.purpose === 'RND' && <Tag tone="warn">연구용 샘플</Tag>}
+                {/* 요청 목적과 배치 용도가 다르면 (연결 감사 2-7) */}
+                {(head.purpose === 'RND') !== (l.purpose === 'RND') && l.status !== 'CANCELLED' && (
+                  <Tag tone="warn">{head.purpose === 'RND' ? '요청은 연구개발 · 배치는 정식' : '요청은 연구개발 아님 · 배치는 연구용'}</Tag>
+                )}
                 <span className="text-muted">발행 {fmtDate(l.issued_at)}{l.complete_by ? ` · 완료예정 ${fmtDate(l.complete_by)}` : ''}</span>
                 {l.printed && <span className="text-xs text-faint">지시서 인쇄함</span>}
                 {open && <span className="ml-auto"><UnlinkForm id={head.id} linkId={l.link_id} batchNo={l.batch_no} /></span>}

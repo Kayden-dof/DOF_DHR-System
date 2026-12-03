@@ -362,7 +362,7 @@ export async function cancelWorkOrder(_p: FormState, form: FormData): Promise<Fo
     const back = rawBack === '' ? 0 : Number(rawBack);
     if (!Number.isInteger(back) || back < 0) return { error: '재고로 되돌릴 장수는 0 이상의 정수로 적으십시오' };
 
-    const { plans, lotNo } = await withActor(me.id, async (db) => {
+    const { plans, lotNo, requests } = await withActor(me.id, async (db) => {
       await db.rows(`update work_order set status='CANCELLED', cancelled_reason=$2 where id=$1`,
                     [id, reason]);
       if (back > 0) await db.rows(`select unload_work_order($1, $2)`, [id, back]);
@@ -372,6 +372,10 @@ export async function cancelWorkOrder(_p: FormState, form: FormData): Promise<Fo
           `select label from batch_plan where work_order_id = $1 order by start_on, label`, [id])).map((x) => x.label),
         lotNo: await db.val<string>(
           `select ml.lot_no from work_order wo join material_lot ml on ml.id = wo.material_lot_id where wo.id = $1`, [id]),
+        /* 이 지시에 이은 요청 (0201) - 이음은 두고 알린다. 요청은 «진행» 에서 빠진다 (연결 감사 3-7) */
+        requests: (await db.rows<{ request_no: string }>(
+          `select r.request_no from request_ledger_wo x join request_ledger r on r.id = x.request_id
+            where x.work_order_id = $1 and x.unlinked_at is null order by r.request_no`, [id])).map((x) => x.request_no),
       };
     });
     bump(id);
@@ -381,7 +385,8 @@ export async function cancelWorkOrder(_p: FormState, form: FormData): Promise<Fo
       message: '작업 지시를 취소했습니다. 지시서번호와 배치번호는 소멸하며 재사용하지 않습니다.'
         + (back > 0 ? ` 장입한 원재료 ${back}장을 로트 ${lotNo} 재고로 되돌렸습니다.` : '')
         + (plans.length ? ` 이 지시에 이은 배치 계획 ${plans.join(' · ')}는 지시 없는 계획으로 다시 셉니다.`
-          + ' 생산 › 일정에서 새 지시를 내거나 이으십시오.' : ''),
+          + ' 생산 › 일정에서 새 지시를 내거나 이으십시오.' : '')
+        + (requests.length ? ` 이 지시에 이은 요청 ${requests.join(' · ')}은 샘플을 다시 만들려면 요청 대장에서 새 배치를 이으십시오.` : ''),
     };
   } catch (e) {
     return { error: dbMessage(e) };
@@ -428,12 +433,20 @@ export async function setEndOperation(_p: FormState, form: FormData): Promise<Fo
     const op = String(form.get('end_operation_id') ?? '');
     const reason = String(form.get('reason') ?? '').trim();
     if (!reason) return { error: '끝 공정을 바꾸는 사유를 적으십시오' };
-    const name = await withActor(me.id, (db) =>
-      db.val<string>(
+    const { name, printed } = await withActor(me.id, async (db) => ({
+      name: await db.val<string>(
         `update work_order set end_operation_id = $2 where id = $1
-         returning (select o.name from dmr_operation o where o.id = $2)`, [id, op]), { reason });
+         returning (select o.name from dmr_operation o where o.id = $2)`, [id, op]),
+      /* 작업지시서는 공정을 끝 공정에서 자른다 - 이미 뽑은 종이와 범위가 갈린다 (연결 감사 3-10) */
+      printed: await db.val<boolean>(
+        `select exists (select 1 from record_print p where p.work_order_id = $1 and p.kind = 'WORK_ORDER')`, [id]),
+    }), { reason });
     bump(id);
-    return { ok: true, message: `끝 공정을 ${name ?? ''}(으)로 바꿨습니다.` };
+    return {
+      ok: true,
+      message: `끝 공정을 ${name ?? ''}(으)로 바꿨습니다.`
+        + (printed ? ' 이미 뽑은 작업지시서의 공정 범위와 달라졌습니다. 작업지시서를 다시 인쇄하십시오.' : ''),
+    };
   } catch (e) {
     return { error: dbMessage(e) };
   }

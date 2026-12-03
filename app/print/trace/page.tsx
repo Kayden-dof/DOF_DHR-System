@@ -137,10 +137,11 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
                  from process_record p2 join app_user u on u.id in (p2.worker_id, p2.rotation_worker_id)
                 where p2.work_order_id = $1::uuid and p2.operation_id = o.id
                   and (p2.product_lot_id is null or p2.product_lot_id = $2::uuid)) as workers,
-              (select string_agg(distinct e, ' · ')
-                 from process_record p3, unnest(array[p3.equipment_id] || coalesce(p3.extra_equipment_ids, '{}')) e
-                where p3.work_order_id = $1::uuid and p3.operation_id = o.id and e is not null and e <> ''
-                  and (p3.product_lot_id is null or p3.product_lot_id = $2::uuid)) as equip
+              /* 공정 기록의 설비와 시각 칸에서 고른 설비를 함께 (v_equipment_use 0206 · 연결 감사 2-5) */
+              (select string_agg(distinct u.code, ' · ')
+                 from v_equipment_use u
+                where u.work_order_id = $1::uuid and u.operation_id = o.id and nullif(u.code, '') is not null
+                  and (u.product_lot_id is null or u.product_lot_id = $2::uuid)) as equip
          from process_record pr
          join dmr_operation o on o.id = pr.operation_id
         where pr.work_order_id = $1::uuid and (pr.product_lot_id is null or pr.product_lot_id = $2::uuid)
@@ -233,6 +234,8 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
   const price = ships.find((s) => s.unit_price != null)?.unit_price;
   const shipped = ships.reduce((a, s) => a + s.qty, 0);
   const handed = hands.reduce((a, x) => a + x.qty, 0);
+  /* 불량(폐기)도 남은 수량을 줄인다 - 수량 줄의 합이 맞게 (연결 감사 4-13) */
+  const scrapped = nc.filter((n) => n.what === '제품' && n.outcome === 'SCRAP').reduce((a, n) => a + n.qty, 0);
   /* 개체 범위 없이 통째로 나간 로트는 find_unit 이 개체를 «재고» 로 본다. 남은 수량이 0 이고 출고가 있으면 나간 것이다 */
   const standing = hit.seq == null ? null
     : hit.standing === '재고' && h.qty_available === 0 && ships.length > 0 ? '출고됨' : hit.standing;
@@ -263,7 +266,7 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
             <Kv k="제품표준서">{h.product_code ?? h.item_code}{h.dmr_revision ? ` · ${h.dmr_revision}` : ''}</Kv>
             <Kv k="지시 발행">{day(h.issued_on)}{h.prod_name ? ` · ${h.prod_name}` : ''}</Kv>
             <Kv k="제조일 · 유효기한">{day(h.manufactured_on)} · {day(h.expiry_date)}</Kv>
-            <Kv k="수량">생산 {num(h.qty_produced)} · 시료 {num(h.qty_sample)} · 출고 {num(shipped)}{handed > 0 ? ` · 인계 ${num(handed)}` : ''} · 남음 {num(h.qty_available)}</Kv>
+            <Kv k="수량">생산 {num(h.qty_produced)} · 시료 {num(h.qty_sample)} · 출고 {num(shipped)}{handed > 0 ? ` · 인계 ${num(handed)}` : ''}{scrapped > 0 ? ` · 불량 ${num(scrapped)}` : ''} · 남음 {num(h.qty_available)}</Kv>
             <Kv k="수주">{orders ?? '-'}</Kv>
           </Block>
           <Block title="원재료">

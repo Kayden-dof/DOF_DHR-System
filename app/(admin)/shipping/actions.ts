@@ -157,35 +157,6 @@ export async function cancelSterilSkip(_p: FormState, form: FormData): Promise<F
   }
 }
 
-/* ---------------------------------------------------------------------------
-   출하 승인 (§4.5)
-
-   품질책임자 계정은 열람 전용이다 (lib/roles.ts QP). 서면으로 승인한 내용을
-   관리자가 옮겨 적는다. 그래서 release_approved_by가 FK가 아니라 이름 문자열이다.
---------------------------------------------------------------------------- */
-export async function approveRelease(_p: FormState, form: FormData): Promise<FormState> {
-  try {
-    const me = await mgr();
-    const name = String(form.get('release_approved_by') ?? '').trim();
-    if (!name) return { error: '서면에 서명한 품질책임자 성명을 입력하십시오' };
-
-    await withActor(me.id, (db) =>
-      db.rows(
-        `update product_lot
-            set release_approved_by = $2, release_approved_on = $3::date,
-                status = 'RELEASE_APPROVED'
-          where id = $1`,
-        [String(form.get('id') ?? ''), name, String(form.get('release_approved_on') ?? '')]));
-    bump();
-    return {
-      ok: true,
-      message: `${name} 품질책임자의 서면 승인을 기록했습니다. 시스템이 판정한 것이 아닙니다.`,
-    };
-  } catch (e) {
-    return { error: dbMessage(e) };
-  }
-}
-
 export async function ship(_p: FormState, form: FormData): Promise<FormState> {
   let to = '';
   try {

@@ -5,6 +5,8 @@ import { requireUser, hasRole } from '@/lib/session';
 
 export interface RequirementRow {
   operation_code: string;
+  /** 공정 차례 - 연구용 샘플의 끝 공정 뒤인지 화면이 가른다 (연결 감사 1-7) */
+  operation_seq: number;
   operation_name: string;
   item_code: string;
   item_name: string;
@@ -21,7 +23,7 @@ export interface RequirementRow {
      막지 않는다 (§2 "경고만"). 모자라도 발행은 된다 - 오늘 들어올 수도 있고,
      시스템이 재고를 판정할 자리가 아니다.
      ------------------------------------------------------------------------ */
-  /** 지금 쓸 수 있는 재고 (사용 단위 합계) */
+  /** 지금 쓸 수 있는 재고 (사용 단위 합계). 기한 지난 로트 · 연구용 로트는 빼고 - 현장 고르는 목록과 같은 규칙 (연결 감사 1-11) */
   on_hand: string;
   /** 그중 가장 이른 유효기한. 없으면 null */
   soonest: string | null;
@@ -93,7 +95,7 @@ export async function previewIssue(
                  or v.valid_until < (timezone('Asia/Seoul', now()))::date)`,
         [materialLotId, sheets, deviceMasterId]),
       requirements: await db.rows<RequirementRow>(
-        `select o.code as operation_code, o.name as operation_name,
+        `select o.code as operation_code, o.seq as operation_seq, o.name as operation_name,
                 r.item_code, r.item_name, r.usage_uom, r.basis::text as basis, r.required,
                 st.on_hand::text as on_hand, st.soonest::text as soonest,
                 ((timezone('Asia/Seoul', now()))::date
@@ -107,7 +109,8 @@ export async function previewIssue(
                from material_lot ml
                join item i on i.id = ml.item_id
               where i.code = r.item_code
-                and ml.status = 'AVAILABLE' and ml.qty_available > 0
+                and ml.status = 'AVAILABLE' and ml.qty_available > 0 and not ml.is_research
+                and (ml.expiry_date is null or ml.expiry_date >= (timezone('Asia/Seoul', now()))::date)
            ) st on true
           where o.device_master_id = $1
           order by o.seq, r.item_code`,

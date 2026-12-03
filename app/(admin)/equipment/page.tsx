@@ -93,6 +93,10 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
                  where oe.equipment_id = e.id and oe.is_active), '[]'::json) as ops,
               (select count(*)::int from v_process_equipment ve
                 where ve.equipment_id = e.id) as used,
+              /* 사용 횟수 - 공정 기록의 설비와 시각 칸에서 고른 설비를 함께 센다 (v_equipment_use 0206 · 연결 감사 2-5).
+                 위 used 는 코드가 찍힌 기록 수라 코드 바꾸기를 막는 데만 쓴다 */
+              (select count(distinct u.process_record_id)::int from v_equipment_use u
+                where u.equipment_id = e.id) as uses,
               coalesce((
                 select json_agg(json_build_object(
                   'id', ev.id, 'performed_on', ev.performed_on, 'valid_until', ev.valid_until,

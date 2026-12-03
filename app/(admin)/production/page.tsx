@@ -107,11 +107,12 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
         where ($1::text is null
                or ($1 = 'OPEN' and wo.status::text = any($4::text[]))
                or wo.status::text = $1)
+          /* 남은 일로 거를 때 취소한 배치는 뺀다 - 현황 숫자와 같은 규칙 (연결 감사 3-11) */
           and ($2::text is null
-               or ($2 = 'records' and exists (
+               or ($2 = 'records' and wo.status <> 'CANCELLED' and exists (
                      select 1 from process_record pr
                       where pr.work_order_id = wo.id and pr.ended_at is null))
-               or ($2 = 'days' and exists (
+               or ($2 = 'days' and wo.status <> 'CANCELLED' and exists (
                      select 1 from process_record pr
                       where pr.work_order_id = wo.id
                         and not exists (select 1 from day_lock dl

@@ -82,13 +82,21 @@ export async function linkWorkOrder(_p: FormState, form: FormData): Promise<Form
     const id = String(form.get('id') ?? '');
     const wo = String(form.get('work_order_id') ?? '');
     if (!wo) return { error: '이을 배치를 고르십시오' };
-    const batch = await withActor(me.id, async (db) => {
+    const got = await withActor(me.id, async (db) => {
       await db.rows(`insert into request_ledger_wo (request_id, work_order_id) values ($1,$2)`, [id, wo]);
-      return db.val<string>(`select batch_no from work_order where id = $1`, [wo]);
+      /* 요청의 목적(연구개발)과 배치의 용도(연구용 샘플)가 다르면 알린다 - F705 의 «연구용» 칸과 지시서 머리 · 라벨
+         요청서의 연구용 판단이 갈린다. 막지는 않는다 (연결 감사 2-7) */
+      return db.one<{ batch_no: string; differs: boolean }>(
+        `select wo.batch_no, ((r.purpose = 'RND') is distinct from (wo.purpose = 'RND')) as differs
+           from work_order wo, request_ledger r where wo.id = $1 and r.id = $2`, [wo, id]);
     });
     bump(id);
     revalidatePath(`/production/${wo}`);
-    return { ok: true, message: `배치 ${batch ?? ''}를 이었습니다. 그 작업 지시서 첫 장에 이 요청이 나갑니다.` };
+    return {
+      ok: true,
+      message: `배치 ${got?.batch_no ?? ''}를 이었습니다. 그 작업 지시서 첫 장에 이 요청이 나갑니다.`
+        + (got?.differs ? ' 요청 목적과 배치 용도(정식 · 연구용 샘플)가 다릅니다. 지시서 첫 장의 «연구용» 표시와 라벨 요청이 서로 다르게 나갑니다 - 맞는 배치인지 확인하십시오.' : ''),
+    };
   } catch (e) {
     const m = dbMessage(e);
     return { error: /request_ledger_wo_one|중복|duplicate/i.test(m) ? '그 배치는 이미 다른 요청에 이어져 있습니다' : m };

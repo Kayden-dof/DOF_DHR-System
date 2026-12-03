@@ -53,7 +53,7 @@ export async function saveSolutionEntry(
        */
       const printed = before.printed ?? [];
       if (printed.length > 0 && !reason) {
-        throw new Error(`이 원액을 쓴 ${printed.join(' · ')}는 이미 인쇄 · 마감됐습니다. 고치는 사유를 적으십시오`);
+        throw new Error(`이 원액을 쓴 ${printed.join(' · ')}는 이미 마감됐습니다. 고치는 사유를 적으십시오`);
       }
       const why = signKind ? `서명 고침 · ${reason}` : printed.length > 0 ? `인쇄 뒤 고침 · ${reason}` : '';
       if (reason && why) {

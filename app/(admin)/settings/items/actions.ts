@@ -201,8 +201,10 @@ export async function updateItem(_p: FormState, form: FormData): Promise<FormSta
        * 그래서 제품표준서가 "지시가 나가면 잠근다" 로 가른 것과 같은 자리에
        * 선을 긋는다 - 로트 0건이면 열고, 하나라도 있으면 닫는다.
        */
+      /* 열린 발주의 수량도 사용 단위다 - 화면(lib/item-list.ts unit_lots · open_pos)과 같은 규칙 (연결 감사 5-17) */
       const locked = ((await db.val<number>(
-        `select count(*)::int from material_lot where item_id = $1`, [id])) ?? 0) > 0;
+        `select (select count(*)::int from material_lot where item_id = $1)
+              + (select count(*)::int from purchase_order where item_id = $1 and status = 'ORDERED')`, [id])) ?? 0) > 0;
 
       const uom = (k: string) => {
         if (locked) return null;

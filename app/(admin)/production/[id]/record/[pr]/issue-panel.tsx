@@ -10,10 +10,14 @@ import { num } from '@/lib/fmt';
 export type IssueLot = { id: string; item: string; lot_no: string; left: string; uom: string; outside: boolean; research?: boolean };
 
 /* 투입 더하기 (관리자 정정 · 0165) -  투입 한 줄을 더한다 */
-export default function IssuePanel({ recordId, woId, lots }: {
+export default function IssuePanel({ recordId, woId, lots, unissued = [] }: {
   recordId: string; woId: string; lots: IssueLot[];
+  /** 기록서 칸에 적었는데 순 투입이 없는 로트 (0194 br_unissued_lots · 연결 감사 2-13) */
+  unissued?: { id: string; lot_no: string; item_name: string }[];
 }) {
   const uid = useId();
+  /* 적혔는데 투입 안 된 로트 가운데 고를 수 있는 첫 것을 미리 고른다 */
+  const pre = unissued.find((u) => lots.some((l) => l.id === u.id))?.id ?? '';
   const [state, action, pending] = useActionState<FormState, FormData>(
     addForcedIssue.bind(null, recordId, woId), {});
   return (
@@ -24,10 +28,18 @@ export default function IssuePanel({ recordId, woId, lots }: {
           종이 기록서에는 쓴 자재가 적혀 있는데 투입이 없어 재고가 그대로일 때 더합니다.
         </p>
       </div>
+      {unissued.length > 0 && (
+        <div className="qd-notice block" data-tone="warning" role="note">
+          <p className="text-sm text-ink">
+            기록서 칸에 적혔는데 투입이 없는 로트: <b>{unissued.map((u) => `${u.lot_no} (${u.item_name})`).join(' · ')}</b>.
+            재고가 그대로입니다. 종이에 적힌 양을 확인해 아래에서 더하십시오.
+          </p>
+        </div>
+      )}
       <form action={action} className="space-y-3">
         <div>
           <label className="label" htmlFor={`${uid}-lot`}>자재 로트</label>
-          <select id={`${uid}-lot`} name="material_lot_id" required defaultValue=""
+          <select id={`${uid}-lot`} name="material_lot_id" required defaultValue={pre} key={pre}
                   disabled={lots.length === 0} className="input">
             <option value="" disabled>
               {lots.length === 0 ? '쓸 수 있는 로트가 없습니다' : '로트를 고르십시오'}

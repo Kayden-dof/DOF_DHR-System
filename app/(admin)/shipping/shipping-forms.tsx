@@ -1,18 +1,15 @@
 'use client';
 
 import { Fragment, useActionState, useState, useId } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { fmtDate, num } from '@/lib/fmt';
 import { daysUntilKST } from '@/lib/kst';
 import type { FormState } from '@/lib/forms';
 import { Msg, Tag, Caution } from '@/components/ui';
-import { PL_STATUS_LABEL } from '@/lib/forms';
 import Toasts from '@/components/toast';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
 import {
-  createSterilBatch, updateSterilBatch, approveRelease, ship, relinkShipment, deleteShipment, skipSterilReport, cancelSterilSkip,
+  createSterilBatch, updateSterilBatch, ship, relinkShipment, deleteShipment, skipSterilReport, cancelSterilSkip,
 } from './actions';
 import { Dialog, useDialog } from '@/components/dialog';
 import type { SpecRow } from '@/lib/ship-check';
@@ -288,157 +285,6 @@ export function SterilRow({ sb, today }: { sb: SbRow; today: string }) {
     </>
   );
 }
-
-/* ---------------------------------------------------------------------------
-   출하 승인 요청서 발행
-
-   배치에서 생산된 규격들을 보여 주고, 미출고 잔여 중 무엇을 몇 개 요청할지
-   골라 요청서 한 장을 발행한다. 골라진 내용이 그대로 종이에 실리고, 요청서
-   번호는 발행되는 순간 정해져 종이에 찍히고 대장에 남는다 (0111).
-
-   수량 상한은 잔여다. 잔여보다 큰 요청은 화면에서부터 만들 수 없다 - 이건
-   기록 차단이 아니라 인쇄 요청의 형식이다.
---------------------------------------------------------------------------- */
-export function RequestBuilder({ groups }: {
-  groups: { wo_id: string; batch_no: string; item_name: string; lots: PlOpt[] }[];
-}) {
-  const router = useRouter();
-  // 배치별 선택 상태. 로트 id -> 요청 수량 (0 이면 뺀 것)
-  const [qty, setQty] = useState<Record<string, number>>(() => {
-    const init: Record<string, number> = {};
-    for (const g of groups) {
-      for (const l of g.lots) {
-        // 승인 안 된 로트는 잔여 전량으로 미리 골라 둔다. 흔한 경우를 기본값으로
-        init[l.id] = l.release_approved_by ? 0 : l.qty_available;
-      }
-    }
-    return init;
-  });
-
-  const set = (id: string, v: number, max: number) =>
-    setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(max, Math.floor(v) || 0)) }));
-
-  return (
-    <div className="divide-y divide-line-soft">
-      {groups.map((g) => {
-        const picked = g.lots.filter((l) => (qty[l.id] ?? 0) > 0);
-        const total = picked.reduce((a, l) => a + qty[l.id], 0);
-        const sel = picked.map((l) => `${l.id}:${qty[l.id]}`).join(',');
-        return (
-          <div key={g.wo_id} className="px-4 py-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-mono text-sm font-semibold text-ink">{g.batch_no}</span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted">{g.item_name}</span>
-              <button
-                type="button"
-                disabled={picked.length === 0}
-                onClick={() => router.push(`/print/release-request/${g.wo_id}?sel=${sel}`)}
-                className="btn-primary"
-              >
-                요청서 발행{picked.length > 0 && <> · {picked.length}건 {total}개</>}
-              </button>
-            </div>
-
-            <ul className="mt-2 space-y-1.5">
-              {g.lots.map((l) => {
-                const v = qty[l.id] ?? 0;
-                const on = v > 0;
-                return (
-                  <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        onChange={(e) => set(l.id, e.target.checked ? l.qty_available : 0, l.qty_available)}
-                        className="size-4 shrink-0 accent-brand"
-                      />
-                      <span className={`font-mono text-sm font-semibold ${on ? 'text-ink' : 'text-faint'}`}>
-                        {l.lot_no}
-                      </span>
-                      <span className="min-w-0 truncate text-xs text-muted">{l.item_name}</span>
-                      {l.release_approved_by && <Tag tone="ok">승인됨</Tag>}
-                    </label>
-                    <span className="tnum text-xs text-muted">잔여 {num(l.qty_available)}</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={l.qty_available}
-                      value={on ? v : ''}
-                      placeholder="0"
-                      onChange={(e) => set(l.id, Number(e.target.value), l.qty_available)}
-                      className="input w-20 text-right tnum"
-                      aria-label={`${l.lot_no} 요청 수량`}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-
-export function ApproveForm({ lot, today }: { lot: PlOpt; today: string }) {
-  /* 라벨과 입력을 잇는다 (4차 감사 G2). 같은 부품이 여러 번 그려져도 겹치지 않는다 */
-  const uid = useId();
-
-  const [state, action, pending] = useActionState<FormState, FormData>(approveRelease, {});
-  const [open, setOpen] = useState(false);
-
-  if (!open) {
-    return (
-      <button onClick={() => setOpen(true)} className="btn-ghost">
-        승인 기록
-      </button>
-    );
-  }
-
-  return (
-    <form action={action} className="rounded-md border border-line bg-canvas p-3 text-left">
-      <input type="hidden" name="id" value={lot.id} />
-      {/*
-        * 안내를 고쳤다 (UI/UX 검수 2026-11-11). 전에는 «품질책임자는 시스템
-        * 계정을 쓰지 않습니다» 였는데 품질책임자 역할이 있다 - 열람 전용이다.
-        * 기록하면 성명 · 일자는 고칠 수 없다 (0056 trg_once_written).
-        * 멸균 회수 전 로트를 승인하는 일은 막지 않고 그 자리에서 알린다.
-        */}
-      <Caution>
-        서면 출하 승인 요청서에 품질책임자가 서명한 내용을 그대로 옮겨 적습니다.
-        품질책임자 계정은 열람 전용이라 여기서 직접 적지 않습니다. 시스템이
-        판정하는 것이 아닙니다. <b>기록하면 성명 · 일자를 고칠 수 없고 되돌릴 수 없습니다.</b>
-      </Caution>
-      {lot.status !== 'TESTED' && (
-        <p className="mt-2 rounded-md border border-warn/40 bg-warn-bg px-3 py-2 text-xs leading-relaxed text-ink">
-          이 로트는 아직 <b>{PL_STATUS_LABEL[lot.status] ?? lot.status}</b> 입니다. 멸균 회수 전에
-          승인을 적는 것이 맞는지 서면을 다시 보십시오.
-        </p>
-      )}
-      <div className="mt-2 flex flex-wrap items-end gap-2">
-        <div className="w-44">
-          <label className="label" htmlFor={`${uid}-release_approved_by`}>품질책임자 성명</label>
-          <input id={`${uid}-release_approved_by`} name="release_approved_by" required autoComplete="off"
-                 className="input" />
-        </div>
-        <div className="w-36">
-          <label className="label" htmlFor={`${uid}-release_approved_on`}>승인 일자</label>
-          <input id={`${uid}-release_approved_on`} name="release_approved_on" type="date" defaultValue={today} required
-                 className="input tnum" />
-        </div>
-        <button type="submit" disabled={pending} className="btn-primary">
-          기록
-        </button>
-        <button type="button" onClick={() => setOpen(false)}
-                className="btn-quiet">닫기</button>
-      </div>
-      <Msg state={state} />
-    </form>
-  );
-}
-
 
 /* ---------------------------------------------------------------------------
    출고 - 고른 주문 줄의 형명으로 나갈 수 있는 로트 (0159 · 사용자 2026-11-25)

@@ -174,11 +174,17 @@ export default async function CoverSheet({ params, searchParams }: {
       steps: await openSteps(db, id),
       /* 연구용 샘플인가 (0197). 자료 식별자(payload) 밖 - 이미 나간 표지의 식별자를 흔들지 않는다 */
       rnd: (await db.val<boolean>(`select wo_is_research($1)`, [id])) ?? false,
+      /* 출하 가능이 생산 - 샘플 - 출고와 다른 까닭 - 인계 · 불량 (v_lot_outflow 0206). 자료 식별자 밖 */
+      outs: await db.rows<{ lot_no: string; handed: number; scrapped: number }>(
+        `select pl.lot_no, o.handed, o.scrapped
+           from v_lot_outflow o join product_lot pl on pl.id = o.product_lot_id
+          where o.work_order_id = $1 and (o.handed > 0 or o.scrapped > 0)
+          order by pl.lot_no`, [id]),
     };
   });
 
   if (!d) notFound();
-  const { head, materials, lots, days, prints, requests, certs, skips, concessions, flags, steps, rnd } = d;
+  const { head, materials, lots, days, prints, requests, certs, skips, concessions, flags, steps, rnd, outs } = d;
 
   // 아직 남아 있는 것. 사실만 적고 판정하지 않는다 (§10).
   const openDays = days.filter((r) => r.prints === 0).length;
@@ -267,7 +273,7 @@ export default async function CoverSheet({ params, searchParams }: {
           </tr>
           <tr>
             <th>장입 수량</th>
-            <td className="tnum">{head.sheet_count} 장</td>
+            <td className="tnum">{head.sheet_count} {head.load_unit ?? '장'}</td>
             <th>발행</th>
             <td className="tnum">
               {fmtDate(head.issued_at)} · {head.prod_name} / {head.qa_name}
@@ -303,7 +309,8 @@ export default async function CoverSheet({ params, searchParams }: {
             <th className="w-[26%]">형명</th>
             <th className="w-[10%] text-right">생산</th>
             <th className="w-[10%] text-right">샘플</th>
-            <th className="w-[12%] text-right">출하 가능</th>
+            {/* 연구용 로트는 출고하지 않는다 (0197) */}
+            <th className="w-[12%] text-right">{rnd ? '남음' : '출하 가능'}</th>
             <th className="w-[12%]">제조일</th>
             <th className="w-[12%]">유효기한</th>
           </tr>
@@ -325,6 +332,16 @@ export default async function CoverSheet({ params, searchParams }: {
         </tbody>
       </table>
 
+      {outs.length > 0 && (
+        <p className="mt-1 text-[10px] text-black">
+          출고 밖으로 나간 수량 - {outs.map((o) => [
+            o.lot_no,
+            o.handed > 0 ? `인계 ${o.handed}` : '',
+            o.scrapped > 0 ? `불량 ${o.scrapped}` : '',
+          ].filter(Boolean).join(' ')).join(' / ')}
+        </p>
+      )}
+
       <h2 className="mt-5 text-sm font-bold text-black">전체 투입 자재</h2>
       <table className="print-table mt-1.5">
         <thead>
@@ -340,7 +357,7 @@ export default async function CoverSheet({ params, searchParams }: {
           <tr>
             <td>{head.raw_item_code} (원재료)</td>
             <td className="font-mono font-bold">{head.raw_lot_no}</td>
-            <td className="text-right tnum">{head.sheet_count} 장</td>
+            <td className="text-right tnum">{head.sheet_count} {head.load_unit ?? '장'}</td>
             <td>작업 지시 지정</td>
             <td>배치 전체</td>
           </tr>

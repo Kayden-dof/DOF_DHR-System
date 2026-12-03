@@ -178,6 +178,13 @@ function RecordTable({ rows, title }: { rows: RecRow[]; title: string }) {
   );
 }
 
+/* 열쇠(k)마다 값 목록 - 같은 열쇠가 둘이면 차례대로 (연결 감사 2-10) */
+function keyed<R extends { k: string }, V>(rows: R[], pick: (r: R) => V): Map<string, V[]> {
+  const m = new Map<string, V[]>();
+  for (const r of rows) m.set(r.k, [...(m.get(r.k) ?? []), pick(r)]);
+  return m;
+}
+
 export default async function DayRecordSheet({ params, searchParams }: {
   params: Promise<{ id: string; day: string; worker: string }>;
   searchParams: Promise<{ view?: string; hl?: string }>;
@@ -344,8 +351,9 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
      * (payload) 밖에서 읽어 이미 나간 종이의 식별자는 그대로다. 차례는 payload 의 기록 차례와
      * 같게 둔다 (o.seq, attempt, 제조번호, pr.id) - 칸 하나하나가 같은 기록을 가리켜야 한다.
      */
-    const returns = (await db.rows<{ returns: FillReturn[] }>(
-      `select coalesce((
+    const returns = keyed(await db.rows<{ k: string; returns: FillReturn[] }>(
+      `select o.code || ':' || pr.attempt || ':' || coalesce(pl.lot_no, '') as k,
+              coalesce((
                 select json_agg(json_build_object(
                   'item_code', i.code, 'item_name', i.name, 'lot_no', ml.lot_no,
                   'qty', sm.qty::text, 'usage_uom', i.usage_uom) order by i.code, ml.lot_no, sm.qty)
@@ -358,20 +366,21 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
          join dmr_operation o on o.id = pr.operation_id
          left join product_lot pl on pl.id = pr.product_lot_id
         where pr.work_order_id = $1 and pr.day_no = $2 and pr.worker_id = $3
-        order by o.seq, pr.attempt, pl.lot_no nulls first, pr.id`, [id, dayNo, worker])).map((x) => x.returns);
+        order by o.seq, pr.attempt, pl.lot_no nulls first, pr.id`, [id, dayNo, worker]), (x) => x.returns);
     /*
      * 기록마다 투입된 원액 로트 (본 기록서 «관리번호 부여» 칸의 처음 값) 와, 별첨(PBS 제조기록서)이
      * 따를 원액 로트들의 제조 기록 (사용자 2026-11-20 «PBS 제조기록서랑 연동»). 자료 식별자 밖이다.
      */
-    const solLots = (await db.rows<{ lots: string[] }>(
-      `select coalesce((select array_agg(distinct ml.lot_no order by ml.lot_no)
+    const solLots = keyed(await db.rows<{ k: string; lots: string[] }>(
+      `select o.code || ':' || pr.attempt || ':' || coalesce(pl.lot_no, '') as k,
+              coalesce((select array_agg(distinct ml.lot_no order by ml.lot_no)
                           from material_issue mi join material_lot ml on ml.id = mi.material_lot_id
                          where mi.process_record_id = pr.id and ml.made_on is not null), '{}') as lots
          from process_record pr
          join dmr_operation o on o.id = pr.operation_id
          left join product_lot pl on pl.id = pr.product_lot_id
         where pr.work_order_id = $1 and pr.day_no = $2 and pr.worker_id = $3
-        order by o.seq, pr.attempt, pl.lot_no nulls first, pr.id`, [id, dayNo, worker])).map((x) => x.lots);
+        order by o.seq, pr.attempt, pl.lot_no nulls first, pr.id`, [id, dayNo, worker]), (x) => x.lots);
     /* 원액 로트에 적은 PBS 제조기록서 칸 (0145). 로트 → 양식 → 칸 자리 */
     const solEntries = new Map<string, Record<string, Record<string, { value: string; by: string; at: string }>>>();
     for (const e of await db.rows<{ lot: string; doc_id: string; field: string; value: string; by: string; at: string }>(
@@ -440,7 +449,17 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
   const formsOf = new Map<string, typeof look.forms>();
   for (const f of look.forms) formsOf.set(f.op_code, [...(formsOf.get(f.op_code) ?? []), f]);
   let marked = 0;
-  const plans = shown.flatMap((r, ri) => {
+  /* 두 번째 트랜잭션에서 읽은 반납 · 원액 로트를 같은 기록(공정 · 회차 · 제조번호)에 잇는다. 차례 번호로 잇던 것을
+     열쇠로 - 두 조회 사이에 기록이 하나 생겨도 다른 줄의 것이 찍히지 않는다 (연결 감사 2-10) */
+  const taken = new Map<string, number>();
+  const nth = (r: RecRow) => {
+    const k = `${r.operation_code}:${r.attempt}:${r.product_lot_no ?? ''}`;
+    const n = taken.get(k) ?? 0;
+    taken.set(k, n + 1);
+    return { k, n };
+  };
+  const plans = shown.flatMap((r) => {
+    const at = nth(r);
     const docs = formsOf.get(r.operation_code);
     if (!docs?.length) return [];
     /*
@@ -460,9 +479,9 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
       rawItemCode: head.raw_item_code, rawLotNo: head.raw_lot_no,
       sheets: head.sheet_count, loadUnit: head.load_unit,
       worker: head.worker_name, workDate: fmtDate(head.work_date),
-      issues: r.issues, returns: look.returns[ri] ?? [], noLotCodes: look.noLot,
+      issues: r.issues, returns: look.returns.get(at.k)?.[at.n] ?? [], noLotCodes: look.noLot,
       equipment: r.equipment_id, extraEquipment: r.extra_equipment ?? null, notes,
-      solutionLots: look.solLots[ri] ?? [],
+      solutionLots: look.solLots.get(at.k)?.[at.n] ?? [],
       cutLots: look.cutLots,
     };
     /* 현장에서 적은 칸 (0132) - 그 양식에 적힌 것만 */

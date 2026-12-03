@@ -70,7 +70,9 @@ export function pendingDays(db: Db, limit: number): Promise<PendingDay[]> {
          from process_record pr
          join work_order wo on wo.id = pr.work_order_id
          join app_user u on u.id = pr.worker_id
-        where not exists (select 1 from day_lock dl
+        /* 취소한 배치는 뺀다 - 현황 · 생산 목록과 같은 규칙 (연결 감사 3-11) */
+        where wo.status <> 'CANCELLED'
+          and not exists (select 1 from day_lock dl
                            where dl.work_order_id = pr.work_order_id
                              and dl.day_no = pr.day_no
                              and dl.worker_id = pr.worker_id)

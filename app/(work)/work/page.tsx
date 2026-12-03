@@ -38,6 +38,8 @@ interface BatchTile {
   raw_lot_no: string; thickness_band: string | null;
   issued_at: Date;
   my_records: number; my_open: number; my_locked_days: number;
+  /** 연구용 샘플 배치 (0197) - 상세 화면과 같은 꼬리표 (연결 감사 3-14) */
+  research: boolean;
   total_records: number; lot_count: number; last_day: number | null;
   last_day_open: boolean;
 }
@@ -137,6 +139,7 @@ export default async function WorkHome(
               (select count(*)::int from process_record pr
                 where pr.work_order_id = wo.id and pr.worker_id = $1
                   and pr.ended_at is null) as my_open,
+              wo_is_research(wo.id) as research,
               (select count(*)::int from day_lock dl
                 where dl.work_order_id = wo.id and dl.worker_id = $1) as my_locked_days,
               (select count(*)::int from process_record pr
@@ -281,6 +284,7 @@ export default async function WorkHome(
                     <Tag tone={b.status === 'IN_PROCESS' ? 'brand' : 'info'}>
                       {WO_STATUS_LABEL[b.status] ?? b.status}
                     </Tag>
+                    {b.research && <Tag tone="warn">연구용 샘플</Tag>}
                     {b.my_open > 0 && <Tag tone="warn">마감 전 {b.my_open}</Tag>}
                   </div>
                 </div>
