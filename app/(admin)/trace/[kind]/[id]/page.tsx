@@ -144,11 +144,13 @@ async function MaterialView({ me, id }: { me: Me; id: string }) {
       viaSolution: await db.rows<ViaSolution>(
         `select vi.solution_lot_id as solution_id, vi.solution_lot_no,
                 vi.qty as drawn, vi.usage_uom as drawn_uom, si.usage_uom as solution_uom,
-                pl.lot_no, wo.batch_no, mi.qty, o.name as operation_name
+                pl.lot_no, wo.batch_no, n.net_qty as qty, o.name as operation_name
            from v_solution_input vi
            join material_lot sl on sl.id = vi.solution_lot_id
            join item si on si.id = sl.item_id
-           left join material_issue mi on mi.material_lot_id = vi.solution_lot_id
+           /* 반납을 뺀 순량, 전량 반납한 투입은 빼고 - 배치 쪽 계보(v_lot_genealogy)와 같은 셈 (연결 감사 1-3) */
+           left join v_issue_net n on n.material_lot_id = vi.solution_lot_id and n.net_qty > 0
+           left join material_issue mi on mi.id = n.material_issue_id
            left join process_record pr on pr.id = mi.process_record_id
            left join work_order wo on wo.id = pr.work_order_id
            left join dmr_operation o on o.id = pr.operation_id
@@ -165,8 +167,9 @@ async function MaterialView({ me, id }: { me: Me; id: string }) {
         qty: string; operation_name: string;
       }>(
         `select coalesce(pl.id::text, '') as id, coalesce(pl.lot_no, '') as lot_no,
-                coalesce(pi.name, '') as item_name, wo.batch_no, mi.qty, o.name as operation_name
+                coalesce(pi.name, '') as item_name, wo.batch_no, n.net_qty as qty, o.name as operation_name
            from material_issue mi
+           join v_issue_net n on n.material_issue_id = mi.id and n.net_qty > 0   -- 순량 (연결 감사 1-3)
            join process_record pr on pr.id = mi.process_record_id
            join work_order wo on wo.id = pr.work_order_id
            join dmr_operation o on o.id = pr.operation_id

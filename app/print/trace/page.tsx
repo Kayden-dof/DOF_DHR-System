@@ -118,11 +118,10 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
               g.material_lot_no as lot_no, sum(g.qty)::text as qty, i.usage_uom as uom,
               string_agg(distinct g.operation_name, ' · ') as ops,
               bool_and(g.product_lot_id is null) as shared,
-              (select string_agg(ri.name || ' ' || rl.lot_no, ' · ' order by ri.name)
-                 from stock_movement sm
-                 join material_lot rl on rl.id = sm.material_lot_id
-                 join item ri on ri.id = rl.item_id
-                where sm.solution_lot_id = g.material_lot_id and sm.type = 'SOLUTION') as sub
+              /* 원액의 원료는 되돌린 원료를 뺀 순량으로 - 추적 화면과 같은 v_solution_input (연결 감사 1-2) */
+              (select string_agg(v.item_name || ' ' || v.material_lot_no, ' · ' order by v.item_name)
+                 from v_solution_input v
+                where v.solution_lot_id = g.material_lot_id) as sub
          from v_lot_genealogy g
          join material_lot ml on ml.id = g.material_lot_id
          join item i on i.id = ml.item_id

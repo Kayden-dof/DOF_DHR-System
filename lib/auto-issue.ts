@@ -36,9 +36,17 @@ export async function autoIssueWritten(
         and not wo_is_research(pr.work_order_id)
         and ml.status = 'AVAILABLE'
         and (ml.expiry_date is null or ml.expiry_date >= (now() at time zone 'Asia/Seoul')::date)
-        /* 그 기록에 같은 품목 투입이 이미 있으면 넣지 않는다 - 지난 목록으로 불려도 두 번 넣지 않게 */
-        and not exists (select 1 from material_issue mi join material_lot m2 on m2.id = mi.material_lot_id
-                         where mi.process_record_id = pr.id and m2.item_id = ml.item_id)`,
+        /*
+         * 그 기록에 같은 품목 투입이 남아 있으면 넣지 않는다 - 지난 목록으로 불려도 두 번 넣지 않게. 남은 양은
+         * 반납을 뺀 순량으로 본다(v_issue_net · 연결 감사 1-13): L1 을 다 되돌리고 L2 를 적으면 L2 를 넣는다.
+         * 다만 그 로트를 한 번이라도 넣은 적이 있으면(되돌렸더라도) 사람이 손댄 것이라 다시 넣지 않는다.
+         */
+        and not exists (select 1 from material_issue mi
+                          join v_issue_net n on n.material_issue_id = mi.id
+                          join material_lot m2 on m2.id = mi.material_lot_id
+                         where mi.process_record_id = pr.id and m2.item_id = ml.item_id and n.net_qty > 0)
+        and not exists (select 1 from material_issue mi
+                         where mi.process_record_id = pr.id and mi.material_lot_id = ml.id)`,
     [recordId, want.map((u) => u.lot_id), actorId]);
   const out: Issued[] = [];
   for (const u of want) {

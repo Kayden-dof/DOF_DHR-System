@@ -203,8 +203,9 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                 u.full_name as worker_name, ru.full_name as rotation_name, pr.worker_id,
                 pr.started_at, pr.ended_at, pr.equipment_id, pr.rework_qty,
                 pr.no_material_reason, pl.lot_no as product_lot_no,
-                (select count(*)::int from material_issue mi
-                  where mi.process_record_id = pr.id) as issues,
+                /* 반납을 뺀 순량이 남은 투입 줄만 센다 (연결 감사 1-18) */
+                (select count(*)::int from v_issue_net n
+                  where n.process_record_id = pr.id and n.net_qty > 0) as issues,
                 is_locked(pr.work_order_id, pr.day_no, pr.worker_id) as locked,
                 pr.work_date::text as work_date_text,
                 to_char(timezone('Asia/Seoul', pr.started_at), 'YYYY-MM-DD"T"HH24:MI') as started_local,

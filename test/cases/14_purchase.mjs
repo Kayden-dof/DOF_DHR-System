@@ -310,6 +310,7 @@ export default [
       /* 셈 함수를 마지막 정의로 되돌린다 */
       await t.exec(file('0175_min_stock_manual.sql'));
       await t.exec(file('0176_solution_recipe.sql'));
+      await t.exec(file('0204_issue_net_one.sql'));   // 지금 정의는 0204 (현행 판 · 구성표 밖 · 쓴 양 한 곳)
     }
     t.eq(Number(await t.val(`select min_stock from item where id = $1`, [m.reagent2])), 7, '구성표 품목에 직접 정한 선이 남는가');
     t.eq(Number(await t.val(`select min_stock from item where id = $1`, [sol])), 5, '원액에 직접 정한 선이 남는가');
