@@ -111,6 +111,8 @@ export async function loadDmPlanInputs(db: Db, dmIds: string[], cal: WorkCalenda
           where pr.work_order_id = (select wo.id from work_order wo
                                      where wo.status = 'DONE'
                                        and wo.device_master_id in (select d2.id from device_master d2 where d2.item_id = dm.item_id)
+                                       /* 표본은 끝 공정까지 간 정식 배치 - 재단에서 끝난 연구용 배치는 짧다 (연결 감사 3-5) */
+                                       and not wo_is_research(wo.id) and wo_runs_to_last(wo.id)
                                      order by wo.issued_at desc limit 1)) g on true
       where dm.id = any($1::uuid[])`, [ids]);
   const out = new Map<string, DmPlanInputs>();
@@ -169,7 +171,11 @@ export async function loadProductionQueue(db: Db, cal: WorkCalendar, today: stri
        from batch_plan p
        join device_master dm on dm.id = p.device_master_id
        left join work_order wo on wo.id = p.work_order_id
-      where p.work_order_id is null or wo.status = 'CANCELLED'`);
+       left join sales_order_line sl on sl.id = p.sales_order_line_id
+       left join sales_order so on so.id = sl.sales_order_id
+      where (p.work_order_id is null or wo.status = 'CANCELLED')
+        /* 취소된 주문 · 줄의 계획은 자리를 잡지 않는다 - 소요(material_needs · 0177)와 같은 거름 (연결 감사 5-13) */
+        and (sl.id is null or (sl.cancelled_at is null and so.cancelled_at is null))`);
 
   const inputs = await loadDmPlanInputs(db, [...lines.map((l) => l.dm ?? ''), ...heldRows.map((h) => h.dm)], cal);
   const timelines = new Map<string, QueueTimeline>();

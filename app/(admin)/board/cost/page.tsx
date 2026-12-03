@@ -114,6 +114,7 @@ export default async function CostPage() {
          join item i on i.id = c.item_id
          join work_order wo on wo.id = c.work_order_id
         where not wo_is_research(wo.id)   -- 0197
+          and wo.status <> 'CANCELLED'     -- 배치 표 · «원가에서 빠진 것» 과 같은 모집단 (연결 감사 3-9)
         order by wo.issued_at desc, i.code limit 100`),
     /*
      * 원가에서 빠진 것. 배치별 값을 더하지 않는다.
@@ -125,13 +126,20 @@ export default async function CostPage() {
      * 기록 수(시각 없음 · 단가 없음)는 기록이 배치 하나에 속하므로 더해도
      * 맞지만, 셋을 한 자리에서 세는 편이 다음에 또 헷갈리지 않는다.
      */
+    /*
+     * 넷 다 정식 · 취소 아닌 배치만 - 위 배치 표 · 단가 없는 로트(v_cost_no_price)와 같은 모집단 (연결 감사 1-12 · 3-9).
+     * 연구용 배치의 빈칸은 정식 원가 누락이 아니다.
+     */
     gaps: await db.one<{ untimed: number; no_rate: number; no_equip: number; no_pick: number; no_price: number }>(
-      `select (select count(*)::int from v_process_cost where not timed) as untimed,
+      `with c as (select c.* from v_process_cost c join work_order wo on wo.id = c.work_order_id
+                   where wo.status <> 'CANCELLED' and not wo_is_research(wo.id))
+       select (select count(*)::int from c where not timed) as untimed,
               /* 시각을 적고 쓴 설비를 아직 고르지 않은 줄 (0179) */
-              (select count(*)::int from v_br_time where not equip_set) as no_pick,
-              (select count(*)::int from v_process_cost
+              (select count(*)::int from v_br_time t join work_order wo on wo.id = t.work_order_id
+                where not t.equip_set and wo.status <> 'CANCELLED' and not wo_is_research(wo.id)) as no_pick,
+              (select count(*)::int from c
                 where timed and labour_rate is null)                     as no_rate,
-              (select count(distinct equipment_id)::int from v_process_cost
+              (select count(distinct equipment_id)::int from c
                 where equipment_id is not null and equip_rate is null)   as no_equip,
               /* 단가 없는 자재 로트가 든 배치 (0192) - 그 로트 몫은 0원으로 잡힌다 */
               (select count(distinct work_order_id)::int from v_cost_no_price) as no_price`),
