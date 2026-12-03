@@ -57,9 +57,11 @@ export interface FromRequest { id: string; request_no: string; who: string; purp
    장입 장수를 넣으면 자재 구성표로 소요량을 미리 계산해 보여 준다. 이 값이
    작업 지시서에 인쇄된다. 경고는 표시만 하고 발행을 막지 않는다 (§2).
 --------------------------------------------------------------------------- */
-export default function IssueForm({ masters, rawLots, finished, users, today, fixes, me, orderLines = [], fromPlan = null, fromRequest = null }: {
+export default function IssueForm({ masters, rawLots, finished, users, today, fixes, me, orderLines = [], fromPlan = null, fromRequest = null, openRequests = [] }: {
   /** 요청 대장에서 열었으면 그 요청 (0201) */
   fromRequest?: FromRequest | null;
+  /** 연구용 샘플로 바로 낼 때 고를 열린 요청 (0201 · 사용자 2026-12-03) */
+  openRequests?: { id: string; label: string }[];
   masters: DmOpt[]; rawLots: RawLotOpt[]; finished: FinOpt[];
   /** 배치 계획에서 열었으면 그 계획 - 값을 채워 펼친 채로 연다 */
   fromPlan?: FromPlan | null;
@@ -336,6 +338,23 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
           </div>
           {planLinked && (
             <p className="mt-1 text-xs text-muted">주문 줄에 이어진 배치 계획이라 연구용 샘플로 낼 수 없습니다.</p>
+          )}
+          {/*
+            * 연구용 샘플은 요청(F705)에 이어 낸다 (사용자 2026-12-03 «연구용 샘플배치도 작업지시서를 받을거니까 ... 연결되게»).
+            * 요청 대장에서 열었으면 위에서 이미 싣는다. 바로 낼 때는 여기서 고르고, 서버도 빈 요청을 거부한다.
+            */}
+          {rnd && !fromRequest && (
+            <div className="mt-2 max-w-md">
+              <label className="label" htmlFor={`${uid}-request_id`}>요청 (F705)</label>
+              <select id={`${uid}-request_id`} name="request_id" required defaultValue="" className="input">
+                <option value="">요청을 고르십시오</option>
+                {openRequests.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                연구용 샘플은 요청(F705)에 이어 발행합니다. 작업 지시서 첫 장에 그 요청이 나갑니다.
+                {openRequests.length === 0 && <> 열린 요청이 없습니다. <Link href="/production/requests" className="underline">요청 대장</Link>에 먼저 적으십시오.</>}
+              </p>
+            </div>
           )}
           {rnd && (
             <div className="mt-2 max-w-md">

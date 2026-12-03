@@ -441,6 +441,12 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
             {active && wo.end_done && (
               <p className="mt-1 font-semibold text-warn">끝 공정까지 마쳤습니다. 배치를 종료하십시오.</p>
             )}
+            {/* 연구용 샘플은 요청(F705)에 이어 낸다 (사용자 2026-12-03) - 요청 없이 남은 배치는 여기서 알린다 */}
+            {wo.purpose === 'RND' && !d.request && (
+              <p className="mt-1 font-semibold text-warn">
+                이어진 요청(F705)이 없습니다. 위 «요청 잇기» 나 «작업요청 옮겨 적기» 로 이으면 작업 지시서 첫 장에 나갑니다.
+              </p>
+            )}
           </div>
           {active && !readOnly && (
             <EndOperationForm id={wo.id} ops={wo.dm_ops ?? []} current={wo.end_operation_id} />

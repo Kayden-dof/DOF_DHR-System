@@ -136,6 +136,12 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
        */
       const rnd = String(form.get('purpose') ?? '') === 'RND';
       const endOp = rnd ? (String(form.get('end_operation_id') ?? '').trim() || null) : null;
+      /*
+       * 연구용 샘플은 요청(F705)에 이어 낸다 (사용자 2026-12-03 «연구용 샘플배치도 작업지시서를 받을거니까 ... 연결되게» ·
+       * «요청 대장 F705»). 요청 없이 낸 연구용 배치는 지시서 첫 장이 비고 요청 대장에서 보이지 않았다.
+       */
+      const requestId = String(form.get('request_id') ?? '').trim();
+      if (rnd && !requestId) throw new Error('연구용 샘플은 요청(F705)을 골라 발행합니다. 열린 요청이 없으면 생산 › 요청에서 먼저 적으십시오');
 
       const row = await db.one<{ id: string }>(
         `insert into work_order (wo_no, batch_no, device_master_id, dmr_revision,
@@ -173,8 +179,7 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
         if (!planLabel) throw new Error('이 배치 계획에는 이미 다른 작업 지시가 이어져 있습니다. 일정 화면을 새로 고치십시오');
       }
 
-      /* 요청 대장에서 냈으면 그 요청에 잇는다 (0201). 닫힌 요청이면 DB 가 거부하고 발행도 되돌린다 */
-      const requestId = String(form.get('request_id') ?? '').trim();
+      /* 요청 대장에서 냈거나 연구용으로 고른 요청에 잇는다 (0201). 닫힌 요청이면 DB 가 거부하고 발행도 되돌린다 */
       let requestNo: string | null = null;
       if (requestId) {
         await db.rows(`insert into request_ledger_wo (request_id, work_order_id) values ($1::uuid, $2)`, [requestId, row!.id]);

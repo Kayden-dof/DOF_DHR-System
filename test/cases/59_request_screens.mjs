@@ -94,4 +94,35 @@ export default [
   },
 },
 
+{
+  id: 'RLGS-05', expect: '통과',
+  name: '연구용 샘플 배치는 요청(F705)에 이어 발행한다 - 발행 폼이 요청을 고르게 하고 서버가 빈 요청을 거부, 이어지지 않은 연구용 배치는 배치 화면이 알린다',
+  async run(t) {
+    /*
+     * 사용자 2026-12-03 «연구용 샘플배치도 작업지시서를 받을거니까 작업지시서에 따라 발생하는 주문이 연구용 샘플 배치에는
+     * 연결되게» · «요청 대장 F705». 요청 대장에서 «연구용 배치 발행» 으로 내면 이어졌지만, 작업 지시 화면에서 바로
+     * 연구용으로 내면 요청을 고르는 자리가 없어 B261201-01 처럼 요청 없이 남았다.
+     */
+    const page = src('app/(admin)/production/page.tsx');
+    t.ok(/openRequests: readOnly \? \[\] : await db\.rows/.test(page) && /from request_ledger where status = 'OPEN'/.test(page),
+      '작업 지시 화면이 열린 요청을 읽는다');
+    t.ok(page.includes('openRequests={d.openRequests}'), '발행 폼에 넘긴다');
+
+    const form = src('app/(admin)/production/issue-form.tsx');
+    const at = form.indexOf('연구용 샘플은 요청(F705)에 이어 발행합니다');
+    t.ok(at > 0, '연구용을 고르면 요청 고르기가 나온다');
+    t.ok(/rnd && !fromRequest &&/.test(form) && /name="request_id" required/.test(form), '요청에서 열지 않았으면 고르기가 필수');
+    t.ok(form.includes('href="/production/requests"'), '열린 요청이 없으면 요청 대장으로 가는 길');
+
+    const act = src('app/(admin)/production/actions.ts');
+    const fn = act.slice(act.indexOf('export async function issueWorkOrder('));
+    const guard = fn.indexOf("if (rnd && !requestId) throw new Error(");
+    t.ok(guard > 0 && guard < fn.indexOf('insert into work_order ('), '서버가 지시를 넣기 전에 빈 요청을 거부한다');
+
+    const bp = src('app/(admin)/production/[id]/page.tsx');
+    t.ok(/wo\.purpose === 'RND' && !d\.request/.test(bp) && bp.includes('이어진 요청(F705)이 없습니다'),
+      '요청 없는 연구용 배치는 배치 화면이 알린다');
+  },
+},
+
 ];
