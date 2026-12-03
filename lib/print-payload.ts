@@ -187,3 +187,35 @@ export async function dayRecordPayload(
   }
   return { head, records };
 }
+
+/* ---------------------------------------------------------------------------
+   종이에 찍을 투입 - 관리자 강제 투입(0165 forced)까지
+
+   위 payload 의 issues 는 이미 나간 종이의 자료 식별자를 지키려고 forced 를 뺀다. 그런데 종이도
+   그것만 그리면 잠긴 일차를 고쳐 재발행해도 고친 로트가 오르지 않는다 (사용자 2026-12-03 «재발행
+   버튼 누르면 고쳐진 제조기록서가 불러와지질않네?» - B261201-01 1일차의 염화나트륨 · 에탄올을 정식
+   로트 반납 + 연구용 로트 강제 투입으로 고쳤더니, 정식 로트는 반납으로 빠지고 연구용 로트는 forced
+   라 빠져 부여로트번호 칸이 비었다). 현장 화면(lib/br-sheet)은 처음부터 forced 까지 그린다.
+
+   자료 식별자 밖이다 - 그리는 데만 쓰고 hashable 에는 넣지 않는다. 줄 모양 · 기록 차례는 payload 와
+   같다 (기록마다 한 배열, 같은 order by).
+--------------------------------------------------------------------------- */
+export async function dayRecordIssues(
+  db: Db, id: string, dayNo: number, worker: string,
+): Promise<RecRow['issues'][]> {
+  return (await db.rows<{ issues: RecRow['issues'] }>(
+    `select coalesce((
+              select json_agg(json_build_object(
+                'item_code', i.code, 'item_name', i.name, 'lot_no', ml.lot_no,
+                'qty', mi.qty, 'usage_uom', i.usage_uom,
+                'amend_reason', mi.amend_reason) order by i.code, ml.lot_no)
+                from material_issue mi
+                join material_lot ml on ml.id = mi.material_lot_id
+                join item i on i.id = ml.item_id
+               where mi.process_record_id = pr.id), '[]'::json) as issues
+       from process_record pr
+       join dmr_operation o on o.id = pr.operation_id
+       left join product_lot pl on pl.id = pr.product_lot_id
+      where pr.work_order_id = $1 and pr.day_no = $2 and pr.worker_id = $3
+      order by o.seq, pr.attempt, pl.lot_no nulls first, pr.id`, [id, dayNo, worker])).map((x) => x.issues);
+}

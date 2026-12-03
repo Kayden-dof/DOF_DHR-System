@@ -7,7 +7,7 @@ import { PrintDenied } from '@/components/denied';
 import PrintFrame, { Sheet, SignRow, FormSheet } from '@/components/print-frame';
 import { type BrForm, type FillReturn, type CutLot } from '@/lib/br-form';
 import { fillOne, linkedSolution, solutionFormRows, type SolutionLink, type SolutionDoc } from '@/lib/br-sheet';
-import { dayRecordPayload, hashable, type RecRow } from '@/lib/print-payload';
+import { dayRecordPayload, dayRecordIssues, hashable, type RecRow } from '@/lib/print-payload';
 import { chunkRows } from '@/lib/print-pages';
 import { markFlags, flagOps, type FlagRow } from '@/lib/flag-mark';
 import MarkScroll from '@/components/mark-scroll';
@@ -288,10 +288,6 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
     if (line) line.steril = r.steril.reduce((a, v) => a + v.qty, 0);
   }
 
-  /* 줄을 장에 나눠 담는다. 장 수가 곧 pages 다 - 예측이 아니라 결과다 */
-  const pageRows = chunkRows(records, ROWS_FIRST, ROWS_NEXT);
-  const sheetCount = pageRows.length + (specLines.length > 0 ? 1 : 0);
-
   /* -------------------------------------------------------------------------
      회사 제조기록서(F706) 모양 (0130 · 사용자 2026-11-10 «제조기록서 모양으로»)
 
@@ -399,13 +395,25 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
          from product_lot pl join item i on i.id = pl.item_id
         where pl.work_order_id = $1
         order by pl.lot_no`, [id]);
-    return { forms, noLot, woNo: wdm?.wo_no ?? null, returns, solLots, solutions, cutLots };
+    /* 종이에 찍을 투입 - 관리자 강제 투입(forced)까지 (lib/print-payload dayRecordIssues). 자료 식별자 밖이다 */
+    const issues = await dayRecordIssues(db, id, dayNo, worker);
+    return { forms, noLot, woNo: wdm?.wo_no ?? null, returns, solLots, solutions, cutLots, issues };
   });
+  /*
+   * 종이에 그리는 기록 (사용자 2026-12-03 «재발행 버튼 누르면 고쳐진 제조기록서가 불러와지질않네?»). payload
+   * 의 투입은 forced 를 빼므로 잠긴 일차를 강제 투입으로 고쳐도 종이에 오르지 않았다. 그리는 데는 forced 까지
+   * 든 투입을 쓰고, 자료 식별자(logPrint payload)는 아래에서 records 그대로 낸다.
+   */
+  const shown: RecRow[] = records.map((r, i) => ({ ...r, issues: look.issues[i] ?? r.issues }));
+
+  /* 줄을 장에 나눠 담는다. 장 수가 곧 pages 다 - 예측이 아니라 결과다 */
+  const pageRows = chunkRows(shown, ROWS_FIRST, ROWS_NEXT);
+  const sheetCount = pageRows.length + (specLines.length > 0 ? 1 : 0);
   /* 공정마다 양식 차례 - 본 기록서가 처음 */
   const formsOf = new Map<string, typeof look.forms>();
   for (const f of look.forms) formsOf.set(f.op_code, [...(formsOf.get(f.op_code) ?? []), f]);
   let marked = 0;
-  const plans = records.flatMap((r, ri) => {
+  const plans = shown.flatMap((r, ri) => {
     const docs = formsOf.get(r.operation_code);
     if (!docs?.length) return [];
     /*
@@ -453,7 +461,7 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
       return [{ r, size: sdoc.form.page, pages: filled.pages, lost: filled.lost }];
     });
   });
-  const plain = records.filter((r) => !formsOf.has(r.operation_code));
+  const plain = shown.filter((r) => !formsOf.has(r.operation_code));
   const plainPages = plain.length ? chunkRows(plain, ROWS_FIRST, ROWS_NEXT) : [];
   const formPages = plans.reduce((a, p) => a + p.pages.length, 0);
   /*

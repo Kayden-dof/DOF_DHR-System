@@ -231,4 +231,32 @@ export default [
   },
 },
 
+{
+  id: 'FI-08', expect: '통과',
+  name: '강제 투입은 자료 식별자 밖에서 종이에 찍힌다 - 고친 일차를 재발행하면 그 로트가 오른다',
+  async run(t) {
+    /*
+     * 사용자 2026-12-03 «재발행 버튼 누르면 고쳐진 제조기록서가 불러와지질않네?». B261201-01 1일차(잠김)의
+     * 염화나트륨 · 에탄올을 정식 로트 반납 + 연구용 로트 강제 투입으로 고쳤는데, 기록서가 payload 의 투입만
+     * 그려 정식 로트는 반납으로 빠지고 연구용 로트는 forced 라 빠져 칸이 비었다.
+     */
+    const { dayRecordPayload, dayRecordIssues } = await import('../../lib/print-payload.ts');
+    const m = await master(t);
+    const s = await setup(t, m, { locked: true });
+    await force(t, s.mgr, s.pr, s.lot, 0.8);
+    const lotNo = await t.val(`select lot_no from material_lot where id = $1`, [s.lot]);
+
+    const d = await dayRecordPayload(t, s.wo, 1, m.worker);
+    t.eq(d.records.map((r) => r.issues.length), [0], '자료 식별자(payload)에는 여전히 들지 않는다');
+    t.eq(typeof dayRecordIssues, 'function', '종이에 찍을 투입을 따로 읽는 함수가 있다');
+    const shown = await dayRecordIssues(t, s.wo, 1, m.worker);
+    t.eq(shown.map((l) => l.map((x) => [x.lot_no, Number(x.qty)])), [[[lotNo, 0.8]]],
+      '종이에 찍을 투입에는 강제 투입이 든다 (기록 차례 그대로)');
+
+    const page = readFileSync(new URL('../../app/print/day-record/[id]/[day]/[worker]/page.tsx', import.meta.url), 'utf8');
+    t.ok(page.includes('dayRecordIssues(db, id, dayNo, worker)'), '기록서 인쇄가 그것을 읽는다');
+    t.ok(page.includes('payload: hashable({ head, records })'), '자료 식별자는 payload 그대로');
+  },
+},
+
 ];
