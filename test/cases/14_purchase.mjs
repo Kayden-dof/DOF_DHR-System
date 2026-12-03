@@ -312,6 +312,7 @@ export default [
       await t.exec(file('0176_solution_recipe.sql'));
       await t.exec(file('0204_issue_net_one.sql'));   // 지금 정의는 0204 (현행 판 · 구성표 밖 · 쓴 양 한 곳)
       await t.exec(file('0205_cost_needs_price.sql'));   // 0204 가 되돌린 소요 · 원가를 0205 로
+      await t.exec(file('0207_min_stock_per_unit_products.sql'));   // 지금 셈 함수 (제품 개수로 쓰는 공정 자재 = 제품 2,000개분)
     }
     t.eq(Number(await t.val(`select min_stock from item where id = $1`, [m.reagent2])), 7, '구성표 품목에 직접 정한 선이 남는가');
     t.eq(Number(await t.val(`select min_stock from item where id = $1`, [sol])), 5, '원액에 직접 정한 선이 남는가');

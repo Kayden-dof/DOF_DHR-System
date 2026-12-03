@@ -135,4 +135,42 @@ export default [
   },
 },
 
+{
+  id: 'IN-05', expect: '확인',
+  name: '최소 재고선 - 제품 개수로 쓰는 공정 자재(레진 리본)는 제품 2,000개분, 포장재는 2,000 고정, 배치 기준은 x 4 (0207)',
+  async run(t) {
+    /*
+     * 사용자 2026-12-03 «재고가 4개면 1.2km 레진 리본인데 ... 37개가 필요할리가 없음». 0204 는 리본을 가장 작은
+     * 형명 x 20장 x 4 배치(32,000개) 로 세어 41 롤을 냈다. 제품 1개당 0.0012667 롤 x 2,000개 = 2.53 → 3 롤
+     */
+    const m = await master(t);
+    const tag = Math.random().toString(36).slice(2, 6).toUpperCase();
+    const pc = 'TR' + tag;
+    const mk = (code, name, type, off, basis) => t.val(
+      `insert into item (code, name, type, purchase_uom, usage_uom, conversion, lot_tracked,
+                         product_codes, off_bom_qty, off_bom_basis)
+       values ($1, $2, $3::item_type, 'EA', 'EA', 1, false, $4, $5, $6) returning id`,
+      [code, name, type, [pc], off, basis]);
+    const ribbon = await mk('PM-R' + tag, '레진 리본(시험)', 'PROCESS', 0.0012667, 'UNIT');
+    const seal = await mk('PM-S' + tag, '봉인라벨(시험)', 'PACK', 2, 'UNIT');
+    const per = await mk('PM-B' + tag, '배치당 공정 자재(시험)', 'PROCESS', 2, 'BATCH');
+    const n = 100 + Math.floor(Math.random() * 800);
+    /* 형명이 없어 한 배치 개수 = 예상 생산수량 8,000 (1x1 형명 장당 400 x 20장과 같은 수) */
+    await t.val(
+      `insert into device_master (item_id, revision, status, effective_from, verified_by, verified_at, product_code,
+                                  expected_units)
+       values ($1, $2, 'ACTIVE', current_date - 1, $3, now(), $4, 8000) returning id`,
+      [m.fin, `Rev.${n}`, m.admin, pc]);
+
+    await t.val(`select suggest_min_stock(90)`);
+    const line = (id) => t.one(`select min_stock::numeric as s, min_stock_basis as b from item where id = $1`, [id]);
+    const r = await line(ribbon);
+    t.eq(Number(r.s), 3, '리본 0.0012667 x 2,000개 = 2.53 → 3 (가장 작은 형명 x 4 배치면 41)');
+    t.ok(/제품 2000개분/.test(r.b ?? '') && /제품 1개당 0\.0012667 EA/.test(r.b ?? ''), '근거에 제품 2,000개분 · 1개당 양');
+    t.ok(/x 4 배치|포장재 최소 수량/.test(r.b ?? ''), '재고 화면이 다시 셈이 정하는 선으로 읽는다 (lib/min-stock.ts)');
+    t.eq(Number((await line(seal)).s), 2000, '포장재는 2,000 고정 그대로');
+    t.eq(Number((await line(per)).s), 8, '배치 기준 공정 자재는 2 x 4 배치 그대로');
+  },
+},
+
 ];
