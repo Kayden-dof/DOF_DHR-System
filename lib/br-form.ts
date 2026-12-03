@@ -192,19 +192,35 @@ export function netIssues(list: FillIssue[], returns: FillReturn[]): FillIssue[]
  * O/N 공정인데 12월 3일로 입력이 되어야»). 종료가 아직 없으면 시작한 날. 해는 작업일의 해이고, 끝이 시작보다 앞선
  * 달 · 날이면 다음 해다 (DB br_time_hours 와 같은 셈). 날짜가 없는 칸이면 null.
  */
-export function timeRowDay(value: string, workDate: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return null;
+function timeDays(value: string, workDate: string): { start: string | null; end: string | null } {
+  const none = { start: null, end: null };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return none;
   const [a = '', b = ''] = value.replace(/^.*\|/, '').split('~');
   const md = (p: string) => {
     const m = p.trim().match(/^(\d{1,2})\/(\d{1,2})\s+\d{1,2}:\d{2}$/);
-    return m ? { m: +m[1], d: +m[2] } : null;
+    return m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31 ? { m: +m[1], d: +m[2] } : null;
   };
   const s = md(a);
   const e = md(b);
-  const at = e ?? s;
-  if (!at || at.m < 1 || at.m > 12 || at.d < 1 || at.d > 31) return null;
-  const y = +workDate.slice(0, 4) + (e && s && e.m * 100 + e.d < s.m * 100 + s.d ? 1 : 0);
-  return `${y}-${String(at.m).padStart(2, '0')}-${String(at.d).padStart(2, '0')}`;
+  const y = +workDate.slice(0, 4);
+  const iso = (x: { m: number; d: number }, yy: number) =>
+    `${yy}-${String(x.m).padStart(2, '0')}-${String(x.d).padStart(2, '0')}`;
+  return {
+    start: s ? iso(s, y) : null,
+    end: e ? iso(e, y + (s && e.m * 100 + e.d < s.m * 100 + s.d ? 1 : 0)) : null,
+  };
+}
+export function timeRowDay(value: string, workDate: string): string | null {
+  const t = timeDays(value, workDate);
+  return t.end ?? t.start;
+}
+
+/* 기록서 줄 키 «쪽:표:줄» 의 차례 (위에서 아래로) */
+function rowBefore(a: string, b: string): boolean {
+  const x = a.split(':').map(Number);
+  const y = b.split(':').map(Number);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i];
+  return false;
 }
 
 export interface FillData {
@@ -363,6 +379,8 @@ export function fillForm(form: BrForm, given: FillData): {
   const rowEntered = (row: string, e: Entry) => { if (!e.forced) enteredRow.set(row, e); };
   /* 날짜가 적힌 시각 칸이 있는 줄 → 그 줄이 끝난 날 (timeRowDay). 서명 칸의 일자가 이것을 먼저 쓴다 */
   const rowDay = new Map<string, string>();
+  /* 그 가운데 종료까지 적힌 줄 → 끝난 날. 아래 줄들의 일자가 이 날까지 따라올 수 있다 */
+  const rowEnd = new Map<string, string>();
   /* 시스템 값을 사람이 고친 칸 (서명 · 결과). 칸에는 고친 값만 보이고 내역은 여기로 */
   const changes: SignChange[] = [];
   const flatLabel = (s?: string) => (s ?? '').replace(/\s*\n\s*/g, ' ').trim();
@@ -930,8 +948,10 @@ export function fillForm(form: BrForm, given: FillData): {
       applyEntry(c, e.value);
       rowEntered(x.row, e);
       /* 시각 칸의 날짜는 종이 값이다 - 관리자 정정(forced)이라도 그 줄의 날로 센다 */
-      const day = k === 'time' && c.dt ? timeRowDay(e.value, d.workDate) : null;
+      const t = k === 'time' && c.dt ? timeDays(e.value, d.workDate) : null;
+      const day = t ? t.end ?? t.start : null;
       if (day && day > (rowDay.get(x.row) ?? '')) rowDay.set(x.row, day);
+      if (t?.end && t.end > (rowEnd.get(x.row) ?? '')) rowEnd.set(x.row, t.end);
     }
   }
 
@@ -999,8 +1019,16 @@ export function fillForm(form: BrForm, given: FillData): {
      * 종이에 적힌 날이라 옮겨 적은 날과 섞이지 않는다.
      */
     const timed = s.rows.map((r) => rowDay.get(r) ?? '').sort().at(-1) || null;
-    const day = timed
-      ?? (e?.at && d.workDate && e.at > d.workDate ? d.workDate : (e?.at ?? d.workDate));
+    /*
+     * 시각 칸이 없는 줄은 적은 날과, 작업일 · 앞 줄이 끝난 날 가운데 늦은 날 중 이른 날 (사용자 2026-12-03 «앞선 공정이
+     * 종료까지 완전히 입력되면, 종료일을 기점으로 작업자와 일자가»). 세척이 12/03 에 끝난 뒤 적은 pH · 이물질은
+     * 12-03 이고, 그 뒤 동결이 12/04 에 끝나도 12-03 에 적은 줄은 12-03 에 머문다. 종료가 안 적힌 줄은 기점이 아니다.
+     */
+    const top = [...s.rows].sort((a, b) => (rowBefore(a, b) ? -1 : rowBefore(b, a) ? 1 : 0))[0];
+    const prevEnd = [...rowEnd].filter(([r]) => !s.rows.includes(r) && rowBefore(r, top))
+      .map(([, x]) => x).sort().at(-1);
+    const cap = prevEnd && prevEnd > d.workDate ? prevEnd : d.workDate;
+    const day = timed ?? (e?.at && cap && e.at > cap ? cap : (e?.at ?? cap));
     const base = s.check || (!e && !sys) ? ''
       : s.role === 'worker' ? (e?.by ?? d.worker) : day;
     const text = own?.value || base;
