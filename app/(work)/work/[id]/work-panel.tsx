@@ -17,6 +17,7 @@ import {
 import { todayKST, nowLocalKST } from '@/lib/kst';
 import { isNoExpiry } from '@/lib/equipment-check';
 import { altSuffix } from '@/lib/units';
+import { prepStock, prepShort } from '@/lib/prep-stock';
 import {
   startRecord, issueMaterial, endRecord, closeDay, cutAtField,
   amendIssue, returnIssue, dayGaps, fixRecord, skipLot, unskipLot, setTimeEquipment, type DayGap,
@@ -2602,11 +2603,8 @@ function PrepCard(
     }
   }
 
-  /* 재고는 이미 이 화면에 온 로트를 더해 낸다 */
-  const onHand = new Map<string, number>();
-  for (const l of lots) {
-    onHand.set(l.item_id, (onHand.get(l.item_id) ?? 0) + Number(l.qty_available));
-  }
+  /* 재고는 이미 이 화면에 온 로트를 더해 낸다. 연구용 줄이 있는 품목은 재고 무제한 (lib/prep-stock) */
+  const stock = prepStock(lots);
 
   const unit = loadUnit ?? '';
 
@@ -2647,8 +2645,9 @@ function PrepCard(
           <p className="label mb-1 mt-4">챙길 것</p>
           <ul className="divide-y divide-line-soft border-y border-line-soft">
             {[...need.entries()].map(([id, n]) => {
-              const have = onHand.get(id) ?? 0;
-              const short = n.known && have < n.qty;
+              const s = stock.get(id);
+              const have = s?.have ?? 0;
+              const short = prepShort(s, n);
               return (
                 <li key={id} className="flex flex-wrap items-baseline gap-x-4 py-2">
                   <span className="min-w-0 flex-1 text-base text-ink">{n.name}</span>
@@ -2659,9 +2658,13 @@ function PrepCard(
                     )}
                   </span>
                   {/* 재고도 단위를 붙인다 (사용자 2026-11-20 «왜 재고가 Kg 단위로 나와?» - 단위가 없어 무엇인지 몰랐다) */}
-                  <span className={`tnum text-sm ${short ? 'font-semibold text-warn' : 'text-muted'}`}>
-                    재고 {+have.toFixed(6)} {n.uom}{altSuffix(have, n)}{short ? ' · 모자람' : ''}
-                  </span>
+                  {s?.research ? (
+                    <span className="text-sm text-muted">연구용 · 재고 무제한</span>
+                  ) : (
+                    <span className={`tnum text-sm ${short ? 'font-semibold text-warn' : 'text-muted'}`}>
+                      재고 {+have.toFixed(6)} {n.uom}{altSuffix(have, n)}{short ? ' · 모자람' : ''}
+                    </span>
+                  )}
                 </li>
               );
             })}
