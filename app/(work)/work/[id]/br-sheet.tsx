@@ -936,7 +936,11 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
     return m ? { d: isoOf(m[1], workDate), t: m[2] } : { d: workDate, t: p };
   };
   const s = split(parts[0] ?? '');
-  const e = split(parts[1] ?? '');
+  /*
+   * 종료가 비었으면 날짜는 시작한 날에서 (사용자 2026-12-03 - 동결 시작 12/03 인데 종료 날짜가 작업일 12/02 로
+   * 떠 있었다). 손으로 종료 시각만 넣으면 끝이 시작보다 앞서는 기록이 된다.
+   */
+  const e = parts[1] ? split(parts[1]) : { d: s.d, t: '' };
 
   const timeValue = (a: { d: string; t: string }, b: { d: string; t: string }) => {
     const one = (x: { d: string; t: string }) => (cell.dt && x.t ? `${mmdd(x.d)} ${x.t}` : x.t);
@@ -1243,8 +1247,13 @@ function TimePair({ s, e, dated, busy, onDone }: {
   s: { d: string; t: string }; e: { d: string; t: string }; dated: boolean; busy: boolean;
   onDone: (a: { d: string; t: string }, b: { d: string; t: string }) => void;
 }) {
-  const [a, setA] = useState(s);
+  const [a, setA0] = useState(s);
   const [b, setB] = useState(e);
+  /* 종료를 아직 안 적었으면 종료 날짜가 시작 날짜를 따라간다 */
+  const setA = (x: { d: string; t: string }) => {
+    setA0(x);
+    if (!b.t) setB((y) => ({ ...y, d: x.d }));
+  };
   const row = (label: '시작' | '종료', v: { d: string; t: string }, set: (x: { d: string; t: string }) => void) => (
     <div className="flex flex-wrap items-center gap-2">
       <span className="w-12 text-base font-semibold text-ink">{label}</span>

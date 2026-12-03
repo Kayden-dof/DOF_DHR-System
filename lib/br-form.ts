@@ -187,6 +187,26 @@ export function netIssues(list: FillIssue[], returns: FillReturn[]): FillIssue[]
   }
   return out.filter((x) => !(Number(x.qty) <= 0));
 }
+/*
+ * 날짜가 적힌 시각 칸(«12/02 15:37~12/03 09:42»)에서 그 줄이 끝난 날 (사용자 2026-12-03 «12월 3일날 세척이 끝난
+ * O/N 공정인데 12월 3일로 입력이 되어야»). 종료가 아직 없으면 시작한 날. 해는 작업일의 해이고, 끝이 시작보다 앞선
+ * 달 · 날이면 다음 해다 (DB br_time_hours 와 같은 셈). 날짜가 없는 칸이면 null.
+ */
+export function timeRowDay(value: string, workDate: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return null;
+  const [a = '', b = ''] = value.replace(/^.*\|/, '').split('~');
+  const md = (p: string) => {
+    const m = p.trim().match(/^(\d{1,2})\/(\d{1,2})\s+\d{1,2}:\d{2}$/);
+    return m ? { m: +m[1], d: +m[2] } : null;
+  };
+  const s = md(a);
+  const e = md(b);
+  const at = e ?? s;
+  if (!at || at.m < 1 || at.m > 12 || at.d < 1 || at.d > 31) return null;
+  const y = +workDate.slice(0, 4) + (e && s && e.m * 100 + e.d < s.m * 100 + s.d ? 1 : 0);
+  return `${y}-${String(at.m).padStart(2, '0')}-${String(at.d).padStart(2, '0')}`;
+}
+
 export interface FillData {
   batchNo: string;
   /** 작업지시번호 (개정안 양식 머리표, 0137). 없으면 채우지 않는다 */
@@ -341,6 +361,8 @@ export function fillForm(form: BrForm, given: FillData): {
   const enteredRow = new Map<string, Entry>();
   /* 관리자 정정(forced · 0155)은 그 줄의 작업자 · 일자를 바꾸지 않는다 - 정정한 사람이 작업자로 찍히면 안 된다 */
   const rowEntered = (row: string, e: Entry) => { if (!e.forced) enteredRow.set(row, e); };
+  /* 날짜가 적힌 시각 칸이 있는 줄 → 그 줄이 끝난 날 (timeRowDay). 서명 칸의 일자가 이것을 먼저 쓴다 */
+  const rowDay = new Map<string, string>();
   /* 시스템 값을 사람이 고친 칸 (서명 · 결과). 칸에는 고친 값만 보이고 내역은 여기로 */
   const changes: SignChange[] = [];
   const flatLabel = (s?: string) => (s ?? '').replace(/\s*\n\s*/g, ' ').trim();
@@ -907,6 +929,9 @@ export function fillForm(form: BrForm, given: FillData): {
       c.v = e.value;
       applyEntry(c, e.value);
       rowEntered(x.row, e);
+      /* 시각 칸의 날짜는 종이 값이다 - 관리자 정정(forced)이라도 그 줄의 날로 센다 */
+      const day = k === 'time' && c.dt ? timeRowDay(e.value, d.workDate) : null;
+      if (day && day > (rowDay.get(x.row) ?? '')) rowDay.set(x.row, day);
     }
   }
 
@@ -968,7 +993,14 @@ export function fillForm(form: BrForm, given: FillData): {
      * 옮겨 적으면 적은 날(11-20)이 찍혔다. 일자는 작업일보다 늦을 수 없다. 여러 날 공정을 그날그날 적었으면
      * 그 앞선 날은 그대로 남는다.
      */
-    const day = e?.at && d.workDate && e.at > d.workDate ? d.workDate : (e?.at ?? d.workDate);
+    /*
+     * 날짜가 적힌 시각 칸이 있는 줄은 그 줄이 끝난 날 (사용자 2026-12-03 «그 줄이 끝난 날»). 밤을 넘기는 줄
+     * (정제수 세척 12/02 ~ 12/03)이나 다음 날 시작한 줄(동결 12/03 ~)이 작업일(12-02)로 찍히지 않는다.
+     * 종이에 적힌 날이라 옮겨 적은 날과 섞이지 않는다.
+     */
+    const timed = s.rows.map((r) => rowDay.get(r) ?? '').sort().at(-1) || null;
+    const day = timed
+      ?? (e?.at && d.workDate && e.at > d.workDate ? d.workDate : (e?.at ?? d.workDate));
     const base = s.check || (!e && !sys) ? ''
       : s.role === 'worker' ? (e?.by ?? d.worker) : day;
     const text = own?.value || base;
