@@ -16,6 +16,8 @@ async function lot(t, m) {
   const wo = await newWorkOrder(t, m);
   await t.setActor(m.admin);
   const id = await t.val(`select cut_product_lot($1,$2,$3,$4,current_date)`, [wo.id, m.fin, 20, 2]);
+  /* 멸균 · 출고는 포장 완료부터 (0202 - 출고 전 검사가 상태를 본다). 화면에서는 배치 종료가 올린다 */
+  await t.rows(`update product_lot set status = 'PACKED' where id = $1`, [id]);
   await t.setActor(null);
   return { wo, id };
 }

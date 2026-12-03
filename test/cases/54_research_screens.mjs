@@ -75,8 +75,9 @@ export default [
     has('app/(admin)/board/cost/page.tsx', 'wo_is_research(wo.id)');
     has('app/(admin)/page.tsx', 'wo_runs_to_last(work_order_id)');
     has('app/(admin)/page.tsx', 'pl_is_research(id)');
-    has('app/(admin)/shipping/page.tsx', 'wo_runs_to_last(wo.id)');
-    has('app/(admin)/shipping/steril/page.tsx', 'wo_runs_to_last(wo.id)');
+    /* 멸균 목록 · 출하 개요는 lot_steril_room 하나로 센다 - 끝까지 안 가는 연구용은 그 함수가 0 (0202) */
+    has('app/(admin)/shipping/page.tsx', 'lot_steril_room(pl.id)');
+    has('app/(admin)/shipping/steril/page.tsx', 'lot_steril_room(pl.id)');
     has('app/(admin)/shipping/ship/page.tsx', 'pl_is_research(pl.id)');
     has('app/(admin)/shipping/orders/page.tsx', 'research_item_id()');
     has('app/print/label-request/[id]/page.tsx', 'pl_is_research(pl.id)');

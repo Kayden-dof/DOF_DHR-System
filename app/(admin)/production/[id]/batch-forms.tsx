@@ -291,8 +291,14 @@ export function LotStatusForm({ lot, woId }: { lot: LotRow; woId: string }) {
           <div>
             <label className="label" htmlFor={`${uid}-status`}>상태</label>
             <select id={`${uid}-status`} name="status" defaultValue={lot.status} className="input">
+              {/*
+                * 재단 · 포장 · 폐기 사이에서만 오간다 (0202 · 감사 3-2 · 4-10). 멸균 중 · 회수 · 승인 · 출고 완료인
+                * 로트를 «포장» 으로 되돌리면 멸균 목록에 다시 올랐다 - 그런 로트는 지금 상태와 폐기만 낸다.
+                */}
               {Object.entries(PL_STATUS_LABEL)
-                .filter(([c]) => c === lot.status || PL_MANUAL_STATUS.includes(c))
+                .filter(([c]) => c === lot.status
+                  || (PL_MANUAL_STATUS.includes(c)
+                      && (c === 'DISPOSED' || PL_MANUAL_STATUS.includes(lot.status))))
                 .map(([c, l]) => (
                   <option key={c} value={c}>{l}</option>
                 ))}

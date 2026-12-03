@@ -281,8 +281,21 @@ export default [
   async run(t) {
     const m = await master(t);
     const cutOnly = await researchWo(t, m);
-    const lot = await packed(t, m, cutOnly.id);
-    await t.rejects(() => sterilReport(t, m, cutOnly.id), { message: '연구용' });
+    /* 재단에서 끝나는 연구용 로트는 손으로도 포장 완료가 되지 않는다 (0202) - 재단 완료 그대로 위탁에 넣어 본다 */
+    const lot = await cut(t, m, cutOnly.id, m.fin);
+    await t.setActor(m.admin);
+    try {
+      await t.rejects(() => t.rows(`update product_lot set status = 'PACKED' where id = $1`, [lot]),
+        { message: '재단에서 끝나는 연구용' });
+    } finally { await t.setActor(null); }
+    t.eq(await t.val(`select lot_steril_room($1)`, [lot]), 0, '보낼 수 있는 수량 0');
+    await t.setActor(m.admin);
+    try {
+      const sb = await t.val(
+        `insert into steril_batch (batch_no, vendor_name, registered_by) values ('ST-RB12', '시험', $1) returning id`, [m.admin]);
+      await t.rejects(() => t.rows(`insert into steril_batch_lot (steril_batch_id, product_lot_id, qty) values ($1,$2,1)`, [sb, lot]),
+        { message: '연구용' });
+    } finally { await t.setActor(null); }
     t.eq(await t.val(`select count(*)::int from steril_batch_lot where product_lot_id = $1`, [lot]), 0, '멸균 위탁 0건');
 
     const toLast = await researchWo(t, m, { endCode: 'FI-DX2401-01' });

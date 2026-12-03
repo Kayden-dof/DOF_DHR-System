@@ -28,15 +28,18 @@ export default async function SterilPage() {
   const d = await withActor(user.id, async (db) => ({
     lots: await db.rows<PlOpt>(
       `select pl.id, pl.lot_no, i.code as item_code, i.name as item_name,
-              pl.qty_available, wo.batch_no, pl.status::text as status,
+              lot_steril_room(pl.id) as qty_available, wo.batch_no, pl.status::text as status,
               pl.expiry_date, pl.manufactured_on,
               pl.release_approved_by, pl.release_approved_on::text as release_approved_on,
               0 as shipped
          from product_lot pl
          join item i on i.id = pl.item_id
          join work_order wo on wo.id = pl.work_order_id
-        where pl.status = 'PACKED' and pl.qty_available > 0
-          and wo_runs_to_last(wo.id)   -- 마지막 공정까지 가지 않는 연구용 샘플은 멸균 위탁에 넣지 않는다 (0197)
+        /*
+         * 보낼 수 있는 수량이 남은 로트 (0202) - 이미 위탁에 담은 것 · 멸균을 마친 것을 뺀다. 일부만 멸균한 로트의
+         * 나머지도 여기 오른다. 끝까지 안 가는 연구용 샘플은 0 이다 (0197)
+         */
+        where lot_steril_room(pl.id) > 0
         order by pl.manufactured_on, pl.lot_no`),
     batches: await db.rows<SbRow>(
       `select sb.id, sb.batch_no, sb.request_no, sb.vendor_name,
@@ -71,7 +74,7 @@ export default async function SterilPage() {
          join work_order wo on wo.id = pl.work_order_id
          join device_master dm on dm.id = wo.device_master_id
         where dm.steril_box_qty is not null
-          and pl.status in ('PACKED','STERILIZING')`),
+          and lot_steril_room(pl.id) > 0   -- 위 목록과 같은 로트만 (0202)`),
   }));
 
   return (

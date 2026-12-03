@@ -204,15 +204,24 @@ export async function approveLots(t, woId) {
  */
 export async function sterilReport(t, m, woId) {
   const lots = await t.rows(
-    `select pl.id, greatest(pl.qty_produced, 1) as qty from product_lot pl
+    `select pl.id, pl.status::text as status from product_lot pl
       where pl.work_order_id = $1 and lot_steril_report(pl.id) is null`, [woId]);
   if (lots.length === 0) return;
+  /*
+   * 멸균 위탁은 포장 완료부터, 보낼 수 있는 수량까지 (0202). 화면에서는 배치 종료가 재단 완료를 포장 완료로
+   * 올리고, 위탁 목록이 lot_steril_room 을 기본 수량으로 낸다 - 같은 차례로 적는다.
+   */
+  for (const l of lots) {
+    if (l.status === 'CUT') await t.rows(`update product_lot set status = 'PACKED' where id = $1`, [l.id]);
+    l.qty = Number(await t.val(`select lot_steril_room($1)`, [l.id]));
+  }
   const sb = await t.val(
     `insert into steril_batch (batch_no, vendor_name, registered_by, shipped_at, received_at, cert_no)
      values ('ST-T-' || substr(md5(random()::text), 1, 10), '시험 멸균처', $1,
              current_date, current_date, 'SR-시험-' || substr(md5(random()::text), 1, 6))
      returning id`, [m.admin]);
   for (const l of lots) {
+    if (l.qty <= 0) continue;
     await t.rows(`insert into steril_batch_lot (steril_batch_id, product_lot_id, qty) values ($1,$2,$3)`,
       [sb, l.id, l.qty]);
   }

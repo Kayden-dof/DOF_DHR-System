@@ -313,7 +313,17 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
                         ? <Tag tone="warn">멸균 {num(l.steril_qty ?? 0)}개 다 나감</Tag>
                         : <Tag tone="quiet">{PL_STATUS_LABEL[l.status] ?? l.status}</Tag>}
                     </td>
-                    {!viewer && <td className="td text-right"><SkipSterilReport id={l.id} lotNo={l.lot_no} /></td>}
+                    {/*
+                      * 보고서가 있는 로트는 생략할 것이 없다(액션이 거부한다). 남은 수량은 멸균 위탁에 다시 보낸다 -
+                      * 위탁 목록이 보낼 수 있는 수량으로 그 로트를 낸다 (0202 · 감사 4-4)
+                      */}
+                    {!viewer && (
+                      <td className="td text-right">
+                        {l.report
+                          ? <Link href="/shipping/steril" className="text-sm font-semibold text-brand underline">멸균 위탁으로</Link>
+                          : <SkipSterilReport id={l.id} lotNo={l.lot_no} />}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

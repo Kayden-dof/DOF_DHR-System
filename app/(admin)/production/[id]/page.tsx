@@ -438,7 +438,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
               연구용 샘플 배치입니다. 끝 공정은 <b>{chem(wo.end_op_name ?? '')}</b>이고, 이 배치의 제품은 출고 · 재고 · 경영
               현황에 들어가지 않습니다.
             </p>
-            {active && wo.end_done && (
+            {/* 끝 공정 기록이 있어도 재단 뒤 끝 공정은 로트마다 - «남은 일» 과 같은 목록으로 본다 (감사 3-3) */}
+            {active && wo.end_done && d.openSteps.length === 0 && (
               <p className="mt-1 font-semibold text-warn">끝 공정까지 마쳤습니다. 배치를 종료하십시오.</p>
             )}
             {/* 연구용 샘플은 요청(F705)에 이어 낸다 (사용자 2026-12-03) - 요청 없이 남은 배치는 여기서 알린다 */}

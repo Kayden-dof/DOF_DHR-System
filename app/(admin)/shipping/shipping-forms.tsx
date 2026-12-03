@@ -140,7 +140,7 @@ export function SterilForm({ lots, today, boxQty, fix }: {
               <th className="th" />
               <th className="th">제조번호</th>
               <th className="th">형명</th>
-              <th className="th text-right">보유</th>
+              <th className="th text-right">보낼 수 있음</th>
               <th className="th text-right">발송 수량</th>
             </tr>
           </thead>

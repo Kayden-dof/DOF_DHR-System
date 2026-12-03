@@ -76,12 +76,11 @@ export default async function ShippingOverview() {
           and so_status(o.id) in ('OPEN', 'PARTIAL') and so_line_left(l.id) > 0
         order by o.ship_by nulls last, o.due_on nulls last, o.customer_po_no, l.seq`),
     packed: await db.rows<PackedLot>(
-      `select pl.id, pl.lot_no, i.code as item_code, i.name as item_name, pl.qty_available as qty, wo.batch_no
+      `select pl.id, pl.lot_no, i.code as item_code, i.name as item_name, lot_steril_room(pl.id) as qty, wo.batch_no
          from product_lot pl
          join item i on i.id = pl.item_id
          join work_order wo on wo.id = pl.work_order_id
-        where pl.status = 'PACKED' and pl.qty_available > 0
-          and wo_runs_to_last(wo.id)   -- 마지막 공정까지 가지 않는 연구용 샘플은 멸균 위탁에 넣지 않는다 (0197)
+        where lot_steril_room(pl.id) > 0   -- 멸균 위탁 목록과 같은 셈 (0202). 끝까지 안 가는 연구용은 0 (0197)
         order by pl.manufactured_on, pl.lot_no`),
     waiting: await db.rows<SterilWait>(
       `select sb.id, sb.batch_no, sb.vendor_name, sb.shipped_at::text as shipped_at,
