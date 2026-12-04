@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useState } from 'react';
 import { setIdleLock, setLockMinutes } from '@/app/me-actions';
 import { Msg } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import type { FormState } from '@/lib/forms';
 import {
   LOCK_CHOICES, LOCK_DEFAULT, LOCK_PLACE_LABEL, minutesLabel, type LockPlace,
@@ -29,10 +30,14 @@ export function LockMinutesForm({ place, value, unused }: {
   useEffect(() => { setV(saved); }, [saved]);
   useEffect(() => { if (state.error) setV(saved); }, [state, saved]);
 
+  /* 설명은 칸 아래 줄글 대신 이름표 옆 (i) 안에 둔다 (사용자 2026-12-04). 줄글 길이가 달라
+     좌우 두 칸의 높이가 어긋났다. 이름표 · 칸 · 알림은 같은 폭(max-w-xs)으로 왼쪽 끝을 맞춘다.
+     이름표 바로 뒤가 칸이어야 «(선택)» 이 붙으므로, (i) 는 DOM 에서 칸 뒤에 두고 격자로 이름표 옆에 세운다. */
+  const label = `${LOCK_PLACE_LABEL[place]} 잠금 시간`;
   return (
-    <form action={action} className="px-4 py-3">
+    <form action={action} className="grid grid-cols-[auto_1fr] items-center gap-x-1.5 px-4 py-3">
       <input type="hidden" name="place" value={place} />
-      <label className="label" htmlFor={`${uid}-min`}>{LOCK_PLACE_LABEL[place]} 잠금 시간</label>
+      <label className="label col-start-1 row-start-1 mb-0" htmlFor={`${uid}-min`}>{label}</label>
       <select
         id={`${uid}-min`}
         name="minutes"
@@ -42,21 +47,19 @@ export function LockMinutesForm({ place, value, unused }: {
           setV(e.target.value);
           e.currentTarget.form?.requestSubmit();
         }}
-        className="input max-w-xs"
+        className="input col-span-2 row-start-2 mt-1.5 max-w-xs"
       >
         <option value="">기본 ({minutesLabel(LOCK_DEFAULT[place])})</option>
         {LOCK_CHOICES[place].map((m) => (
           <option key={m} value={m}>{minutesLabel(m)}</option>
         ))}
       </select>
-      <p className="mt-1 text-xs leading-relaxed text-faint">
-        {unused
-          ? '자동 잠금을 꺼 두는 동안은 쓰이지 않습니다.'
-          : place === 'pad'
-          ? '손이 닿지 않고 이 시간이 지나면 잠급니다. 현장 패드는 여러 사람이 번갈아 쓰므로 30분까지 고릅니다.'
-          : '손이 닿지 않고 이 시간이 지나면 잠급니다.'}
-      </p>
-      <Msg state={state} />
+      <InfoTip label={label} className="col-start-2 row-start-1 justify-self-start">
+        손이 닿지 않고 이 시간이 지나면 잠급니다.
+        {place === 'pad' && ' 현장 패드는 여러 사람이 번갈아 쓰므로 30분까지 고릅니다.'}
+        {unused && ' 지금은 자동 잠금을 꺼 두어 쓰이지 않습니다.'}
+      </InfoTip>
+      <Msg state={state} className="col-span-2 row-start-3 max-w-xs" />
     </form>
   );
 }
@@ -72,29 +75,30 @@ export function IdleLockForm({ off, worker }: { off: boolean; worker: boolean })
 
   return (
     <form action={action} className="px-4 py-3">
-      <label htmlFor={`${uid}-off`} className="flex cursor-pointer items-start gap-3">
-        <input
-          id={`${uid}-off`}
-          type="checkbox"
-          name="off"
-          value="1"
-          checked={on}
-          disabled={pending}
-          onChange={(e) => {
-            setOn(e.target.checked);
-            e.currentTarget.form?.requestSubmit();
-          }}
-          className="mt-0.5 size-4 accent-brand"
-        />
-        <span className="min-w-0">
-          <span className="block text-sm font-semibold text-ink">자동 잠금 끄기</span>
-          <span className="mt-1 block text-xs leading-relaxed text-muted">
-            표시해 두면 자리를 비워도 이 계정의 화면이 잠기지 않습니다. 어느 기기에서 로그인해도 같습니다.
-            {worker && ' 작업자로 들어온 현장 화면은 그대로 잠깁니다.'}
-          </span>
-        </span>
-      </label>
-      <Msg state={state} />
+      {/* 설명은 (i) 안에 (사용자 2026-12-04). 단추는 <label> 밖에 둔다 - info-tip.tsx */}
+      <div className="flex items-center gap-1.5">
+        <label htmlFor={`${uid}-off`} className="flex cursor-pointer items-center gap-3">
+          <input
+            id={`${uid}-off`}
+            type="checkbox"
+            name="off"
+            value="1"
+            checked={on}
+            disabled={pending}
+            onChange={(e) => {
+              setOn(e.target.checked);
+              e.currentTarget.form?.requestSubmit();
+            }}
+            className="size-4 accent-brand"
+          />
+          <span className="text-sm font-semibold text-ink">자동 잠금 끄기</span>
+        </label>
+        <InfoTip label="자동 잠금 끄기">
+          표시해 두면 자리를 비워도 이 계정의 화면이 잠기지 않습니다. 어느 기기에서 로그인해도 같습니다.
+          {worker && ' 작업자로 들어온 현장 화면은 그대로 잠깁니다.'}
+        </InfoTip>
+      </div>
+      <Msg state={state} className="max-w-xs" />
     </form>
   );
 }
