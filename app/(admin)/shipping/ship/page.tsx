@@ -334,8 +334,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
       )}
 
       {d.skipped.length > 0 && (
-        <Panel title="멸균 보고서 생략" note="보고서 없이 출고하는 로트"
-               info="한 개도 출고하기 전이면 생략을 취소할 수 있습니다">
+        <Panel title="멸균 보고서 생략" note="보고서 없이 출고하는 로트 · 한 개도 출고하기 전이면 생략을 취소할 수 있습니다">
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul" data-grow="2">
               <thead>
