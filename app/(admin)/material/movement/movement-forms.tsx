@@ -5,6 +5,7 @@ import { useActionState, useEffect, useState, useId } from 'react';
 import { MOVEMENT_TYPES, MOVEMENT_REASONS, type FormState } from '@/lib/forms';
 import { todayKST } from '@/lib/kst';
 import { Msg } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
 import { moveStock, makeSolutionLot } from '../actions';
@@ -67,7 +68,7 @@ export function MovementForm({ lots, orders, fix, lotless = [], receive }: {
     <>
     <form action={action} className="p-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="lg:col-span-2">
+        <div className="lg:col-span-2 has-tip">
           <label className="label" htmlFor={`${uid}-material_lot_id`}>자재 로트</label>
           <select id={`${uid}-material_lot_id`} name="material_lot_id" required value={lot?.id ?? ''}
                   onChange={(e) => {
@@ -93,10 +94,10 @@ export function MovementForm({ lots, orders, fix, lotless = [], receive }: {
             * 재고 증감은 들어온 로트를 움직인다 - 로트가 없는 품목은 여기 나오지 않는다
             * (사용자 2026-11-26 «타이벡 파우치 넣으려고 했더니 안 나오네»). 그 길을 칸 아래에서 알려 준다.
             */}
-          <p className="mt-1 text-xs leading-relaxed text-muted">
+          <InfoTip label="자재 로트">
             로트가 없는 자재는 목록 아래 «로트가 없는 품목» 에서 고르면 입고 등록이 그 품목으로 열립니다.
             기존 보유분은 성적서 칸이 «성적서 미확인 (합격 라벨 기준)» 으로 채워져 있습니다.
-          </p>
+          </InfoTip>
         </div>
         <div>
           <label className="label" htmlFor={`${uid}-type`}>유형</label>

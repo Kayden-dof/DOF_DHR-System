@@ -145,7 +145,7 @@ export default async function SuppliersPage({ searchParams }: {
 
         {/* 품목 화면이 #shelf-life 로 바로 보낸다. 판 높이 맞춤은 그대로 (flex) */}
         <div id="shelf-life" className="flex min-w-0 flex-col">
-        <Panel className="flex-1" title="사용기간 등록" note="완제품 유효기한의 근거입니다. 안정성 시험 보고서 번호가 필요합니다.">
+        <Panel className="flex-1" title="사용기간 등록" info="완제품 유효기한의 근거입니다. 안정성 시험 보고서 번호가 필요합니다.">
           {writable && <ShelfLifeForm items={d.items} today={d.today ?? ''} pick={pick}
                                        fix={fixAt(user, '/settings/items', '?type=FIN')} />}
           {d.shelf.length > 0 && (

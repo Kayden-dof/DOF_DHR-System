@@ -49,7 +49,7 @@ export async function MySettings({ user }: { user: SessionUser }) {
 
       {(desk || worker) && (
         <Panel title="자동 잠금"
-               note="자리를 비우면 화면을 덮습니다. 비밀번호를 누르면 하던 자리로 돌아갑니다.">
+               info="자리를 비우면 화면을 덮습니다. 비밀번호를 누르면 하던 자리로 돌아갑니다.">
           {/* 두 시간은 좌우로 놓는다 (사용자 2026-11-27 «좌우 배치»). 좁은 화면에서는 위아래 */}
           <div className="grid items-start sm:grid-cols-2">
             {desk && <LockMinutesForm place="desk" value={row?.desk ?? null} unused={off} />}
@@ -61,7 +61,7 @@ export async function MySettings({ user }: { user: SessionUser }) {
 
       {/* 기기에 걸리는 것이라 계정과 상관없지만, 패드를 처음 맞출 때 찾는 자리가 여기다 */}
       <Panel title="앱으로 설치"
-             note="홈 화면이나 시작 메뉴의 아이콘으로 바로 열고, 주소창 없이 화면을 넓게 씁니다.">
+             info="홈 화면이나 시작 메뉴의 아이콘으로 바로 열고, 주소창 없이 화면을 넓게 씁니다.">
         <InstallApp />
       </Panel>
     </div>

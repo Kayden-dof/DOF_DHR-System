@@ -295,7 +295,7 @@ export default async function CostPage() {
         )}
       </Panel>
 
-      <Panel title="연구용 샘플" note="정식 원가 · 마진과 따로 셉니다 · 원">
+      <Panel title="연구용 샘플" note="원" info="정식 원가 · 마진과 따로 셉니다">
         {d.research.length === 0 ? (
           <Empty hint="생산에서 용도를 «연구용 샘플» 로 발행한 배치의 생산 비용이 여기 잡힙니다.">
             연구용 샘플 배치가 없습니다.
@@ -352,7 +352,7 @@ export default async function CostPage() {
 
       <Panel
         title="제품 로트별 원가"
-        note="배치 공통분은 조각 면적에 비례해 나눕니다"
+        info="배치 공통분은 조각 면적에 비례해 나눕니다"
       >
         {d.lots.length === 0 ? (
           <Empty hint="재단에서 제조번호가 붙어야 배치 원가가 로트별로 나뉩니다.">

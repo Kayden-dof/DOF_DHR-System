@@ -207,7 +207,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         );
       })}
 
-      <Panel title="연구용 로트" note="연구용 샘플 배치만 씁니다 · 재고에서 빠지지 않습니다">
+      <Panel title="연구용 로트" info="연구용 샘플 배치만 씁니다 · 재고에서 빠지지 않습니다">
         {d.researchLots.length === 0 ? (
           <Empty hint="연구용 샘플 배치에서 품목의 연구용 로트를 처음 고르면 여기 생깁니다.">
             연구용 로트가 없습니다.

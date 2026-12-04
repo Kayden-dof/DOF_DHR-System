@@ -4,6 +4,7 @@ import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import type { FormState } from '@/lib/forms';
 import { Msg, Tag } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
+import { InfoTip } from '@/components/info-tip';
 import { findModel } from '@/lib/model-find';
 import { createOrder, updateOrder, cancelOrder, cancelLine, saveCustomer, estimateOrder, type ShipByEstimate, type OrderEstimate, type StockCheck } from './actions';
 import type { StockRow } from '@/lib/order-plan-db';
@@ -578,7 +579,7 @@ function ContractRows({ models, initial }: { models: ModelOpt[]; initial: Contra
   const set = (k: number, patch: Partial<{ item: string; price: string }>) =>
     setRows(rows.map((r) => (r.k === k ? { ...r, ...patch } : r)));
   return (
-    <div className="sm:col-span-2">
+    <div className="sm:col-span-2 has-tip">
       <input type="hidden" name="cp_shown" value="1" />
       <p className="label">계약 형명 · 개당 단가 (원 · VAT 별도)</p>
       <div className="space-y-2">
@@ -596,11 +597,11 @@ function ContractRows({ models, initial }: { models: ModelOpt[]; initial: Contra
         ))}
       </div>
       <button type="button" id={`${uid}-add`} onClick={() => { setRows([...rows, { k: next, item: '', price: '' }]); setNext(next + 1); }}
-              className="qd-text-action mt-2">계약 형명 더하기</button>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
+              className="qd-text-action mt-2 justify-self-start">계약 형명 더하기</button>
+      <InfoTip label="계약 형명 · 개당 단가 (원 · VAT 별도)">
         계약 형명이 하나라도 있으면 주문 줄 단가를 계약 단가로 채우고, 계약에 없는 형명은 수주 창에서 알립니다.
         비워 두면 cm² 당 기본 단가로 채웁니다.
-      </p>
+      </InfoTip>
     </div>
   );
 }
@@ -641,11 +642,11 @@ export function CustomerButton({ customer, label, models }: { customer?: Custome
               <label className="label" htmlFor={`${uid}-con`}>계약일</label>
               <input id={`${uid}-con`} name="contract_on" type="date" defaultValue={c?.contract_on ?? ''} className="input tnum" />
             </div>
-            <div>
+            <div className="has-tip">
               <label className="label" htmlFor={`${uid}-cuntil`}>계약 종료 예정일</label>
               <input id={`${uid}-cuntil`} name="contract_until" type="date" defaultValue={c?.contract_until ?? ''}
                      className="input tnum" />
-              <p className="mt-1 text-xs text-muted">계약서에 정해진 날이 없으면 비우고 계약 메모에 적습니다.</p>
+              <InfoTip label="계약 종료 예정일">계약서에 정해진 날이 없으면 비우고 계약 메모에 적습니다.</InfoTip>
             </div>
             <div className="sm:col-span-2">
               <label className="label" htmlFor={`${uid}-cnote`}>계약 메모</label>

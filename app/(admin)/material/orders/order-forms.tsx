@@ -3,6 +3,7 @@
 import { useActionState, useState, useId, useEffect } from 'react';
 import type { FormState } from '@/lib/forms';
 import { Msg } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import { Dialog, useDialog } from '@/components/dialog';
 import { createOrder, cancelOrder, restoreOrder } from '../actions';
 
@@ -112,13 +113,13 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
         <form action={action}>
       <h3 className="mb-3 text-sm font-semibold text-ink">새 발주</h3>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
+        <div className="has-tip">
           <label className="label" htmlFor={`${uid}-po_no`}>발주번호</label>
           <input id={`${uid}-po_no`} name="po_no" autoComplete="off" placeholder="PO-261125-01"
                  className="input font-mono" />
-          <p className="mt-1 text-xs leading-relaxed text-muted">
+          <InfoTip label="발주번호">
             비워 두면 채번 규칙이 발주일 기준으로 매깁니다.
-          </p>
+          </InfoTip>
         </div>
         <div className="lg:col-span-2">
           <label className="label" htmlFor={`${uid}-item_id`}>품목</label>
@@ -191,11 +192,11 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
             </p>
           )}
         </div>
-        <div>
+        <div className="has-tip">
           <label className="label" htmlFor={`${uid}-total_amount`}>발주 총액 (원)</label>
           <input id={`${uid}-total_amount`} name="total_amount" type="number" step="any" min="0"
                  value={total} onChange={(e) => setTotal(e.target.value)} className="input tnum" />
-          <p className="mt-1 text-xs text-muted">부가세 별도 · 운송비 등을 포함한 견적 금액 그대로</p>
+          <InfoTip label="발주 총액 (원)">부가세 별도 · 운송비 등을 포함한 견적 금액 그대로</InfoTip>
         </div>
         <div>
           <label className="label" htmlFor={`${uid}-ordered_at`}>발주일</label>

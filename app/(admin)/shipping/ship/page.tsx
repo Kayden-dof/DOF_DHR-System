@@ -218,7 +218,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
       </Panel>
 
       {cId && (
-        <Panel title="주문 줄" note="고르면 그 형명의 출고 가능 로트가 아래에 나옵니다">
+        <Panel title="주문 줄" info="고르면 그 형명의 출고 가능 로트가 아래에 나옵니다">
           {d.lines.length === 0 ? (
             <Empty>이 거래처에 출고할 주문 줄이 없습니다.</Empty>
           ) : (
@@ -269,7 +269,8 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
 
       {d.line && (
         <Panel title={`출고 가능 로트 · ${d.line.code}`}
-               note="멸균 보고서가 적혔거나 생략한 로트 · 유효기한이 이른 것부터. 검토 칸에 마우스를 올리면 주문과 실제 값이 보입니다">
+               note="멸균 보고서가 적혔거나 생략한 로트 · 유효기한이 이른 것부터"
+               info="검토 칸에 마우스를 올리면 주문과 실제 값이 보입니다">
           {d.lots.length === 0 ? (
             <Empty hint="멸균 위탁에서 회수일과 멸균 보고서 번호를 적으면 여기 나옵니다."
                    action={<Unblock fix={fixAt(user, '/shipping/steril')} todo="멸균 위탁 보기" />}>
@@ -285,7 +286,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
 
       {d.waiting.length > 0 && (
         <Panel title="멸균 보고서 대기"
-               note="멸균 위탁에서 회수일과 멸균 보고서 번호를 적으면 출고할 수 있습니다. 멸균 보고서가 있는 수량이 다 나간 로트도 여기 나옵니다. 보고서 없이 내보내는 로트(멸균 선량 샘플 등)는 «생략» 에 사유를 적습니다">
+               info="멸균 위탁에서 회수일과 멸균 보고서 번호를 적으면 출고할 수 있습니다. 멸균 보고서가 있는 수량이 다 나간 로트도 여기 나옵니다. 보고서 없이 내보내는 로트(멸균 선량 샘플 등)는 «생략» 에 사유를 적습니다">
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul" data-grow="2">
               <thead>
@@ -333,7 +334,8 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
       )}
 
       {d.skipped.length > 0 && (
-        <Panel title="멸균 보고서 생략" note="보고서 없이 출고하는 로트 · 한 개도 출고하기 전이면 생략을 취소할 수 있습니다">
+        <Panel title="멸균 보고서 생략" note="보고서 없이 출고하는 로트"
+               info="한 개도 출고하기 전이면 생략을 취소할 수 있습니다">
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul" data-grow="2">
               <thead>

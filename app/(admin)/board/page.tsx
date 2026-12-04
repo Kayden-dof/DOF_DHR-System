@@ -630,7 +630,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
         * 나중에 되짚을 수도 없다.
         * ---------------------------------------------------------------- */}
       <Panel title="제품코드별 자재 원가"
-             note="배치 공통분은 면적으로 나눕니다">
+             info="배치 공통분은 면적으로 나눕니다">
         {d.itemCost.length === 0 ? (
           <Empty hint="자재 로트에 매입 단가가 있고 그 자재가 공정에 투입되어야 값이 나옵니다.">
             원가를 낼 자료가 없습니다.

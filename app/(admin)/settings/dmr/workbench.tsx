@@ -376,7 +376,7 @@ export async function DmrWorkbench({
               <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <Panel
                 title="공정 순서"
-                note="제품 로트 단위 공정은 기록이 제품 로트에 붙습니다"
+                info="제품 로트 단위 공정은 기록이 제품 로트에 붙습니다"
               >
                 {/*
                   * 공정이 없으면 흐름부터 넣는다. 하나씩 폼으로 열두 번 누르는
@@ -421,7 +421,7 @@ export async function DmrWorkbench({
               </Panel>
 
               {d.operations.length > 0 && (
-                <Panel title="제조 공정도" note="갈라지는 공정에서 형명별로 나뉩니다">
+                <Panel title="제조 공정도" info="갈라지는 공정에서 형명별로 나뉩니다">
                   <FlowDiagram
                     operations={d.operations}
                     equipmentByOp={new Map(d.operations.map((op) => [
@@ -442,7 +442,8 @@ export async function DmrWorkbench({
                 */}
               {d.operations.length > 0 && (
                 <Panel title="공정 시간표"
-                       note="공정 아래 작업의 차례 · 시간 · 허용범위. 계획이라 고쳐도 서면 대조 확인이 풀리지 않습니다"
+                       note="공정 아래 작업의 차례 · 시간 · 허용범위"
+                       info="계획이라 고쳐도 서면 대조 확인이 풀리지 않습니다"
                        action={<Link href={`/settings/dmr/timeline?dm=${dm.id}`} className="btn-ghost">
                          {d.timeline ? '시간표 열기' : '시간표 만들기'}</Link>}>
                   <p className="px-4 py-3 text-sm text-muted">

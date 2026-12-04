@@ -181,7 +181,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         {head.notes && <p className="mt-3 text-sm text-ink">특이사항 · {head.notes}</p>}
       </Panel>
 
-      <Panel title="배치" note="완료예정일 · 지시사항은 그 배치 화면의 작업요청에서 적습니다"
+      <Panel title="배치" info="완료예정일 · 지시사항은 그 배치 화면의 작업요청에서 적습니다"
              action={open ? (
                <div className="flex flex-wrap gap-2">
                  <Link href={`/production?request=${head.id}&purpose=RND`} className="btn-quiet">연구용 배치 발행</Link>
@@ -215,7 +215,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         )}
       </Panel>
 
-      <Panel title="인계" note="받은 사람 · 인계일은 종이 그대로"
+      <Panel title="인계" info="받은 사람 · 인계일은 종이 그대로"
              action={open ? <HandoverForm id={head.id} lots={d.lots} today={d.today ?? ''} receiver={head.requester} /> : null}>
         {d.hands.length === 0 ? (
           <Empty hint="만든 샘플을 넘기면 로트 · 수량 · 받은 사람을 적습니다.">인계가 없습니다.</Empty>

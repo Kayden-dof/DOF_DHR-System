@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useActionState, useEffect, useMemo, useState, useId } from 'react';
 import type { FormState } from '@/lib/forms';
 import { Msg, Warnings } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import Toasts from '@/components/toast';
 import { Dialog, useDialog } from '@/components/dialog';
 import { receiveMaterial } from './actions';
@@ -259,13 +260,13 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
           * 종이 기록서와 실물 라벨이 이미 사내 번호를 쓰고 있으면 DHR 이 그 번호를
           * 따라야 한다. 비우면 지금처럼 채번 규칙이 만든다.
           */}
-        <div>
+        <div className="has-tip">
           <label className="label" htmlFor={`${uid}-lot_no`}>사내 로트번호 (선택)</label>
           <input id={`${uid}-lot_no`} name="lot_no" autoComplete="off" placeholder="R261029-01"
                  className="input font-mono" />
-          <p className="mt-1 text-xs text-muted">
+          <InfoTip label="사내 로트번호 (선택)">
             라벨에 이미 붙인 번호가 있을 때만 적습니다. 비우면 채번 규칙이 만듭니다.
-          </p>
+          </InfoTip>
         </div>
         {/*
           * 로트 없이 쓰는 소모품 (0144 · 사용자 2026-11-20 «타이벡 파우치같은건 로트 번호가 없는걸»).
@@ -335,11 +336,11 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
           <input id={`${uid}-location`} name="location" autoComplete="off" className="input" />
         </div>
         {isRaw && (
-          <div>
+          <div className="has-tip">
             <label className="label" htmlFor={`${uid}-thickness_band`}>두께 구간</label>
             <input id={`${uid}-thickness_band`} name="thickness_band" placeholder="0510" autoComplete="off"
                    className="input font-mono" />
-            <p className="mt-1 text-xs text-faint">0.5~1.0mm 는 0510</p>
+            <InfoTip label="두께 구간">0.5~1.0mm 는 0510</InfoTip>
           </div>
         )}
       </div>

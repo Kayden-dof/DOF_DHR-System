@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useId, useState } from 'react';
 import { Msg } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import type { FormState } from '@/lib/forms';
 import { saveScheme, saveSegment } from './actions';
 
@@ -68,15 +69,15 @@ export function SchemeForm({ scheme, products = [], product }: {
             <b className="text-ink">이 문구가 종이에 찍힙니다.</b> 라벨요청서의 규격 칸입니다. <code>{'{1}'}</code>은 아래 1번 자리 값으로 바뀝니다.
           </p>
         </div>
-        <div className="sm:col-span-2">
+        <div className="sm:col-span-2 has-tip">
           <label className="label" htmlFor={`${uid}-nm`}>제품명 문구 (비워도 됩니다)</label>
           <input id={`${uid}-nm`} name="name_pattern" autoComplete="off"
                  defaultValue={scheme?.name_pattern ?? ''}
                  placeholder="{P} {1}x{2}cm {3}~{4}mm"
                  className="input" />
-          <p className="mt-1 text-xs text-muted">
+          <InfoTip label="제품명 문구 (비워도 됩니다)">
             <code>{'{P}'}</code>는 제품 이름 접두사입니다. 형명을 한꺼번에 만들 때 씁니다.
-          </p>
+          </InfoTip>
         </div>
       </div>
       <Msg state={state} />
@@ -123,10 +124,14 @@ export function SegmentForm({ schemeId, next, taken = [] }: {
         <input id={`${uid}-digits`} name="digits" required inputMode="numeric"
                defaultValue="2" className="input tnum" />
       </div>
-      <div>
+      <div className="has-tip">
         <label className="label" htmlFor={`${uid}-div`}>나눌 값</label>
         <input id={`${uid}-div`} name="divisor" required autoComplete="off"
                defaultValue="1" className="input tnum" />
+        <InfoTip label="나눌 값">
+          나눌 값은 형명의 숫자를 실제 값으로
+          바꿉니다 - 두께 <code>05</code>가 <code>0.5mm</code>가 되려면 10입니다.
+        </InfoTip>
       </div>
       <div>
         <label className="label" htmlFor={`${uid}-dec`}>소수 자리</label>
@@ -150,10 +155,6 @@ export function SegmentForm({ schemeId, next, taken = [] }: {
         <button type="submit" disabled={pending} className="btn-ghost">
           {pending ? '저장하는 중' : '자리 정하기'}
         </button>
-        <span className="ml-2 text-xs text-muted">
-          나눌 값은 형명의 숫자를 실제 값으로
-          바꿉니다 - 두께 <code>05</code>가 <code>0.5mm</code>가 되려면 10입니다.
-        </span>
       </div>
     </form>
   );

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useActionState, useEffect, useState, useId } from 'react';
 import { PL_STATUS_LABEL, PL_MANUAL_STATUS, type FormState } from '@/lib/forms';
 import { Msg, Caution } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
 import { findModel } from '@/lib/model-find';
@@ -171,13 +172,13 @@ export function CutForm({ woId, options, today, used, band, cutDate, fix, resear
           </p>
         </div>
         {isResearch && (
-          <div className="sm:col-span-2 lg:col-span-5">
+          <div className="sm:col-span-2 lg:col-span-5 has-tip">
             <label className="label" htmlFor={`${uid}-size_note`}>크기 · 개수 메모</label>
             <input id={`${uid}-size_note`} name="size_note" required className="input"
                    placeholder="예: 3x3 2개, 4x6 1개" />
-            <p className="mt-1 text-xs leading-relaxed text-muted">
+            <InfoTip label="크기 · 개수 메모">
               형명이 없는 크기를 이 로트 하나에 적습니다. 허가 형명과 같은 크기는 그 형명으로 재단하십시오.
-            </p>
+            </InfoTip>
           </div>
         )}
       </div>
@@ -290,7 +291,7 @@ export function LotStatusForm({ lot, woId }: { lot: LotRow; woId: string }) {
             * 승인은 출하 화면의 승인 기록이, 출고 완료는 출고가 바꾼다. 지금
             * 상태는 그대로 둘 수 있게 함께 낸다. 액션도 같은 규칙으로 거른다.
             */}
-          <div>
+          <div className="has-tip">
             <label className="label" htmlFor={`${uid}-status`}>상태</label>
             <select id={`${uid}-status`} name="status" defaultValue={lot.status} className="input">
               {/*
@@ -305,9 +306,9 @@ export function LotStatusForm({ lot, woId }: { lot: LotRow; woId: string }) {
                   <option key={c} value={c}>{l}</option>
                 ))}
             </select>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
+            <InfoTip label="상태">
               멸균 중 · 멸균 회수는 멸균 위탁의 발송 · 회수로, 출고 완료는 출고로만 바뀝니다.
-            </p>
+            </InfoTip>
           </div>
           <div>
             <label className="label" htmlFor={`${uid}-location`}>보관 위치</label>
@@ -771,14 +772,14 @@ export function EndOperationForm({ id, ops, current }: {
       <Dialog open={open} onClose={() => setOpen(false)} title="끝 공정 바꾸기">
         <form action={action} className="space-y-4">
           <input type="hidden" name="id" value={id} />
-          <div>
+          <div className="has-tip">
             <label className="label" htmlFor={`${uid}-end`}>끝 공정</label>
             <select id={`${uid}-end`} name="end_operation_id" required defaultValue={current ?? ''} className="input">
               {ops.map((o) => <option key={o.id} value={o.id}>{o.seq}. {chem(o.name)}</option>)}
             </select>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
+            <InfoTip label="끝 공정">
               이미 기록한 공정보다 앞으로는 당길 수 없습니다. 멸균 위탁까지 보내려면 마지막 공정을 끝으로 고르십시오.
-            </p>
+            </InfoTip>
           </div>
           <div>
             <label className="label" htmlFor={`${uid}-reason`}>사유</label>
@@ -905,13 +906,13 @@ export function EndForWorkerForm({ recordId, woId, label, takesRework = false }:
         <form action={action} className="space-y-3">
           <input type="hidden" name="process_record_id" value={recordId} />
           <input type="hidden" name="work_order_id" value={woId} />
-          <div>
+          <div className="has-tip">
             <label className="label" htmlFor={`${uid}-end`}>종료 일시</label>
             <input id={`${uid}-end`} name="ended_at" type="datetime-local" required
                    defaultValue={now} max={now} className="input tnum" />
-            <p className="mt-1 text-xs leading-relaxed text-faint">
+            <InfoTip label="종료 일시">
               제조기록서에 적힌 종료 일시를 넣습니다. 끝난 날이 작업일보다 뒤면 현장 마감처럼 그 날의 일차로 옮깁니다.
-            </p>
+            </InfoTip>
           </div>
           {takesRework && (
             <div>
@@ -922,24 +923,24 @@ export function EndForWorkerForm({ recordId, woId, label, takesRework = false }:
                      className="input tnum" />
             </div>
           )}
-          <div>
+          <div className="has-tip">
             <label className="label" htmlFor={`${uid}-reason`}>왜 대신 마감하는가</label>
             <input id={`${uid}-reason`} name="reason" required autoComplete="off"
                    placeholder="예: 작업자 조퇴 · 종료 시각 15:40 으로 구두 확인"
                    className="input" />
-            <p className="mt-1 text-xs text-faint">
+            <InfoTip label="왜 대신 마감하는가">
               누가 왜 대신 마감했는지가 감사추적에 남습니다.
-            </p>
+            </InfoTip>
           </div>
-          <div>
+          <div className="has-tip">
             <label className="label" htmlFor={`${uid}-nomat`}>
               자재 해당없음 사유 <span className="text-faint">(필요할 때만)</span>
             </label>
             <input id={`${uid}-nomat`} name="no_material_reason" autoComplete="off"
                    placeholder="자재 구성표 항목이 기록되지 않았다면 그 사유" className="input" />
-            <p className="mt-1 text-xs text-faint">
+            <InfoTip label="자재 해당없음 사유">
               자재가 빠져 있으면 S05 가 마감을 거부합니다. 그때 이 칸을 채웁니다.
-            </p>
+            </InfoTip>
           </div>
           <Msg state={state} />
           <button type="submit" disabled={pending} className="btn-primary w-full">

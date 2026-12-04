@@ -136,7 +136,7 @@ export default async function AccessPage({ searchParams }: {
     >
       <Panel
         title="권한 매트릭스"
-        note="한 계정에 역할이 둘이면 둘 중 열리는 쪽을 따릅니다."
+        info="한 계정에 역할이 둘이면 둘 중 열리는 쪽을 따릅니다."
       >
         {/*
           * 표 위에 뜻을 글로 적는다 (UI/UX 검수 2026-11-11 «권한 뜻이 title 에만»). 표시에
@@ -237,7 +237,7 @@ export default async function AccessPage({ searchParams }: {
       {sysAdmin && (
         <Panel
           title="계정별 배정"
-          note="손대지 않은 칸은 위 역할 기본값을 따릅니다. 자기 것은 바꿀 수 없습니다."
+          info="손대지 않은 칸은 위 역할 기본값을 따릅니다. 자기 것은 바꿀 수 없습니다."
         >
           <div className="flex flex-wrap gap-2 px-4 py-3">
             {people.map((p) => {

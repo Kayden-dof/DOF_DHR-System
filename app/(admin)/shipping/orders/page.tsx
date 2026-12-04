@@ -113,7 +113,7 @@ export default async function SalesOrdersPage() {
       nav={<SubNav items={SHIPPING_NAV} />}
     >
       {!viewer && (
-        <Panel title="주문 등록" note="형명 · UDI 칸에 형명 코드나 라벨 바코드를 넣으면 형명을 고릅니다">
+        <Panel title="주문 등록" info="형명 · UDI 칸에 형명 코드나 라벨 바코드를 넣으면 형명을 고릅니다">
           <NewOrderForm customers={d.customers} models={d.models} today={d.today ?? ''} />
         </Panel>
       )}
@@ -138,7 +138,7 @@ export default async function SalesOrdersPage() {
         </Panel>
       )}
 
-      <Panel title="거래처" note="계약 형명이 있는 거래처는 주문 줄 단가를 계약 단가로 채우고, 계약에 없는 형명을 알립니다"
+      <Panel title="거래처" info="계약 형명이 있는 거래처는 주문 줄 단가를 계약 단가로 채우고, 계약에 없는 형명을 알립니다"
              action={viewer ? undefined : <CustomerButton label="거래처 등록" models={d.models} />}>
         {d.customers.length === 0 ? (
           <Empty hint="주문 등록에서 새 거래처를 고르거나 거래처 등록으로 넣습니다.">등록된 거래처가 없습니다.</Empty>

@@ -7,6 +7,7 @@ import Link from 'next/link';
 import type { FormState } from '@/lib/forms';
 import { isNoExpiry } from '@/lib/equipment-check';
 import { Msg, Tag } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import {
   CLEAN_CLASSES, MIN_RECT_MM, autoSpots, bounds, inRects, mainRect, rectsText, snap,
   type Rect,
@@ -567,13 +568,13 @@ function RoomPanel({ room, equipment, writable, onPick, onGone }: {
           <form action={action} className="space-y-3">
             <input type="hidden" name="id" value={room.id} />
             <RoomFields room={room} />
-            <div>
+            <div className="has-tip">
               <label className="label" htmlFor={`${uid}-rects`}>모양 (한 줄에 x, y, 가로, 세로 · mm)</label>
               <textarea id={`${uid}-rects`} name="rects" rows={Math.max(2, room.rects.length + 1)}
                         defaultValue={rectsText(room.rects)} className="input font-mono tnum" />
-              <p className="mt-1 text-xs leading-relaxed text-muted">
+              <InfoTip label="모양 (한 줄에 x, y, 가로, 세로 · mm)">
                 좌표는 도면 왼쪽 위를 0 으로 둔 mm 입니다. ㄱ자 방은 두 줄로 적습니다.
-              </p>
+              </InfoTip>
             </div>
             <div>
               <label className="label" htmlFor={`${uid}-note`}>비고</label>
@@ -707,12 +708,14 @@ function Bulk() {
       <details className="mt-3">
         <summary className="cursor-pointer text-sm text-body">설비 여럿</summary>
         <form action={placeAction} className="mt-3 space-y-2">
-          <label className="label" htmlFor={`${uid}-place`}>설비 코드 · 방 번호 · 건너편 방 · x · y (뒤 셋은 비워도 됨)</label>
-          <textarea id={`${uid}-place`} name="text" rows={6} className="input font-mono"
-                    placeholder={'M-008\t109\nM-004\t111\t103'} />
-          <p className="text-xs leading-relaxed text-muted">
-            자리를 비우면 방 안에 «자리 미정» 으로 줄 섭니다. 끌어 놓으면 그 자리가 저장됩니다.
-          </p>
+          <div className="has-tip">
+            <label className="label" htmlFor={`${uid}-place`}>설비 코드 · 방 번호 · 건너편 방 · x · y (뒤 셋은 비워도 됨)</label>
+            <textarea id={`${uid}-place`} name="text" rows={6} className="input font-mono"
+                      placeholder={'M-008\t109\nM-004\t111\t103'} />
+            <InfoTip label="설비 코드 · 방 번호 · 건너편 방 · x · y (뒤 셋은 비워도 됨)">
+              자리를 비우면 방 안에 «자리 미정» 으로 줄 섭니다. 끌어 놓으면 그 자리가 저장됩니다.
+            </InfoTip>
+          </div>
           <button type="submit" disabled={placePending} className="btn-ghost">설비 놓기</button>
           <Msg state={ps} />
         </form>

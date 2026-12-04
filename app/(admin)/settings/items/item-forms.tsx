@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { FormState } from '@/lib/forms';
 import { ITEM_TYPES } from '@/lib/forms';
 import { Msg, Tag } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
 import { Dialog, useDialog } from '@/components/dialog';
@@ -138,15 +139,16 @@ const won = (v: string) => {
  * 체크하면 공정 마감이 그 자재의 투입 기록을 묻지 않고, 기록지의 로트 칸은 공란이다.
  */
 function NoLotBox({ id, defaultChecked }: { id: string; defaultChecked: boolean }) {
+  /* 설명은 (i) 안에. 단추는 <label> 밖에 둔다 - info-tip.tsx */
   return (
-    <label htmlFor={id} className="flex items-start gap-2 text-sm text-ink">
-      <input id={id} type="checkbox" name="no_lot" defaultChecked={defaultChecked}
-             className="mt-0.5 size-4 accent-brand" />
-      <span>
-        로트 없이 쓰는 소모품
-        <span className="block text-xs text-muted">현장에서 투입을 적지 않고, 기록지의 로트 칸은 공란으로 둡니다.</span>
-      </span>
-    </label>
+    <div className="flex items-center gap-1.5">
+      <label htmlFor={id} className="flex items-center gap-2 text-sm text-ink">
+        <input id={id} type="checkbox" name="no_lot" defaultChecked={defaultChecked}
+               className="size-4 accent-brand" />
+        <span>로트 없이 쓰는 소모품</span>
+      </label>
+      <InfoTip label="로트 없이 쓰는 소모품">현장에서 투입을 적지 않고, 기록지의 로트 칸은 공란으로 둡니다.</InfoTip>
+    </div>
   );
 }
 
@@ -401,11 +403,11 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
                 </select>
               </div>
               {it.type !== 'FIN' && it.type !== 'SOLUTION' && (
-                <div>
+                <div className="has-tip">
                   <label className="label" htmlFor={`${uid}-price`}>기본 공급자 단가 (원 / {it.usage_uom})</label>
                   <input id={`${uid}-price`} name="price" type="number" step="any" min={0}
                          defaultValue={it.default_price ? Number(it.default_price) : ''} className="input tnum" />
-                  <p className="mt-1 text-xs text-faint">바꾸면 공급자 단가 이력에 오늘 날짜로 남습니다.</p>
+                  <InfoTip label={`기본 공급자 단가 (원 / ${it.usage_uom})`}>바꾸면 공급자 단가 이력에 오늘 날짜로 남습니다.</InfoTip>
                 </div>
               )}
               {/*
@@ -674,7 +676,7 @@ export function GenerateFinished({ schemes, fix }: {
       </div>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
-        <div>
+        <div className="has-tip">
           <label className="label" htmlFor="sizes">
             크기{sc ? ` (${sc.size_labels} · ${sc.head}자리)` : ''}
           </label>
@@ -682,11 +684,11 @@ export function GenerateFinished({ schemes, fix }: {
                     onChange={() => setRows(null)}
                     placeholder={sc ? '0'.repeat(sc.head) : ''}
                     className="input font-mono" />
-          <p className="mt-1 text-xs text-faint">
+          <InfoTip label={`크기${sc ? ` (${sc.size_labels} · ${sc.head}자리)` : ''}`}>
             공백이나 쉼표로 구분{sc ? ` · 한 덩이가 ${sc.head}자리입니다` : ''}
-          </p>
+          </InfoTip>
         </div>
-        <div>
+        <div className="has-tip">
           <label className="label" htmlFor="bands">
             구간{sc ? ` (${sc.band_labels} · ${sc.tail}자리)` : ''}
           </label>
@@ -694,9 +696,9 @@ export function GenerateFinished({ schemes, fix }: {
                     onChange={() => setRows(null)}
                     placeholder={sc ? '0'.repeat(sc.tail) : ''}
                     className="input font-mono" />
-          <p className="mt-1 text-xs text-faint">
+          <InfoTip label={`구간${sc ? ` (${sc.band_labels} · ${sc.tail}자리)` : ''}`}>
             공백이나 쉼표로 구분{sc ? ` · 한 덩이가 ${sc.tail}자리입니다` : ''}
-          </p>
+          </InfoTip>
         </div>
       </div>
 

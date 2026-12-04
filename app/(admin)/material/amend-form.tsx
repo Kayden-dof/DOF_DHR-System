@@ -3,6 +3,7 @@
 import { useActionState, useId, useState } from 'react';
 import { Msg, Caution } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
+import { InfoTip } from '@/components/info-tip';
 import type { FormState } from '@/lib/forms';
 import { amendMaterialLot, deleteMaterialLot } from './actions';
 
@@ -68,11 +69,11 @@ export default function AmendLotForm({ lot }: { lot: AmendLot }) {
           </Caution>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
+            <div className="has-tip">
               <label className="label" htmlFor={`${uid}-coa_no`}>성적서 번호</label>
               <input id={`${uid}-coa_no`} name="coa_no" required autoComplete="off"
                      defaultValue={lot.coa_no} className="input font-mono" />
-              <p className="mt-1 text-xs text-faint">서면 성적서와 잇는 고리입니다.</p>
+              <InfoTip label="성적서 번호">서면 성적서와 잇는 고리입니다.</InfoTip>
             </div>
             <div>
               <label className="label" htmlFor={`${uid}-coa_date`}>성적서 일자</label>
@@ -87,11 +88,11 @@ export default function AmendLotForm({ lot }: { lot: AmendLot }) {
                 로트번호는 이미 굳어 바뀌지 않습니다. 적힌 날짜만 바로잡습니다.
               </p>
             </div>
-            <div>
+            <div className="has-tip">
               <label className="label" htmlFor={`${uid}-slot`}>공급자 로트번호</label>
               <input id={`${uid}-slot`} name="supplier_lot_no" required autoComplete="off"
                      defaultValue={lot.supplier_lot_no} className="input font-mono" />
-              <p className="mt-1 text-xs text-faint">동물유래물질 추적의 고리입니다.</p>
+              <InfoTip label="공급자 로트번호">동물유래물질 추적의 고리입니다.</InfoTip>
             </div>
             <div>
               <label className="label" htmlFor={`${uid}-band`}>두께 구간</label>
@@ -109,11 +110,11 @@ export default function AmendLotForm({ lot }: { lot: AmendLot }) {
               <input id={`${uid}-loc`} name="location" autoComplete="off"
                      defaultValue={lot.location ?? ''} className="input" />
             </div>
-            <div>
+            <div className="has-tip">
               <label className="label" htmlFor={`${uid}-price`}>매입 단가</label>
               <input id={`${uid}-price`} name="unit_price" type="number" step="any" min="0"
                      defaultValue={lot.unit_price ?? ''} className="input tnum" />
-              <p className="mt-1 text-xs text-faint">사용 단위 기준 공급가액입니다.</p>
+              <InfoTip label="매입 단가">사용 단위 기준 공급가액입니다.</InfoTip>
             </div>
             <div>
               <label className="label" htmlFor={`${uid}-reason`}>고치는 사유</label>

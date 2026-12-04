@@ -136,7 +136,7 @@ export default async function MovementPage() {
         </Panel>
       </div>
 
-      <Panel title="원액 로트 · 제조기록서" note="로트마다 한 번 적습니다">
+      <Panel title="원액 로트 · 제조기록서" info="로트마다 한 번 적습니다">
         {d.solutionLots.length === 0 ? (
           <Empty hint="위 원액 제조로 로트를 세우면 여기 나옵니다.">원액 로트가 없습니다.</Empty>
         ) : (

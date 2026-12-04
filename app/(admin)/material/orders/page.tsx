@@ -79,7 +79,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     >
 
       {d.alerts.length > 0 && (
-        <Panel title="최소 재고선 아래" note="보유 + 발주중이 기준선에 못 미치는 품목">
+        <Panel title="최소 재고선 아래" info="보유 + 발주중이 기준선에 못 미치는 품목">
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul">
               <thead>

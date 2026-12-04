@@ -148,7 +148,7 @@ export default async function DocsCheckPage({ searchParams }: { searchParams: Se
             */}
           {d.bound.length > 0 && (
             <Panel title="개정안 문서 (판에 묶임)"
-                   note="이 판의 제품표준서로 낸 작업 지시만 이 양식을 씁니다. 다른 판의 지시는 아래 현행 양식 그대로입니다. 빈 양식 보기는 기록이 아니라 인쇄 대장에 남지 않습니다.">
+                   info="이 판의 제품표준서로 낸 작업 지시만 이 양식을 씁니다. 다른 판의 지시는 아래 현행 양식 그대로입니다. 빈 양식 보기는 기록이 아니라 인쇄 대장에 남지 않습니다.">
               <Table grow={5}>
                 <thead><tr><Th>문서</Th><Th>개정</Th><Th>딸린 판</Th><Th>쪽</Th><Th>근거</Th><Th>양식</Th></tr></thead>
                 <tbody>
@@ -169,7 +169,8 @@ export default async function DocsCheckPage({ searchParams }: { searchParams: Se
           {numDiff.length > 0 && (
             <Panel
               title="수치가 다른 항목"
-              note={`불일치 가운데 두 문서가 서로 다른 숫자를 적은 줄 ${numDiff.length}줄입니다. 공정 순서대로 모았습니다.`}
+              note={`${numDiff.length}줄`}
+              info="불일치 가운데 두 문서가 서로 다른 숫자를 적은 줄입니다. 공정 순서대로 모았습니다."
             >
               <Table grow={0}>
                 <thead>
@@ -311,7 +312,7 @@ export default async function DocsCheckPage({ searchParams }: { searchParams: Se
             );
           })}
 
-          <Panel title="개정 제안" note="품질의 문서관리 절차에 넘길 제안입니다. 넘긴 뒤 반영 결과를 상태로 적습니다.">
+          <Panel title="개정 제안" info="품질의 문서관리 절차에 넘길 제안입니다. 넘긴 뒤 반영 결과를 상태로 적습니다.">
             {d.reqs.length === 0 ? (
               <Empty hint="대조표의 빨간 줄이나 공정 머리의 단추로 제안을 적습니다.">
                 적힌 개정 제안이 없습니다.

@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from 'react';
 import { RESET_CYCLES } from '@/lib/forms';
 import type { FormState } from '@/lib/forms';
+import { InfoTip } from '@/components/info-tip';
 import { saveRule, previewPattern, type Preview } from './actions';
 
 export interface ExistingRule {
@@ -169,7 +170,7 @@ export default function RuleForm({
            * 교체할 때는 고른 품목을 바꾸지 못한다. 바꾸면 교체가 아니라
            * 다른 규칙을 새로 만드는 것이고, 내리려던 규칙은 그대로 살아 있게 된다.
            */
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 has-tip">
             <label className="label" htmlFor={`item-${target}`}>적용 품목</label>
             <select
               id={`item-${target}`}
@@ -185,9 +186,9 @@ export default function RuleForm({
                 <option key={i.id} value={i.id}>{i.code} · {i.name}</option>
               ))}
             </select>
-            <p className="mt-1 text-xs leading-relaxed text-faint">
+            <InfoTip label="적용 품목">
               품목을 선택하면 그 품목만 이 형식으로 채번되고, 나머지는 공통 규칙을 씁니다.
-            </p>
+            </InfoTip>
           </div>
         )}
 
@@ -199,7 +200,7 @@ export default function RuleForm({
            *
            * 고르는 차례는 품목별 > 종류별 > 공통이다. 좁은 것이 먼저다.
            */
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 has-tip">
             <label className="label" htmlFor={`type-${target}`}>적용 품목 종류</label>
             <select id={`type-${target}`} name="item_type" value={itemType}
                     onChange={(e) => setItemType(e.target.value)} className="input">
@@ -208,12 +209,12 @@ export default function RuleForm({
                 <option key={t.value} value={t.value}>{t.label}</option>
               ))}
             </select>
-            <p className="mt-1 text-xs leading-relaxed text-faint">
+            <InfoTip label="적용 품목 종류">
               종류를 고르면 그 종류의 품목만 이 형식으로 채번되고, 나머지는 공통 규칙을
               씁니다. 품목별 규칙이 있으면 그쪽이 먼저입니다. 이미 규칙이 있는 종류를
               고르면 그 규칙만 교체되고, 없는 종류를 고르면 다른 규칙은 그대로 둔 채
               새로 등록됩니다.
-            </p>
+            </InfoTip>
           </div>
         )}
 
@@ -279,8 +280,8 @@ export default function RuleForm({
       </div>
 
       {/* 미리보기 ----------------------------------------------------------- */}
-      <div className="mt-4 rounded-md border border-line bg-surface px-4 py-3">
-        <p className="label mb-2">형식 미리보기</p>
+      <div className="mt-4 rounded-md border border-line bg-surface px-4 py-3 has-tip">
+        <p className="label">형식 미리보기</p>
         {preview.error ? (
           <p className="text-sm text-danger">{preview.error}</p>
         ) : preview.first ? (
@@ -291,10 +292,10 @@ export default function RuleForm({
         ) : (
           <p className="text-sm text-faint">패턴을 입력하면 형식이 표시됩니다.</p>
         )}
-        <p className="mt-2 text-xs text-faint">
+        <InfoTip label="형식 미리보기">
           순번 1·2회차의 형식입니다. 실제 다음 순번은 표시하지 않습니다 (§4.10 - 카운터는
           관리 화면에서도 노출하지 않습니다).
-        </p>
+        </InfoTip>
       </div>
 
       {/* 경고 --------------------------------------------------------------- */}

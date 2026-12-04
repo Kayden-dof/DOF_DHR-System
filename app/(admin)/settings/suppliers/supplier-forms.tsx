@@ -5,6 +5,7 @@ import { isPastKST } from '@/lib/kst';
 import { fmtDate } from '@/lib/fmt';
 import { SUPPLIER_STATUS, type FormState } from '@/lib/forms';
 import { Msg, Tag } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
 import { Dialog, useDialog } from '@/components/dialog';
@@ -87,13 +88,13 @@ function Fields({ s }: { s?: SupplierRow }) {
         * 정지되었나" 를 물었을 때 답이 없다.
         */}
       {s && (
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-4 has-tip">
           <label className="label" htmlFor={`why-${s.id}`}>변경 사유</label>
           <input id={`why-${s.id}`} name="change_reason" className="input"
                  placeholder="예: 정기 재평가 결과 · 실사 지적 · 계약 갱신" />
-          <p className="mt-1 text-xs text-faint">
+          <InfoTip label="변경 사유">
             감사추적에 함께 남습니다. 비워 두어도 저장됩니다.
-          </p>
+          </InfoTip>
         </div>
       )}
     </div>

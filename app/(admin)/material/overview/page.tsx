@@ -185,7 +185,7 @@ export default async function MaterialOverview() {
 
       {(needs.length > 0 || d.failed) && (
         <div id="material-needs" className="scroll-mt-6">
-          <Panel title="발주가 필요한 자재" note="열린 수주 전부를 생산 차례대로 놓고 셉니다"
+          <Panel title="발주가 필요한 자재" info="열린 수주 전부를 생산 차례대로 놓고 셉니다"
                  action={can('/material/needs') ? <Link href="/material/needs" className="text-xs font-semibold text-brand hover:underline">소요 · 부족</Link> : undefined}>
             {needs.length === 0 ? (
               <Empty>재고선 아래인 품목이 없습니다.</Empty>

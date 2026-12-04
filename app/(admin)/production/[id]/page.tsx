@@ -590,7 +590,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         */}
       {wo.planned_units !== null && (
         <Panel title="예정과 실제"
-               note={`발행 시점의 계획입니다. 형명과 실제 수량은 ${splitOp ?? '제조번호 부여'}에서 정해집니다.`}>
+               info={`발행 시점의 계획입니다. 형명과 실제 수량은 ${splitOp ?? '제조번호 부여'}에서 정해집니다.`}>
           <div className="grid gap-x-6 gap-y-3 px-4 py-3 sm:grid-cols-3">
             <Field label="예정 생산 수량">
               <span className="tnum">{num(wo.planned_units)}개</span>
@@ -932,7 +932,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       {d.prints.length > 0 && (
         <Panel
           title="인쇄 이력"
-          note="재출력한 회차가 있으면 앞 종이를 회수하고 그 사실을 남깁니다"
+          info="재출력한 회차가 있으면 앞 종이를 회수하고 그 사실을 남깁니다"
         >
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul" data-grow="0">
@@ -1015,7 +1015,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           아직 안 끝났어도 막지는 않는다 (§2 차단은 다섯 개뿐이다). 대신 무엇이
           남았는지 적어 두고, 그렇게 뽑은 종이에도 같은 문장이 인쇄된다.
       --------------------------------------------------------------- */}
-      <Panel title="배치 종료와 편철" note="편철 표지는 배치가 끝난 뒤에 출력합니다">
+      <Panel title="배치 종료와 편철" info="편철 표지는 배치가 끝난 뒤에 출력합니다">
         <div className="flex flex-wrap items-start justify-between gap-4 p-4">
           <div className="min-w-0 space-y-1.5">
             {remaining.length > 0 ? (

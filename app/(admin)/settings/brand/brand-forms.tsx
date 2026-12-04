@@ -3,6 +3,7 @@
 import { useActionState, useState, useId } from 'react';
 import { saveBrand, uploadLogo, clearLogo, uploadDarkLogo, clearDarkLogo } from './actions';
 import { Msg } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import type { FormState } from '@/lib/forms';
 import { brandSteps } from '@/lib/tone';
 
@@ -36,12 +37,14 @@ export function BrandForm({
     <form action={action} className="space-y-3 px-4 py-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="label" htmlFor={`${uid}-company_name`}>회사 이름</label>
-          <input id={`${uid}-company_name`} name="company_name" defaultValue={name} required autoComplete="off"
-                 maxLength={80} className="input" />
-          <p className="mt-1 text-xs leading-relaxed text-faint">
-            화면 바닥글과 인쇄물에 나옵니다. 로고가 없으면 이 이름이 글자로 나옵니다.
-          </p>
+          <div className="has-tip">
+            <label className="label" htmlFor={`${uid}-company_name`}>회사 이름</label>
+            <input id={`${uid}-company_name`} name="company_name" defaultValue={name} required autoComplete="off"
+                   maxLength={80} className="input" />
+            <InfoTip label="회사 이름">
+              화면 바닥글과 인쇄물에 나옵니다. 로고가 없으면 이 이름이 글자로 나옵니다.
+            </InfoTip>
+          </div>
 
           <label className="label mt-3" htmlFor={`${uid}-company_tagline`}>회사 슬로건</label>
           <input id={`${uid}-company_tagline`} name="company_tagline" defaultValue={companyTagline ?? ''} autoComplete="off"
@@ -54,7 +57,7 @@ export function BrandForm({
           </p>
         </div>
 
-        <div>
+        <div className="has-tip">
           <label className="label">강조색</label>
           <div className="flex items-center gap-2">
             <input type="color" value={c} onChange={(e) => setC(e.target.value)}
@@ -64,10 +67,10 @@ export function BrandForm({
                    pattern="#[0-9A-Fa-f]{6}" required autoComplete="off"
                    className="input font-mono uppercase" />
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-faint">
+          <InfoTip label="강조색">
             이 색 하나에서 바탕 · 테두리 · 눌린 상태를 만듭니다. 현장에서 읽히도록
             바탕은 아주 밝게, 글자는 아주 어둡게 고정합니다.
-          </p>
+          </InfoTip>
 
           {/* --------------------------------------------------------------
             * 고른 색에서 무엇이 나오는지 그 자리에서 보여 준다
@@ -102,23 +105,23 @@ export function BrandForm({
         * 옆에 남의 제품 이름이 남아 있으면 안 된다.
         */}
       <div className="grid gap-3 border-t border-line-soft pt-3 sm:grid-cols-3">
-        <div>
+        <div className="has-tip">
           <label className="label" htmlFor={`${uid}-system_name`}>시스템 이름 (짧게)</label>
           <input id={`${uid}-system_name`} name="system_name" defaultValue={sys ?? ''} autoComplete="off"
                  maxLength={20} placeholder="DHR" className="input" />
-          <p className="mt-1 text-xs text-faint">머리줄에 붙습니다.</p>
+          <InfoTip label="시스템 이름 (짧게)">머리줄에 붙습니다.</InfoTip>
         </div>
-        <div>
+        <div className="has-tip">
           <label className="label" htmlFor={`${uid}-system_name_long`}>풀어 쓴 이름</label>
           <input id={`${uid}-system_name_long`} name="system_name_long" defaultValue={sysLong ?? ''} autoComplete="off"
                  maxLength={80} placeholder="Device History Record" className="input" />
-          <p className="mt-1 text-xs text-faint">로그인 화면 제목입니다.</p>
+          <InfoTip label="풀어 쓴 이름">로그인 화면 제목입니다.</InfoTip>
         </div>
-        <div>
+        <div className="has-tip">
           <label className="label" htmlFor={`${uid}-system_tagline`}>한 줄 설명</label>
           <input id={`${uid}-system_tagline`} name="system_tagline" defaultValue={tagline ?? ''} autoComplete="off"
                  maxLength={80} placeholder="제조기록 지원 시스템" className="input" />
-          <p className="mt-1 text-xs text-faint">제목 아래에 옵니다.</p>
+          <InfoTip label="한 줄 설명">제목 아래에 옵니다.</InfoTip>
         </div>
       </div>
 
@@ -150,14 +153,12 @@ export function BrandForm({
               본사와 같으면 본사 칸만 채우고 여기는 비워 두십시오.
             </p>
           </div>
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 has-tip">
             <label className="label" htmlFor={`${uid}-address`}>본사 소재지</label>
             <input id={`${uid}-address`} name="address" defaultValue={address ?? ''}
                    autoComplete="off" maxLength={160}
                    placeholder="사업자등록증의 사업장 소재지" className="input" />
-            <p className="mt-1 text-xs leading-relaxed text-faint">
-              제조소와 다를 때만 인쇄물에 함께 나갑니다.
-            </p>
+            <InfoTip label="본사 소재지">제조소와 다를 때만 인쇄물에 함께 나갑니다.</InfoTip>
           </div>
           <div>
             <label className="label" htmlFor={`${uid}-biz_no`}>사업자등록번호</label>
@@ -176,27 +177,27 @@ export function BrandForm({
           * 수 없다 (§2.0). 늘 켜진 경고는 경고가 아니라 배경이 된다.
           */}
         <div className="mt-3 grid max-w-md gap-3 sm:grid-cols-2">
-        <div>
+        <div className="has-tip">
           <label className="label" htmlFor={`${uid}-warn`}>백업을 묻는 주기 (일)</label>
           <input id={`${uid}-warn`} name="backup_warn_days" type="number" min="1" max="400"
                  defaultValue={backupWarnDays ?? 35} className="input tnum" />
-          <p className="mt-1 text-xs leading-relaxed text-faint">
+          <InfoTip label="백업을 묻는 주기 (일)">
             마지막 백업이 이 날수를 넘기면 개요 화면이 묻습니다.
             달마다 뜨면 35, 분기마다 뜨면 100 쯤입니다.
-          </p>
+          </InfoTip>
         </div>
         {/*
           * 유효기한 · 밸리데이션 임박 (6차 감사 N1). 전에는 네 화면에 박혀
           * 있었고, 자재 화면은 30일 첫 화면은 7일로 서로 달랐다.
           */}
-        <div>
+        <div className="has-tip">
           <label className="label" htmlFor={`${uid}-exp`}>임박으로 보는 날수 (일)</label>
           <input id={`${uid}-exp`} name="expiry_warn_days" type="number" min="1" max="400"
                  defaultValue={expiryWarnDays ?? 30} className="input tnum" />
-          <p className="mt-1 text-xs leading-relaxed text-faint">
+          <InfoTip label="임박으로 보는 날수 (일)">
             자재 유효기한과 설비 밸리데이션이 이 날수 안에 들면 화면이 눈에 띄게
             표시합니다. 막지는 않습니다.
-          </p>
+          </InfoTip>
         </div>
         {/*
           * 기록 보존 기간 (GMP 점검 A6 · 2026-09-11).
@@ -281,7 +282,7 @@ function LogoSlot({ title, hint, has, name, version, upload, clear, empty, onDar
 
   return (
     <div className="space-y-3 px-4 py-3">
-      <div>
+      <div className="has-tip">
         {/* 미리보기 상자의 이름표. 파일 고르는 칸의 이름은 아래 label 이 갖는다 */}
         <span className="label">{title}</span>
         {/*
@@ -299,11 +300,11 @@ function LogoSlot({ title, hint, has, name, version, upload, clear, empty, onDar
             <span className={`text-xs ${onDark ? 'text-white/55' : 'text-faint'}`}>{empty}</span>
           )}
         </div>
+        <InfoTip label={title}>{hint}</InfoTip>
         {name && <p className="mt-1 truncate text-xs text-faint">{name}</p>}
       </div>
 
       <form action={upAction} className="space-y-2">
-        <p className="text-xs leading-relaxed text-faint">{hint}</p>
         {/*
           * 파일 고르는 칸에 이름을 붙인다. 위의 미리보기 이름표는 span 이라
           * 칸과 묶이지 않는다 - 읽어 주는 도구에는 "파일 선택" 만 들린다.

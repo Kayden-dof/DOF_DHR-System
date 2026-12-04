@@ -134,7 +134,7 @@ export default async function ModelSchemePage({
             </Panel>
 
             <Panel title={`${sc.prefix} 자리`}
-                   note="형명의 숫자를 앞에서부터 몇 자리씩 끊어 무엇으로 읽을지 정합니다.">
+                   info="형명의 숫자를 앞에서부터 몇 자리씩 끊어 무엇으로 읽을지 정합니다.">
               {segs.length === 0 ? (
                 <Empty hint="아래에서 1번 자리부터 정하십시오.">아직 정해진 자리가 없습니다.</Empty>
               ) : (
@@ -179,7 +179,7 @@ export default async function ModelSchemePage({
       <Panel title={shown.length === 0
                ? `${current === NONE ? '' : `${current} `}체계 등록`
                : `${current === NONE ? '' : `${current} `}체계 하나 더`}
-             note={shown.length === 0
+             info={shown.length === 0
                ? '접두어와 규격 문구를 정합니다.'
                : '제품군이 둘이면 접두어가 둘입니다. 완제품을 만들 때 어느 체계로 만들지 고릅니다.'}>
         <SchemeForm scheme={null} products={codes} product={current === NONE ? undefined : current} />

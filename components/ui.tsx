@@ -1,4 +1,5 @@
 import type { FormState } from '@/lib/forms';
+import { InfoTip } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    공용 조각
@@ -58,28 +59,38 @@ export function Msg({ state, className = '' }: { state: FormState; className?: s
  * 맞춰 자르고 현장 크기를 받는 이 시스템의 이름이라 함께 단다.
  */
 export function Panel({
-  title, titleAs: Title = 'h2', note, action, children, className = '',
+  title, titleAs: Title = 'h2', note, info, action, children, className = '',
 }: {
   title?: string;
   /** 이름의 제목 수준. 화면 이름이 h1 이라 판은 h2 가 기본이다. 판 안의 작은 제목만 h3 */
   titleAs?: 'h2' | 'h3';
-  note?: React.ReactNode; action?: React.ReactNode;
+  /** 이름 아래 한 줄. 단위 · 건수 · 기간 · 정렬처럼 한눈에 봐야 하는 짧은 머리말만 */
+  note?: React.ReactNode;
+  /** 설명 줄글. 이름 옆 (i) 안에 든다 (사용자 2026-12-04 «다른 화면 설명 줄글도 (i)로») */
+  info?: React.ReactNode;
+  action?: React.ReactNode;
   children: React.ReactNode;
   /** 자리 잡기(격자 칸 · 높이)만. 가장 바깥에 붙는다 */
   className?: string;
 }) {
   const frame = 'qd-panel card overflow-hidden';
-  const row = Boolean(note || action);
+  const row = Boolean(note || info || action);
   if (!title && !row) {
     return <section className={`${frame} ${className}`.trim()}>{children}</section>;
   }
 
-  const name = title && (
+  const heading = title && (
     <Title className={`qd-section-title${row ? ' qd-section-title--flush' : ''}`}
            data-hangul={tagHangul(title)}>
       {title}
     </Title>
   );
+  const name = info ? (
+    <div className="flex items-center gap-1.5">
+      {heading}
+      <InfoTip label={title ?? '이 판'}>{info}</InfoTip>
+    </div>
+  ) : heading;
 
   return (
     /* 격자 안에서 옆 판과 높이를 맞추도록 판이 남는 높이를 채운다 */

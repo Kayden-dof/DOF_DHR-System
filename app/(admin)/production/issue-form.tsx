@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useActionState, useEffect, useState, useId } from 'react';
 import type { FormState } from '@/lib/forms';
 import { Msg, Warnings } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import Toasts from '@/components/toast';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
@@ -214,10 +215,12 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
 
   return (
     <form action={action} className="card w-full py-4">
-      <h3 className="text-sm font-semibold text-ink">작업 지시 발행</h3>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
-        지시서번호와 배치번호는 채번 규칙이 만듭니다. 원재료 로트는 배치당 하나입니다.
-      </p>
+      <div className="flex items-center gap-1.5">
+        <h3 className="text-sm font-semibold text-ink">작업 지시 발행</h3>
+        <InfoTip label="작업 지시 발행">
+          지시서번호와 배치번호는 채번 규칙이 만듭니다. 원재료 로트는 배치당 하나입니다.
+        </InfoTip>
+      </div>
       {fromRequest && (
         <>
           <input type="hidden" name="request_id" value={fromRequest.id} />
@@ -250,7 +253,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             ))}
           </select>
         </div>
-        <div className="lg:col-span-2">
+        <div className="lg:col-span-2 has-tip">
           <label className="label" htmlFor={`${uid}-material_lot_id`}>원재료 로트</label>
           <select id={`${uid}-material_lot_id`} name="material_lot_id" required value={lotSel?.id ?? ''}
                   onChange={(e) => setLot(e.target.value)} className="input">
@@ -269,7 +272,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
               유효기한이 지난 로트입니다 ({lotSel.expiry_date}). 써도 되는지 서면으로 다시 확인하십시오.
             </p>
           )}
-          <p className="mt-1 text-xs text-muted">유효기한이 이른 로트부터 놓았습니다.</p>
+          <InfoTip label="원재료 로트">유효기한이 이른 로트부터 놓았습니다.</InfoTip>
         </div>
 
         {/*
@@ -291,7 +294,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
                  value={sheets} onChange={(e) => setSheets(Number(e.target.value))}
                  className="input tnum" />
         </div>
-        <div className="sm:col-span-2">
+        <div className="sm:col-span-2 has-tip">
           {/*
             * 예정 생산 수량. 형명이 아니라 개수만 받는다.
             *
@@ -303,13 +306,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             * 없으면 지시서에 소요량이 서지 않는다. 비워 두면 "재단 후 확정"
             * 으로 인쇄되고 그것도 정상이다.
             */}
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <label className="label mb-0">예정 생산 수량</label>
-            <span className="text-xs text-muted">
-              포장재 소요량 계산에 씁니다. 비워 두면
-              {dmSel?.split_op ? ` ${dmSel.split_op} 후 확정` : ' 나중에 확정'}으로 인쇄됩니다.
-            </span>
-          </div>
+          <label className="label">예정 생산 수량</label>
           <input
             name="planned_units"
             type="number"
@@ -318,12 +315,14 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             value={units}
             onChange={(e) => setUnits(e.target.value)}
             placeholder="예: 204"
-            className="input mt-1.5 w-44 tnum"
+            className="input w-44 tnum"
           />
-          <p className="mt-1.5 text-xs leading-relaxed text-muted">
+          <InfoTip label="예정 생산 수량">
+            포장재 소요량 계산에 씁니다. 비워 두면
+            {dmSel?.split_op ? ` ${dmSel.split_op} 후 확정` : ' 나중에 확정'}으로 인쇄됩니다.{' '}
             어떤 형명이 몇 개 나올지는 {dmSel?.split_op ?? '제조번호 부여'}에서 정해집니다.
             지시서에는 개수만 나가고, 형명별 수량은 그 기록에 남습니다.
-          </p>
+          </InfoTip>
         </div>
         <div className="lg:col-span-3">
           <p className="label">용도</p>
@@ -344,20 +343,24 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             * 요청 대장에서 열었으면 위에서 이미 싣는다. 바로 낼 때는 여기서 고르고, 서버도 빈 요청을 거부한다.
             */}
           {rnd && !fromRequest && (
-            <div className="mt-2 max-w-md">
+            <div className="mt-2 max-w-md has-tip">
               <label className="label" htmlFor={`${uid}-request_id`}>요청 (F705)</label>
               <select id={`${uid}-request_id`} name="request_id" required defaultValue="" className="input">
                 <option value="">요청을 고르십시오</option>
                 {openRequests.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
+              <InfoTip label="요청 (F705)">
                 연구용 샘플은 요청(F705)에 이어 발행합니다. 작업 지시서 첫 장에 그 요청이 나갑니다.
-                {openRequests.length === 0 && <> 열린 요청이 없습니다. <Link href="/production/requests" className="underline">요청 대장</Link>에 먼저 적으십시오.</>}
-              </p>
+              </InfoTip>
+              {openRequests.length === 0 && (
+                <p className="mt-1 text-xs leading-relaxed text-muted">
+                  열린 요청이 없습니다. <Link href="/production/requests" className="underline">요청 대장</Link>에 먼저 적으십시오.
+                </p>
+              )}
             </div>
           )}
           {rnd && (
-            <div className="mt-2 max-w-md">
+            <div className="mt-2 max-w-md has-tip">
               <label className="label" htmlFor={`${uid}-end_operation_id`}>끝 공정</label>
               <select id={`${uid}-end_operation_id`} name="end_operation_id" required value={endSel}
                       onChange={(e) => setEndOp(e.target.value)} className="input">
@@ -367,15 +370,15 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
+              <InfoTip label="끝 공정">
                 이 공정 뒤 공정은 기록하지 않습니다. 발행 뒤에도 배치 화면에서 사유와 함께 바꿀 수 있습니다.
                 멸균 위탁까지 보내려면 마지막 공정을 끝으로 고르십시오.
-              </p>
+              </InfoTip>
             </div>
           )}
         </div>
         {!rnd && (
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-3 has-tip">
           <p className="label">주문 줄 <span className="text-faint">(권고)</span></p>
           {!dmSel ? (
             <p className="text-xs text-muted">제품표준서를 고르면 그 제품 형명의 열린 주문 줄이 나옵니다.</p>
@@ -390,7 +393,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
                   </label>
                 ))}
               </div>
-              <p className="mt-1 text-xs text-muted">이 배치로 채울 주문 줄을 고릅니다. 고르지 않으면 내부 발행으로 남습니다.</p>
+              <InfoTip label="주문 줄">이 배치로 채울 주문 줄을 고릅니다. 고르지 않으면 내부 발행으로 남습니다.</InfoTip>
             </>
           )}
         </div>

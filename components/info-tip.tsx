@@ -82,7 +82,7 @@ export function InfoTip({ label, children, className = '' }: {
         onFocus={show}
         onBlur={hideSoon}
         onClick={() => { if (pinned) close(); else { setPinned(true); show(); } }}
-        className={`relative inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded-full text-faint transition-colors before:absolute before:-inset-2 hover:text-muted focus-visible:outline-2 focus-visible:outline-brand aria-expanded:text-brand${className ? ` ${className}` : ''}`}
+        className={`info-tip relative inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded-full text-faint transition-colors before:absolute before:-inset-2 hover:text-muted focus-visible:outline-2 focus-visible:outline-brand aria-expanded:text-brand${className ? ` ${className}` : ''}`}
       >
         <svg viewBox="0 0 16 16" aria-hidden className="size-4">
           <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" />

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import type { FormState } from '@/lib/forms';
 import { Msg, Tag } from '@/components/ui';
+import { InfoTip } from '@/components/info-tip';
 import { Dialog, useDialog } from '@/components/dialog';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
@@ -939,11 +940,13 @@ export function OperationCard({ dm, op, items, editable, rangeable = false, equi
             * 참고값이고, 어긋나도 검토 지원에 올리지 않는다.
             */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-soft px-4 py-3">
-            <span className="label mb-0">보통 일차</span>
-            <TypicalDayForm id={op.id} dm={dm} value={op.typical_day} />
-            <span className="text-xs leading-relaxed text-faint">
-              공정 목록과 작업 지시서에 함께 나옵니다. 실제 기록 일차를 막지 않습니다.
+            <span className="inline-flex items-center gap-1.5">
+              <span className="label mb-0">보통 일차</span>
+              <InfoTip label="보통 일차">
+                공정 목록과 작업 지시서에 함께 나옵니다. 실제 기록 일차를 막지 않습니다.
+              </InfoTip>
             </span>
+            <TypicalDayForm id={op.id} dm={dm} value={op.typical_day} />
           </div>
 
           <OperationEquipment op={op} equipment={equipment} />
@@ -1114,18 +1117,18 @@ export function ExpectedUnitsForm({ id, value }: { id: string; value: number | n
     <form action={action}
           className="flex flex-wrap items-end gap-2 border-t border-line-soft px-4 py-3">
       <input type="hidden" name="id" value={id} />
-      <div className="w-52">
+      <div className="w-52 has-tip">
         <label className="label" htmlFor={`${uid}-expected_units`}>배치당 예상 생산수량 (계획 참고값)</label>
         <input id={`${uid}-expected_units`} name="expected_units" type="number" min={1}
                defaultValue={value ?? ''} placeholder="예: 204"
                className="input tnum" />
+        <InfoTip label="배치당 예상 생산수량 (계획 참고값)">
+          실제 수량은 제조번호가 붙을 때 정해집니다. 발행을 제약하지 않습니다.
+        </InfoTip>
       </div>
       <button type="submit" disabled={pending} className="btn-ghost">
         예상 수량 저장
       </button>
-      <span className="pb-2 text-xs leading-relaxed text-faint">
-        실제 수량은 제조번호가 붙을 때 정해집니다. 발행을 제약하지 않습니다.
-      </span>
       <Msg state={state} className="w-full" />
     </form>
   );
@@ -1178,12 +1181,12 @@ export function SamplePlanForm({ id, tiers, basis }: {
 
   return (
     <div className="border-t border-line-soft px-4 py-3">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <div className="flex items-center gap-1.5">
         <span className="label mb-0">완제품검사 시료 채취 기준</span>
-        <span className="text-xs leading-relaxed text-faint">
+        <InfoTip label="완제품검사 시료 채취 기준">
           생산 수량 구간별 시료 수입니다. 현장의 제조번호 부여 화면이 이 표를 보고
           안내합니다.
-        </span>
+        </InfoTip>
       </div>
 
       {tiers.length > 0 && (
@@ -1316,18 +1319,16 @@ export function DmrNoteForm({ id, note }: { id: string; note: string | null }) {
     <form action={action}
           className="flex flex-wrap items-end gap-2 border-t border-line-soft px-4 py-3">
       <input type="hidden" name="id" value={id} />
-      <div className="min-w-[18rem] flex-1">
+      <div className="min-w-[18rem] flex-1 has-tip">
         <label className="label" htmlFor={`${uid}-note`}>개정 사유 (비고)</label>
         <input id={`${uid}-note`} name="note" defaultValue={note ?? ''} autoComplete="off" maxLength={300}
                placeholder="예: WS-05 세척 시간 변경 · 형명 12종 추가"
                className="input" />
+        <InfoTip label="개정 사유 (비고)">서면 제품표준서에 적힌 사유를 그대로 옮깁니다.</InfoTip>
       </div>
       <button type="submit" disabled={pending} className="btn-ghost">
         사유 저장
       </button>
-      <span className="pb-2 text-xs leading-relaxed text-faint">
-        서면 제품표준서에 적힌 사유를 그대로 옮깁니다.
-      </span>
       <Msg state={state} className="w-full" />
     </form>
   );

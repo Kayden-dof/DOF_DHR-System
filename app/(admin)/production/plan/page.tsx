@@ -232,7 +232,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         )}
       </Panel>
 
-      <Panel title="배치 계획" note={`${d.plans.length}건 · 시간표는 설정 > 제품표준서 > 공정 시간표에서 고칩니다`}>
+      <Panel title="배치 계획" note={`${d.plans.length}건`} info="시간표는 설정 > 제품표준서 > 공정 시간표에서 고칩니다">
         {d.plans.length === 0 ? (
           <Empty hint={writable ? '아래 «새 계획» 에서 넣습니다.' : undefined}>배치 계획이 없습니다</Empty>
         ) : (
@@ -341,12 +341,12 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       )}
 
       {d.plans.length > 0 && (
-        <Panel title="달력" note="손작업이 있는 날에 공정 번호, 대기만 이어지는 날에 «대기». 회색 칸은 휴무일">
+        <Panel title="달력" info="손작업이 있는 날에 공정 번호, 대기만 이어지는 날에 «대기». 회색 칸은 휴무일">
           <MonthGrid plans={d.plans} planOf={planOf} cal={d.cal} today={d.today} />
         </Panel>
       )}
 
-      <Panel title="근무 달력" note="근무 요일 · 시각 · 점심 · 공휴일. 모든 배치 일정이 따릅니다">
+      <Panel title="근무 달력" note="근무 요일 · 시각 · 점심 · 공휴일" info="모든 배치 일정이 따릅니다">
         {writable ? (
           <CalendarForm value={{
             workdays: d.cal.workdays, day_start: hhmm(d.cal.dayStart), day_end: d.cal.dayEnd >= DAY ? '23:59' : hhmm(d.cal.dayEnd),

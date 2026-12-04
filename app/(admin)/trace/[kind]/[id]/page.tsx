@@ -210,7 +210,7 @@ async function MaterialView({ me, id }: { me: Me; id: string }) {
               </div>
             </Panel>
 
-            <Panel title="원료" note="이 원액을 만드는 데 쓴 로트입니다">
+            <Panel title="원료" info="이 원액을 만드는 데 쓴 로트입니다">
               {d.inputs.length === 0 ? (
                 <Empty hint="원료 줄을 되돌려 순량이 0 이 되면 이 표에서 빠집니다. 줄 자체는 재고 증감에 남아 있습니다.">
                   원료로 남은 로트가 없습니다.
@@ -308,7 +308,7 @@ async function MaterialView({ me, id }: { me: Me; id: string }) {
 
         <Panel
           title="이 자재가 들어간 곳"
-          note="공정 기록을 경유한 계보입니다"
+          info="공정 기록을 경유한 계보입니다"
         >
           {d.products.length === 0 ? (
             /*
@@ -356,7 +356,7 @@ async function MaterialView({ me, id }: { me: Me; id: string }) {
         {d.viaSolution.length > 0 && (
           <Panel
             title="원액을 거쳐 들어간 곳"
-            note="이 로트를 원료로 만든 원액이 투입된 자리입니다"
+            info="이 로트를 원료로 만든 원액이 투입된 자리입니다"
           >
             <div className="qd-table-scroll">
               <table className="qd-table qd-table--hangul" data-grow="3">
@@ -503,7 +503,7 @@ async function BatchView({ me, kind, id }: {
       nav={<SubNav items={TRACE_NAV} />}
     >
 
-      <Panel title="원재료" note="배치당 하나. 계보의 시작점입니다">
+      <Panel title="원재료" info="배치당 하나. 계보의 시작점입니다">
         <div className="grid gap-x-6 gap-y-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="원재료 로트">
             <Link href={`/trace/material/${wo.raw_lot_id}`}
