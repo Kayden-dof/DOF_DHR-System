@@ -84,8 +84,15 @@ function offBomLabel(it: Pick<ItemRow, 'off_bom_qty' | 'off_bom_basis' | 'off_bo
 function OffBomFields({ uid, it }: { uid: string; it: ItemRow }) {
   const [basis, setBasis] = useState(it.off_bom_basis ?? '');
   return (
-    <fieldset className="sm:col-span-2">
-      <legend className="label">구성표 밖 사용량</legend>
+    /* 설명은 묶음 이름 옆 (i) 안에 (사용자 2026-12-04). 묶음 이름에 단추 이름이 섞이지 않게 글자만 잇는다 */
+    <fieldset className="sm:col-span-2" aria-labelledby={`${uid}-ob-legend`}>
+      <legend className="label flex items-center gap-1.5">
+        <span id={`${uid}-ob-legend`}>구성표 밖 사용량</span>
+        <InfoTip label="구성표 밖 사용량">
+          쓰는 제품에 고른 제품의 일정 계획 · 진행 중 지시 · 수주 알림에 이 양을 더합니다. 그 제품 구성표에 이미 든 자재는 구성표대로 셉니다.
+          박스처럼 배치끼리 나눠 쓰지 않는 것은 «배치마다 올림» 을 켭니다 (예: 제품 50개당 1, 320개 배치 7개).
+        </InfoTip>
+      </legend>
       <input type="hidden" name="off_bom_shown" value="1" />
       <div className="grid gap-3 pt-1 sm:grid-cols-4">
         <div>
@@ -119,10 +126,6 @@ function OffBomFields({ uid, it }: { uid: string; it: ItemRow }) {
           </>
         )}
       </div>
-      <p className="mt-1 text-xs leading-relaxed text-faint">
-        쓰는 제품에 고른 제품의 일정 계획 · 진행 중 지시 · 수주 알림에 이 양을 더합니다. 그 제품 구성표에 이미 든 자재는 구성표대로 셉니다.
-        박스처럼 배치끼리 나눠 쓰지 않는 것은 «배치마다 올림» 을 켭니다 (예: 제품 50개당 1, 320개 배치 7개).
-      </p>
     </fieldset>
   );
 }
@@ -512,8 +515,13 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
                 * 서면 구성표에 없는 자재(차트 라벨 · BI · 단상자 등)만 손으로 고른다.
                 */}
               {it.type !== 'FIN' && products.length > 0 && (
-                <fieldset className="sm:col-span-2">
-                  <legend className="label">쓰는 제품</legend>
+                <fieldset className="sm:col-span-2" aria-labelledby={`${uid}-pc-legend`}>
+                  <legend className="label flex items-center gap-1.5">
+                    <span id={`${uid}-pc-legend`}>쓰는 제품</span>
+                    <InfoTip label="쓰는 제품">
+                      재고 화면에서 고른 제품 탭에 나옵니다. 공정 구성표에 든 제품은 저절로 켜집니다.
+                    </InfoTip>
+                  </legend>
                   <input type="hidden" name="product_codes_shown" value="1" />
                   <div className="flex flex-wrap gap-x-5 gap-y-1.5 pt-1">
                     {products.map((p) => {
@@ -529,9 +537,6 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
                       );
                     })}
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-faint">
-                    재고 화면에서 고른 제품 탭에 나옵니다. 공정 구성표에 든 제품은 저절로 켜집니다.
-                  </p>
                 </fieldset>
               )}
 
