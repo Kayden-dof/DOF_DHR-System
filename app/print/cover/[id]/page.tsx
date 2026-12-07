@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { lotsForIdentity } from '@/lib/print-identity';
 import { requireUser } from '@/lib/session';
 import { withActor } from '@/lib/db';
 import { openSteps } from '@/lib/batch-open';
@@ -224,7 +225,9 @@ export default async function CoverSheet({ params, searchParams }: {
      * 여기에 안 담으면, 표시가 달라진 종이가 같은 식별자를 달고 나간다 - 열람이
      * "그 사이에 자료가 바뀌었는가" 를 가릴 근거가 그 값 하나다 (§7.1).
      */
-    workOrderId: id, payload: { head, materials, lots, days, flags },
+    workOrderId: id,
+    /* 로트 상태 · 남은 수량은 출고 · 멸균 때마다 움직여 거짓 «값이 다릅니다» 를 냈다 - 뺀다 (연결 감사 4-6 · lib/print-identity.ts) */
+    payload: { head, materials, lots: lotsForIdentity(lots), days, flags },
     pages: 2 + flagPages.length,
   });
 

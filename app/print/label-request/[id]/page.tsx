@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { lotsForIdentity } from '@/lib/print-identity';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/session';
 import { withActor } from '@/lib/db';
@@ -81,7 +82,9 @@ export default async function LabelRequestSheet({ params, searchParams }: {
     /* 여는 것은 미리보기다. 회차는 인쇄 단추가 올린다 (2026-09-16) */
     preview: !view,
     actorId: user.id, actorName: user.full_name, kind: 'LABEL_REQUEST',
-    workOrderId: id, payload: { head, lots },
+    workOrderId: id,
+    /* 남은 수량은 출고 · 멸균 때마다 움직여 거짓 «값이 다릅니다» 를 냈다 - 뺀다 (연결 감사 4-6 · lib/print-identity.ts) */
+    payload: { head, lots: lotsForIdentity(lots) },
   });
 
   return (
