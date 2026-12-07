@@ -53,6 +53,8 @@ export interface QueueLine {
 export interface QueueHeld {
   kind: 'PLAN' | 'WO'; label: string; dm: string; product: string;
   startOn: string; startMin: number; lineIds: string[];
+  /** 연구용 지시의 끝 공정 차례 (wo_end_seq · 0197). 정식 · 계획은 null - 시간표 전부를 차지한다 */
+  endSeq?: number | null;
 }
 
 export interface QueuedBatch {
@@ -90,6 +92,22 @@ function spanOf(startOn: string, tl: QueueTimeline, startMin: number, cal: WorkC
   return { startOn, endOn, lastOn: s.lastOn, next: s.next, workEndOn: s.workEndOn };
 }
 
+/*
+ * 연구용 지시가 차지하는 자리는 끝 공정까지다 (연결 감사 3-13 · 사용자 2026-12-07 «순차적으로 전부 다 진행해줘»).
+ * 재단에서 끝나는 배치를 시간표 전부(세척 · 포장 · 멸균 발송까지)로 잡으면 그 뒤 정식 배치 제안이 쓸데없이 밀린다.
+ * 대기열 자리 셈에서만 자른다 - 배치 계획 · 일정표 인쇄의 시간표는 그대로다 (연구용 설계서 «끝 공정에서 자르지 않는다»).
+ * 끝 공정보다 뒤 차례의 작업을 빼고, 빠진 작업을 가리키는 앞 작업 고리도 걷는다. 남는 작업이 없으면 자르지 않는다.
+ * 같은 판끼리는 막히면 제 다음 자리(한 주기 뒤)로 가므로 차이가 작다. 뜻이 큰 것은 진행 중 지시가 오늘 자리를 차지하는
+ * 규칙(아래 WO)과 함께, 같은 제품의 다른 판처럼 주기가 짧은 줄이 그 구간에 막힐 때다 (시험 QRC-02).
+ */
+export function cutStepsAt(steps: Step[] | null, endSeq: number | null | undefined): Step[] | null {
+  if (!steps || endSeq == null) return steps;
+  const kept = steps.filter((x) => Number(x.p) <= endSeq);
+  if (kept.length === 0 || kept.length === steps.length) return steps;
+  const ids = new Set(kept.map((x) => x.id));
+  return kept.map((x) => ({ ...x, a: x.a.filter((id) => ids.has(id)) }));
+}
+
 const overlaps = (a: Span, b: Span) => a.startOn <= b.endOn && b.startOn <= a.endOn;
 const later = (a: string | null, b: string | null) => (a && b ? (a > b ? a : b) : a ?? b);
 
@@ -105,7 +123,8 @@ export function queueOrders(input: {
    * 차지하고 오늘보다 앞서 끝나지 않는 것으로 본다 - 아직 끝나지 않았기 때문이다 (전체 검토 2026-11-30).
    */
   const heldSpans = held.map((h) => {
-    const tl = timelines.get(h.dm);
+    const full = timelines.get(h.dm);
+    const tl = full && h.endSeq != null ? { ...full, steps: cutStepsAt(full.steps, h.endSeq) } : full;
     const start = h.kind === 'PLAN' && h.startOn < first ? first : h.startOn;
     let span: Span = tl ? spanOf(start, tl, h.startMin, cal)
       : { startOn: start, endOn: start, lastOn: null, next: null, workEndOn: null };

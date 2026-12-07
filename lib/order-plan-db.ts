@@ -153,7 +153,7 @@ export async function loadProductionQueue(db: Db, cal: WorkCalendar, today: stri
   }));
 
   const heldRows = await db.rows<{
-    kind: 'PLAN' | 'WO'; label: string; dm: string; product: string; start_on: string; start_min: number | null; line_ids: string[];
+    kind: 'PLAN' | 'WO'; label: string; dm: string; product: string; start_on: string; start_min: number | null; line_ids: string[]; end_seq: number | null;
   }>(
     `select 'WO' as kind, wo.batch_no as label, wo.device_master_id::text as dm,
             coalesce(dm.product_code, dm.item_id::text) as product,
@@ -161,13 +161,16 @@ export async function loadProductionQueue(db: Db, cal: WorkCalendar, today: stri
                              timezone('Asia/Seoul', wo.issued_at)::date), 'YYYY-MM-DD') as start_on,
             null::int as start_min,
             coalesce((select array_agg(x.sales_order_line_id::text) from work_order_so_line x
-                       where x.work_order_id = wo.id and x.unlinked_at is null), '{}') as line_ids
+                       where x.work_order_id = wo.id and x.unlinked_at is null), '{}') as line_ids,
+            /* 연구용이면 끝 공정 차례 - 대기열 자리는 거기까지만 잡는다 (연결 감사 3-13) */
+            wo_end_seq(wo.id) as end_seq
        from work_order wo join device_master dm on dm.id = wo.device_master_id
       where wo.status in ('ISSUED', 'IN_PROCESS', 'CUT')
      union all
      select 'PLAN', p.label, p.device_master_id::text, coalesce(dm.product_code, dm.item_id::text),
             to_char(p.start_on, 'YYYY-MM-DD'), p.start_min,
-            case when p.sales_order_line_id is null then '{}'::text[] else array[p.sales_order_line_id::text] end
+            case when p.sales_order_line_id is null then '{}'::text[] else array[p.sales_order_line_id::text] end,
+            null::int
        from batch_plan p
        join device_master dm on dm.id = p.device_master_id
        left join work_order wo on wo.id = p.work_order_id
@@ -183,6 +186,7 @@ export async function loadProductionQueue(db: Db, cal: WorkCalendar, today: stri
   const held: QueueHeld[] = heldRows.map((h) => ({
     kind: h.kind, label: h.label, dm: h.dm, product: h.product, startOn: h.start_on,
     startMin: h.start_min ?? timelines.get(h.dm)?.startMin ?? firstStepMin(null), lineIds: h.line_ids,
+    endSeq: h.end_seq,
   }));
   return { lines, held, result: queueOrders({ lines, held, timelines, calendar: cal, today }) };
 }
