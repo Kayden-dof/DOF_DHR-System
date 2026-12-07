@@ -174,6 +174,7 @@ export const TABLE_LABEL: Record<string, string> = {
   request_ledger:       '요청 대장',
   request_ledger_wo:    '요청 · 지시 이음',
   request_handover:     '인계',
+  login_lock:           '로그인 잠금',
 };
 
 export const tableLabel = (name: string) => TABLE_LABEL[name] ?? name;

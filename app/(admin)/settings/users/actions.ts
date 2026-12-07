@@ -265,6 +265,28 @@ export async function setDeveloper(_prev: FormState, form: FormData): Promise<Fo
   }
 }
 
+/*
+ * 로그인 잠금을 푼다 (0208 · 사용자 결정 2026-12-07 «기록 + 관리자 해제»).
+ *
+ * 시스템관리자만 한다. DB 함수 login_release 이 같은 판정을 다시 하고, 푼 사람과
+ * 지운 실패 수를 감사추적에 남긴다. 여기서는 단추를 누를 자격만 먼저 본다.
+ */
+export async function unlockLogin(_prev: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await admin();
+    if (!hasRole(me, 'SYS_ADMIN')) {
+      return { error: '로그인 잠금은 시스템관리자만 풀 수 있습니다' };
+    }
+    const id = String(form.get('id') ?? '');
+    const message = await withActor(me.id, (db) =>
+      db.val<string>(`select login_release($1)`, [id]));
+    revalidatePath('/settings/users');
+    return { ok: true, message: message ?? '로그인 잠금을 풀었습니다.' };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
 /** 시스템관리자 역할은 시스템관리자만 다룬다 (권한 상승을 막는다) */
 function guardSysAdminRole(me: { roles: string[] }, role: string): string | null {
   if (role !== 'SYS_ADMIN') return null;

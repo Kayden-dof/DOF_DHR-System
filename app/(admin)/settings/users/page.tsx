@@ -93,6 +93,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Search
     users: await db.rows<UserRow>(
       `select u.id, u.login_code, u.full_name, u.is_active, u.is_developer, u.can_login,
               (u.pin_hash is not null) as has_pin,
+              /* 로그인 잠금 남은 초. 0 이면 안 잠김 (0022 · 0208) */
+              coalesce(login_lock_seconds(u.login_code), 0) as lock_seconds,
               /* 기록을 남기지 않은 계정만 지울 수 있다 (0122) */
               user_unused(u.id) as deletable,
               array_remove(array_agg(r.role::text order by r.role), null)::text[] as roles

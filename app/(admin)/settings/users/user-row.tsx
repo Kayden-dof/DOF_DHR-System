@@ -8,7 +8,7 @@ import { ROLE_LABEL, ROLE_NOTE, ROLE_ORDER, type RoleCode } from '@/lib/roles';
 import { PIN_MIN_LENGTH } from '@/lib/auth-const';
 import type { FormState } from '@/lib/forms';
 import { grantRole, revokeRole, setActive, setDeveloper, setPin, setFullName,
-         deleteUser } from './actions';
+         deleteUser, unlockLogin } from './actions';
 
 export interface UserRow {
   id: string;
@@ -20,6 +20,8 @@ export interface UserRow {
   has_pin: boolean;
   /** 이 계정이 남긴 기록이 없어 지울 수 있는가 (0122) */
   deletable: boolean;
+  /** 로그인 잠금 남은 초. 0 이면 안 잠김 (0022 · 0208) */
+  lock_seconds: number;
   roles: RoleCode[];
   /** 이 사람의 공정 자격 (GMP 점검 G3 · 0108) */
 }
@@ -67,6 +69,9 @@ export default function UserRowView(
             {!u.can_login && <span className="chip bg-canvas text-muted">로그인 불가</span>}
             {u.can_login && !u.has_pin && (
               <span className="chip bg-danger-bg text-danger">비밀번호 없음</span>
+            )}
+            {u.lock_seconds > 0 && (
+              <span className="chip bg-danger-bg text-danger">로그인 잠김</span>
             )}
           </div>
         </td>
@@ -280,6 +285,7 @@ function FlagPanel({ u, isMe, sysAdmin }: { u: UserRow; isMe: boolean; sysAdmin:
   /* 한 번 더 묻는다 - 켜면 끌 수 없다 (0052 app_user_dev_sticky · UI/UX 검수 2026-11-11) */
   const [devAsk, setDevAsk] = useState(false);
   const [delState, delAction, a3] = useActionState<FormState, FormData>(deleteUser, {});
+  const [unlockState, unlockAction, a4] = useActionState<FormState, FormData>(unlockLogin, {});
 
   return (
     <Panel title="계정 상태">
@@ -302,6 +308,27 @@ function FlagPanel({ u, isMe, sysAdmin }: { u: UserRow; isMe: boolean; sysAdmin:
             {u.is_active ? '비활성화' : '활성화'}
           </button>
         </form>
+
+        {/*
+          * 로그인 잠금 (0208). 15분 안에 5번 틀리면 10분 잠긴다 (0022).
+          * 푸는 것은 시스템관리자만 한다 - 다른 역할에게는 잠겼다는 사실과
+          * 누가 푸는지만 적는다. 푼 사람은 감사추적에 남는다.
+          */}
+        {u.lock_seconds > 0 && (
+        <form action={unlockAction} className="flex items-center gap-2">
+          <input type="hidden" name="id" value={u.id} />
+          <span className="flex-1 text-sm text-danger">
+            로그인 잠김 · 약 {Math.ceil(u.lock_seconds / 60)}분 남음
+          </span>
+          {sysAdmin ? (
+            <button type="submit" disabled={a4} className="qd-text-action">
+              잠금 해제
+            </button>
+          ) : (
+            <span className="text-xs text-faint">시스템관리자가 풉니다</span>
+          )}
+        </form>
+        )}
 
 {/*
           * 개발 계정 표시는 **켜기만** 낸다 (0052 · 사용자 결정 2026-09-07).
@@ -359,7 +386,7 @@ function FlagPanel({ u, isMe, sysAdmin }: { u: UserRow; isMe: boolean; sysAdmin:
         기록을 남기지 않은 계정만 삭제할 수 있습니다. 기록을 남긴 계정은 비활성화합니다 -
         지우면 그 기록의 작성자를 설명할 수 없습니다.
       </p>
-      <Toasts states={[activeState, devState, delState]} />
+      <Toasts states={[activeState, devState, delState, unlockState]} />
     </Panel>
   );
 }
