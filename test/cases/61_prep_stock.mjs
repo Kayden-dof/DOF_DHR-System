@@ -59,7 +59,8 @@ export default [
   id: 'PREP-05', expect: '통과',
   name: '현장 준비 카드가 이 함수로 재고를 보고, 연구용 품목은 «연구용 · 재고 무제한» 이라 적는다',
   async run(t) {
-    const wp = src('app/(work)/work/[id]/work-panel.tsx');
+    /* 준비 카드는 현장 화면을 나누며 panel/prep-card.tsx 로 옮겼다 (2026-12-07 개선 6) */
+    const wp = src('app/(work)/work/[id]/panel/prep-card.tsx');
     t.ok(/import \{[^}]*prepStock[^}]*\} from '@\/lib\/prep-stock'/.test(wp), 'lib/prep-stock 를 가져온다');
     t.ok(/function PrepCard[\s\S]{0,4000}prepStock\(lots\)/.test(wp), '준비 카드가 prepStock(lots) 로 센다');
     t.ok(/function PrepCard[\s\S]{0,6000}prepShort\(/.test(wp), '모자람은 prepShort 로 본다');

@@ -54,7 +54,7 @@ export default [
     const field = src('app/(work)/work/actions.ts');
     t.ok(/cut_product_lot_field\(\$1,\$2,\$3,\$4,\$5::date,\$6\)/.test(field), '현장 재단이 크기 메모를 넘긴다');
     t.ok(src('app/(admin)/production/[id]/batch-forms.tsx').includes('name="size_note"'), '관리 재단 폼에 크기 메모');
-    t.ok(src('app/(work)/work/[id]/work-panel.tsx').includes('name="size_note"'), '현장 재단 폼에 크기 메모');
+    t.ok(src('app/(work)/work/[id]/panel/cut-panel.tsx').includes('name="size_note"'), '현장 재단 폼에 크기 메모');
     t.ok(/cutModels\(db, wo\.device_master_id, wo\.thickness_band, wo\.purpose === 'RND'\)/
       .test(src('app/(work)/work/[id]/page.tsx')), '현장 재단 형명 목록이 연구용 여부를 넘긴다');
 
