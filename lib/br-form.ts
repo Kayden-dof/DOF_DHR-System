@@ -55,6 +55,12 @@ export interface FormCell {
   pre?: string;
   /** 빈칸 글 칸(fill)의 인쇄된 글 («치수 결과 NO. ___»). 값 "첫 빈칸|둘째 빈칸 …" 을 밑줄 자리에 넣는다 */
   bt?: string;
+  /**
+   * 빈칸 글 칸의 □ 도 적는 자리다 (사용자 2026-12-08 «응 당연히» - DX2402 «□ PC032004 ___ EA □ PC033004 ___ EA» ·
+   * «1□ 2□ … 8□ 종료 시 ___ ℃»). 하나만 고르는 보기가 아니라 여럿을 함께 표시한다. 값의 자리는 밑줄과 □ 를
+   * 글 차례대로 센다 (□ 는 "v" 면 표시). 앞에 붙은 □ 뒤 글의 빈칸을 적으면 그 □ 는 저절로 ■ 다.
+   */
+  bx?: boolean;
   /** 수치 뒤에 붙는 단위 (양식에 인쇄된 것) */
   u?: string;
   /** 시각에 날짜도 적는가 (여러 날에 걸치는 칸) */
@@ -971,7 +977,24 @@ export function fillForm(form: BrForm, given: FillData): {
       if (e && e.value !== '') { c.v = e.value; applyEntry(c, e.value); rowEntered(x.row, e); }
       continue;
     }
-    if (!cutText && x.role && LABEL_ROLES.has(x.role)) continue;
+    /*
+     * 밑줄 빈칸이 인쇄된 칸은 모두 적는 칸이다 (DX2402 확정 양식 · 사용자 2026-12-08 «응 당연히»).
+     *   □ 가 여럿을 함께 표시하는 글 («□ PC032004 ___ EA □ PC033004 ___ EA» · «1□ 2□ … 종료 시 ___ ℃»)
+     *        → 빈칸 글 칸(fill)에 □ 까지 (bx)
+     *   □ 가 없는 글 («______ 개  불출 ____ : ____» · «번호 ____») → 빈칸 글 칸(fill)
+     *   □ 가 하나를 고르는 글 → 지금처럼 고르기 (보기 앞 빈칸은 pre)
+     * 이름표 자리(관리항목 «병 1  PC03___  ___ g  □1 L □2 L» · 사용 전 확인 «CO₂ 봄베 번호 ____»)에 인쇄돼도 적는다.
+     */
+    /* 별첨 «제조배수 X ___» 는 정제수 양에서 시스템이 적는다 (위) - 적는 칸이 아니다 */
+    const blanky = /_{2,}/.test(t) && x.section !== 'head' && !cutText && !/^제조배수/.test(t);
+    if (blanky && multiBox(t)) {
+      Object.assign(c, { id: x.id, k: 'fill' as const, bt: c.t, bx: true, lb: blankLabel(x.lb, t, !!x.role && LABEL_ROLES.has(x.role)) });
+      if (c.op === undefined && blankOptional(t)) c.op = true;
+      const e = entries[x.id];
+      if (e && e.value !== '') { c.v = e.value; applyEntry(c, e.value); rowEntered(x.row, e); }
+      continue;
+    }
+    if (!cutText && x.role && LABEL_ROLES.has(x.role) && !blanky) continue;
     /*
      * 머리 칸은 시스템이 채운다. 별첨 머리의 관리번호(앞머리 L 이 인쇄된 글) · 제조일자(날짜)만
      * 사람이 적는다 (2026-11-12) - 그 원액 로트를 시스템이 이 기록에서 알 수 없다.
@@ -1003,9 +1026,15 @@ export function fillForm(form: BrForm, given: FillData): {
     else if (t.includes('□')) k = 'choice';
     else if (/시작/.test(t) && /종료/.test(t)) k = 'time';
     else if (cutText) k = 'text';
+    else if (blanky) k = 'fill';
     else if (!t || UNIT.test(t)) k = 'number';
     if (!k) continue;
     Object.assign(c, { id: x.id, k, lb: (x.section === 'grid' && k === 'number' ? `${x.lb} · 수량` : x.lb) || '칸' });
+    if (blanky && (k === 'fill' || k === 'choice')) {
+      c.lb = blankLabel(x.lb, t, !!x.role && LABEL_ROLES.has(x.role));
+      if (k === 'fill') c.bt = c.t;
+      if (c.op === undefined && blankOptional(t)) c.op = true;
+    }
     /*
      * 재단 줄(제조번호 · 모델명 · 수량)은 나온 제품 로트 수만큼만 적는다 - 조건부 칸
      * (사용자 2026-11-11 «모두 채울 필요 없는 조건» 과 같은 성질). 양식에 따로 적힌 값이 이긴다.
@@ -1246,7 +1275,7 @@ export function writtenQty(steps: StepCell[], itemName: string, uom: string):
 --------------------------------------------------------------------------- */
 export function applyEntry(c: FormCell, value: string) {
   if (c.k === 'fill') {
-    const s = fillBlanks(c.bt ?? c.t ?? '', value.split('|'));
+    const s = c.bx ? fillSlots(c.bt ?? c.t ?? '', value.split('|')) : fillBlanks(c.bt ?? c.t ?? '', value.split('|'));
     Object.assign(c, { t: s, tk: [s.trim()] });
     return;
   }
@@ -1291,6 +1320,92 @@ export function applyEntry(c: FormCell, value: string) {
     return;
   }
   Object.assign(c, { t: value, f: true, b: false });
+}
+
+/**
+ * □ 가 하나를 고르는 보기가 아니라 여럿을 함께 표시하는 빈칸 글인가 (사용자 2026-12-08 «응 당연히»)
+ *   «1□ 2□ … 8□» 처럼 □ 가 글 뒤에 붙었다 (회차 표시)
+ *   보기가 둘 이상이고 모두 빈칸이 있다 («□ PC032004 ___ EA □ PC033004 ___ EA» · «□ 1 L 병 ___ 개 □ 2 L 병 ___ 개»)
+ *   첫 보기가 관리번호를 적는 보관 표 («□ 2ea ___ … 관리번호 B___ □ 냉장보관 □ 품질팀 인계» · DX2401 Rev.01)
+ */
+export function multiBox(t: string) {
+  if (!/_{2,}/.test(t) || !t.includes('□')) return false;
+  if (/[0-9A-Za-z가-힣]□/.test(t)) return true;
+  const opts = t.split('□').slice(1);
+  if (opts.length >= 2 && opts.every((o) => /_{2,}/.test(o))) return true;
+  return opts.length >= 2 && /관리번호/.test(opts[0]) && /_{2,}/.test(opts[0]);
+}
+
+/** 해당할 때만 적는 빈칸 글 - 중단 · 재시작, 둘째 병부터, 형명별 수량 줄 (사용자 2026-12-08) */
+const blankOptional = (t: string) =>
+  /^\s*중단/.test(t) || /^\s*병\s*[2-9]\s/.test(t) || /□\s*PC0\d{5}\s*_{2,}/.test(t);
+
+/**
+ * 빈칸 글 칸의 이름. 줄 이름 가운데 밑줄이 든 조각(이름표 자리에 인쇄된 빈칸 글)은 빼고, 칸 글의 머리
+ * («병 2» · «CO₂ 봄베 번호»)를 붙인다 - 같은 줄의 두 칸이 같은 이름이 되지 않게.
+ */
+function blankLabel(lb: string, t: string, own: boolean) {
+  const parts = (lb ?? '').split(' · ');
+  const kept = parts.filter((p) => !/_{2,}/.test(p));
+  /* «병 1   PC03___» 처럼 넓게 띄운 뒤는 다른 자리의 앞머리다 - 앞 조각만 */
+  const head = ((t.split(/_{2,}|□/)[0].split('\n').pop() ?? '').trim().split(/\s{2,}/)[0] ?? '')
+    .replace(/[:,]\s*$/, '').replace(/\s+/g, ' ').trim();
+  const add = (own || kept.length < parts.length) && head && !kept.includes(head) ? [head] : [];
+  return [...kept, ...add].join(' · ') || head || '칸';
+}
+
+/** 빈칸 글의 자리 (밑줄 · □) 종류 - 현장 편집기가 칸 모양을 고르고 수치를 가린다 */
+export type SlotKind = 'box' | 'hh' | 'mm' | 'y' | 'mo' | 'd' | 'n' | 'x' | 'a';
+export interface BlankToken { s?: string; i?: number; k?: SlotKind; b?: string }
+const SLOT_UNIT = /^\s*\(?\s*(EA|ea|개|mL|L|℃|bar|kg|g|회|분|곳|단계|rpm|mTorr|단위|%|ppm|ng\/mg|[μµ]g\/g|cm|mm)(?![A-Za-z가-힣])/;
+/**
+ * 빈칸 글을 글 조각과 자리로 나눈다. 자리 차례(i)가 값 "a|b|c" 의 차례다.
+ *   hh · mm   «____ : ____» 시각
+ *   y · mo · d «____ . ____ . ____» 날짜
+ *   n         뒤에 단위가 붙었거나 «pH ___» · «1: ___» · «___ x ___» - 수치만
+ *   x         번호 · 이름 («번호 ___» · «PC03___» · «GM ___ - ___») - 글
+ *   a         그 밖 (가리지 않는다)
+ *   box       □ (bx 칸만)
+ */
+export function blankTokens(tpl: string, boxes = false): BlankToken[] {
+  const bits = tpl.split(boxes ? /(_{2,}|□)/ : /(_{2,})/);
+  const out: BlankToken[] = [];
+  let i = 0;
+  const isBlank = (b?: string) => !!b && /^_{2,}$/.test(b);
+  bits.forEach((b, j) => {
+    if (j % 2 === 0) { out.push({ s: b }); return; }
+    if (b === '□') { out.push({ i: i++, k: 'box', b }); return; }
+    const before = bits[j - 1] ?? '';
+    const after = bits[j + 1] ?? '';
+    const k: SlotKind =
+      /^\s*:\s*$/.test(after) && isBlank(bits[j + 2]) ? 'hh'
+      : /^\s*:\s*$/.test(before) && isBlank(bits[j - 2]) ? 'mm'
+      : /^\s*\.\s*$/.test(after) && isBlank(bits[j + 2]) && !(/^\s*\.\s*$/.test(before) && isBlank(bits[j - 2])) ? 'y'
+      : /^\s*\.\s*$/.test(before) && isBlank(bits[j - 2]) ? (/^\s*\.\s*$/.test(after) && isBlank(bits[j + 2]) ? 'mo' : 'd')
+      : /(번호|처명|PC0\d?|확인\s*\d|\bB|GM|PD|\(|-)\s*$/.test(before) || /^\s*-/.test(after) ? 'x'
+      : SLOT_UNIT.test(after) || /(pH|NO\.|\d:|[x×]|PC0\d{5})\s*$/.test(before) || /^\s*[x×]\s*$/.test(after) ? 'n'
+      : 'a';
+    out.push({ i: i++, k, b });
+  });
+  return out;
+}
+
+/** bx 빈칸 글을 채운다 - 밑줄과 □ 를 차례로. 앞에 붙은 □ 는 뒤 글(다음 □ 까지)의 빈칸이 적히면 ■ */
+function fillSlots(tpl: string, vals: string[]) {
+  const toks = blankTokens(tpl, true);
+  const filled = (j: number) => {
+    for (let q = j + 1; q < toks.length && toks[q].k !== 'box'; q++) {
+      if (toks[q].i !== undefined && vals[toks[q].i!]) return true;
+    }
+    return false;
+  };
+  return toks.map((tk, j) => {
+    if (tk.s !== undefined) return tk.s;
+    const v = vals[tk.i!] ?? '';
+    if (tk.k !== 'box') return v || tk.b!;
+    const prefix = j === 1 || /(^|\s)$/.test(toks[j - 1]?.s ?? '');
+    return v || (prefix && filled(j)) ? '■' : '□';
+  }).join('');
 }
 
 /** 글 안의 빈칸(밑줄) 수 */

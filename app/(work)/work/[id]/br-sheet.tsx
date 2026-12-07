@@ -23,10 +23,10 @@
 
    판정하지 않는다 - 허용범위 밖이어도 적힌 대로 둔다 (§1).
 --------------------------------------------------------------------------- */
-import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { FormBody } from '@/components/print-frame';
 import NumPad from '@/components/num-pad';
-import { blankCount, optionBlank, pairSep, type FormCell, type SolutionCheckRow } from '@/lib/br-form';
+import { blankCount, blankTokens, optionBlank, pairSep, type FormCell, type SolutionCheckRow } from '@/lib/br-form';
 import type { BrSheet, BrFormTab } from '@/lib/br-sheet';
 import { Tag } from '@/components/ui';
 import { daysUntilKST, todayKST } from '@/lib/kst';
@@ -959,23 +959,89 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
   const [blanks, setBlanks] = useState<string[]>(() =>
     (cell.v ?? '').split('|').slice(cell.k === 'fill' ? 0 : 1));
   const blankValue = (p: string) => [p, ...blanks.map((x) => x.trim())].join('|').replace(/\|+$/, '');
-  const blankLine = (tpl: string, offset: number) => (
-    <div className="flex flex-wrap items-center gap-2 text-base text-ink">
-      {tpl.split(/_{2,}/).map((part, i, all) => (
-        <Fragment key={i}>
-          {part.trim() && <span className="whitespace-pre-wrap">{part.trim()}</span>}
-          {i < all.length - 1 && (
-            <input value={blanks[offset + i] ?? ''} disabled={busy} aria-label={`빈칸 ${offset + i + 1}`}
-                   onChange={(ev) => {
-                     const v = ev.target.value.replace(/\|/g, '');
-                     setBlanks((f) => { const n = [...f]; n[offset + i] = v; return n; });
-                   }}
-                   className="input w-28 tnum" />
-          )}
-        </Fragment>
-      ))}
-    </div>
-  );
+  /*
+   * 빈칸 자리마다 알맞은 칸 (사용자 2026-12-08 «응 당연히» - DX2402 빈칸 글 전부):
+   * «____ : ____» 는 시각 하나, «____ . ____ . ____» 는 날짜 하나, □ 는 누르면 ■, 단위가 붙은 자리는 숫자 자판.
+   * 값의 자리 차례(blankTokens 의 i)는 그대로 - 시각 하나가 두 자리(시 · 분)를 채운다.
+   */
+  const [blankErr, setBlankErr] = useState('');
+  const setSlot = (pairs: [number, string][]) =>
+    setBlanks((f) => { const n = [...f]; for (const [i, v] of pairs) n[i] = v.replace(/\|/g, ''); return n; });
+  const blankLine = (tpl: string, offset: number, boxes = false) => {
+    const toks = blankTokens(tpl, boxes);
+    const val = (i: number) => blanks[offset + i] ?? '';
+    const lines: ReactNode[][] = [[]];
+    for (let j = 0; j < toks.length; j++) {
+      const t = toks[j];
+      if (t.s !== undefined) {
+        t.s.split('\n').forEach((part, q) => {
+          if (q) lines.push([]);
+          if (part.trim()) lines[lines.length - 1].push(<span key={`${j}.${q}`} className="whitespace-pre-wrap">{part.trim()}</span>);
+        });
+        continue;
+      }
+      const i = t.i!;
+      const at = offset + i;
+      const line = lines[lines.length - 1];
+      if (t.k === 'box') {
+        line.push(
+          <button key={j} type="button" disabled={busy} data-on={!!val(i)} aria-label={`표시 ${i + 1}`}
+                  onClick={() => setSlot([[at, val(i) ? '' : 'v']])} className="tile px-3 py-1">
+            {val(i) ? '■' : '□'}
+          </button>);
+        continue;
+      }
+      const mm = toks[j + 2];
+      if (t.k === 'hh' && mm?.k === 'mm') {
+        const v = val(i) && val(mm.i!) ? `${val(i).padStart(2, '0')}:${val(mm.i!).padStart(2, '0')}` : '';
+        line.push(
+          <input key={j} type="time" value={v} disabled={busy} aria-label={`시각 ${i + 1}`}
+                 onChange={(ev) => { const [h = '', m = ''] = ev.target.value.split(':'); setSlot([[at, h], [offset + mm.i!, m]]); }}
+                 className="input w-32 tnum" />);
+        j += 2;
+        continue;
+      }
+      const mo = toks[j + 2];
+      const dd = toks[j + 4];
+      if (t.k === 'y' && mo?.k === 'mo' && dd?.k === 'd') {
+        const v = val(i) && val(mo.i!) && val(dd.i!)
+          ? `${val(i)}-${val(mo.i!).padStart(2, '0')}-${val(dd.i!).padStart(2, '0')}` : '';
+        line.push(
+          <input key={j} type="date" value={v} disabled={busy} aria-label={`날짜 ${i + 1}`}
+                 onChange={(ev) => {
+                   const [y = '', m = '', d = ''] = ev.target.value.split('-');
+                   setSlot([[at, y], [offset + mo.i!, m], [offset + dd.i!, d]]);
+                 }}
+                 className="input w-40 tnum" />);
+        j += 4;
+        continue;
+      }
+      line.push(
+        <input key={j} value={val(i)} disabled={busy} aria-label={`빈칸 ${i + 1}`}
+               inputMode={t.k === 'n' ? 'decimal' : undefined}
+               onChange={(ev) => setSlot([[at, ev.target.value]])}
+               className={`input tnum ${t.k === 'x' ? 'w-40' : 'w-24'}`} />);
+    }
+    return (
+      <div className="space-y-2 text-base text-ink">
+        {lines.map((l, q) => <div key={q} className="flex flex-wrap items-center gap-2">{l}</div>)}
+      </div>
+    );
+  };
+  /* 단위가 붙은 자리(n)는 수치만 - 저장 전에 가린다 */
+  const blanksOk = (parts: [string, number, boolean][]) => {
+    for (const [tpl, offset, boxes] of parts) {
+      for (const t of blankTokens(tpl, boxes)) {
+        const v = (blanks[offset + (t.i ?? 0)] ?? '').trim();
+        if (t.k === 'n' && v && !/^-?\d+(\.\d+)?$/.test(v)) {
+          setBlankErr('단위가 붙은 칸에는 숫자만 적습니다');
+          return false;
+        }
+      }
+    }
+    setBlankErr('');
+    return true;
+  };
   /* 시스템이 셈한 결과 칸 (sv). 고친 값이 없으면 셈한 수에서 시작한다 */
   const sysNum = cell.sv !== undefined && cell.u && cell.sv.endsWith(cell.u)
     ? cell.sv.slice(0, -cell.u.length).trim() : (cell.sv ?? '');
@@ -1014,9 +1080,13 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
 
       {cell.k === 'fill' && (
         <div className="mt-3">
-          {blankLine(cell.bt ?? '', 0)}
+          {blankLine(cell.bt ?? '', 0, !!cell.bx)}
+          {blankErr && <p className="mt-2 text-sm text-danger">{blankErr}</p>}
           <button type="button" disabled={busy}
-                  onClick={() => onSave(blanks.map((x) => x.trim()).join('|').replace(/\|+$/, ''))}
+                  onClick={() => {
+                    if (!blanksOk([[cell.bt ?? '', 0, !!cell.bx]])) return;
+                    onSave(blanks.map((x) => (x ?? '').trim()).join('|').replace(/\|+$/, ''));
+                  }}
                   className="btn-primary mt-3 w-full">저장</button>
         </div>
       )}
@@ -1033,7 +1103,9 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
             ))}
           </div>
           {pick && blankCount(pick) > 0 && blankLine(pick, nPre)}
-          <button type="button" disabled={busy} onClick={() => onSave(blankValue(pick))}
+          {blankErr && <p className="text-sm text-danger">{blankErr}</p>}
+          <button type="button" disabled={busy}
+                  onClick={() => { if (blanksOk([[cell.pre!, 0, false], [pick, nPre, false]])) onSave(blankValue(pick)); }}
                   className="btn-primary w-full">저장</button>
         </div>
       )}
