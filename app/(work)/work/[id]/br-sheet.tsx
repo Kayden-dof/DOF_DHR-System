@@ -34,6 +34,7 @@ import { fmtDate, num } from '@/lib/fmt';
 import { isNoExpiry } from '@/lib/equipment-check';
 import { loadBrSheet, saveBrEntry, setRecordEquipment, issueFromSheet, issueAsWritten } from '../actions';
 import { ChangeNote } from '@/components/change-note';
+import { guard, NET_FAIL, OfflineBanner, RetryContext, SaveBadge, SaveError, useFadeSaved, type SaveState } from './save-guard';
 
 const PX = 4 / 3; // 1pt = 4/3 px
 
@@ -95,7 +96,9 @@ export function useBrSheet(recordId: string | null) {
   const load = useCallback(() => {
     if (!recordId) return;
     start(async () => {
-      const r = await loadBrSheet(recordId);
+      const r = await guard(loadBrSheet(recordId));
+      /* 연결이 끊겨 못 읽은 것을 «양식 없음» 으로 읽지 않는다 (개선 2) */
+      if ('error' in r && r.error === NET_FAIL) { setError(r.error); return; }
       if ('error' in r) { setSheet(null); setNoForm(true); } else { setNoForm(false); setSheet(r); }
     });
   }, [recordId]);
@@ -106,7 +109,7 @@ export function useBrSheet(recordId: string | null) {
     if (!recordId) return;
     if (mine?.docId === docId) { setError(null); then?.(); return; }
     start(async () => {
-      const r = await loadBrSheet(recordId, docId);
+      const r = await guard(loadBrSheet(recordId, docId));
       if ('error' in r) { setError(r.error); return; }
       setError(null);
       setSheet(r);
@@ -172,8 +175,9 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
 }) {
   /* 원액 로트를 따르는 별첨은 배치에서 보기만 - 원액 로트 화면에서 적는다 (0145) */
   const ro = readOnly || sheet.locked || !!sheet.linked;
+  /* 서버 호출은 모두 guard() 를 거친다 - 연결이 끊겨 던지면 오류 값으로 바뀐다 (save-guard.tsx) */
   const putEntry = (field: string, value: string, why?: string) =>
-    api ? api.save(sheet.docId, field, value, why) : saveBrEntry(sheet.recordId, sheet.docId, field, value, why);
+    guard(api ? api.save(sheet.docId, field, value, why) : saveBrEntry(sheet.recordId, sheet.docId, field, value, why));
   const wrap = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [cell, setCell] = useState<FormCell | null>(null);
@@ -181,6 +185,29 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
   const [err, setErr] = useState<string | null>(null);
   const [wErr, setWErr] = useState<string | null>(null);
   const [saving, start] = useTransition();
+  /*
+   * 저장 상태 · 다시 시도 (사용자 2026-12-07 · 개선 2). 연결이 끊겨 실패한 저장만 다시 보낼 수 있다 -
+   * DB 규칙이 거절한 저장(순서 · 잠금 · 값)은 같은 값으로 다시 보내도 같은 답이므로 단추를 내지 않는다.
+   */
+  const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [retry, setRetry] = useState<(() => void) | null>(null);
+  useFadeSaved(saveState, setSaveState);
+  const netFail = useRef(false);
+  const fail = (msg: string) => { netFail.current = msg === NET_FAIL; setErr(msg); };
+  /* 저장 한 건 - job 이 성공 여부를 돌려준다. 실패가 연결 탓이면 같은 job 을 다시 보낼 길을 남긴다 */
+  const run = (job: () => Promise<boolean>) => {
+    const go = () => {
+      setRetry(null);
+      netFail.current = false;
+      setSaveState('saving');
+      start(async () => {
+        const ok = await job();
+        setSaveState(ok ? 'saved' : 'failed');
+        if (!ok && netFail.current) setRetry(() => go);
+      });
+    };
+    go();
+  };
 
   useEffect(() => {
     const el = wrap.current;
@@ -200,7 +227,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
   };
 
   const take = (r: BrSheet | { error: string }, keepOpen = false) => {
-    if ('error' in r) { setErr(r.error); return false; }
+    if ('error' in r) { fail(r.error); return false; }
     setErr(null);
     onSheet(r);
     if (!keepOpen) setCell(null);
@@ -211,7 +238,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
   const save = (value: string, why?: string) => {
     if (!cell?.id) return;
     const id = cell.id;
-    start(async () => { take(await putEntry(id, value, why)); });
+    run(async () => take(await putEntry(id, value, why)));
   };
 
   /* 시각 칸: 시각을 적고 그 줄에 쓴 설비를 함께 남긴다 (0179) */
@@ -219,27 +246,25 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
   const saveTime = (value: string, ids: string[]) => {
     if (!cell?.id || !timeEquip) return;
     const id = cell.id;
-    start(async () => {
+    run(async () => {
       const r = await putEntry(id, value);
-      if ('error' in r) { setErr(r.error); return; }
-      take(await timeEquip.save(sheet.docId, id, value ? ids : []));
+      if ('error' in r) { fail(r.error); return false; }
+      return take(await guard(timeEquip.save(sheet.docId, id, value ? ids : [])));
     });
   };
   const saveEquipOnly = (ids: string[]) => {
     if (!cell?.id || !timeEquip) return;
     const id = cell.id;
-    start(async () => { take(await timeEquip.save(sheet.docId, id, ids)); });
+    run(async () => take(await guard(timeEquip.save(sheet.docId, id, ids))));
   };
 
   /* 설비: 고른 설비 묶음을 통째로 보낸다 (첫 설비부터) */
   const saveEquip = (refs: string[], keepOpen: boolean) =>
-    start(async () => {
-      take(await setRecordEquipment(sheet.recordId, ctx.woId, refs, sheet.docId), keepOpen);
-    });
+    run(async () => take(await guard(setRecordEquipment(sheet.recordId, ctx.woId, refs, sheet.docId)), keepOpen));
 
   /* 자재: 투입 한 줄 */
   const saveLot = (lotId: string, qty: number) =>
-    start(async () => { take(await issueFromSheet(sheet.recordId, ctx.woId, lotId, qty, sheet.docId)); });
+    run(async () => take(await guard(issueFromSheet(sheet.recordId, ctx.woId, lotId, qty, sheet.docId))));
 
   /*
    * 기록서대로 투입 - 양은 서버가 지금 기록서에서 다시 읽는다 (actions issueAsWritten).
@@ -248,7 +273,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
   const written = ro || api ? [] : (sheet.unissued ?? []).filter((u) => u.qty);
   const putWritten = (lotId: string) =>
     start(async () => {
-      const r = await issueAsWritten(sheet.recordId, ctx.woId, lotId, sheet.docId);
+      const r = await guard(issueAsWritten(sheet.recordId, ctx.woId, lotId, sheet.docId));
       if ('error' in r) { setWErr(r.error); return; }
       setWErr(null);
       take(r);
@@ -260,7 +285,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
     setEnding(false);
     setErr(null);
     start(async () => {
-      if (take(await (api ? api.load(docId) : loadBrSheet(sheet.recordId, docId)))) wrap.current?.scrollTo({ top: 0 });
+      if (take(await guard(api ? api.load(docId) : loadBrSheet(sheet.recordId, docId)))) wrap.current?.scrollTo({ top: 0 });
     });
   };
 
@@ -285,19 +310,20 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
     }
     const id = c.id!;
     const next = c.v ? '' : c.o![0];
-    start(async () => {
+    run(async () => {
       /* 하나만 고르는 묶음 (합격 · 불합격): 이것을 고르면 먼저 고른 다른 칸을 푼다 */
       if (next && c.grp?.length) {
         for (const sid of c.grp) {
           if (!find(sid)?.v) continue;
           const r0 = await putEntry(sid, '');
-          if ('error' in r0) { setErr(r0.error); setCell(c); return; }
+          if ('error' in r0) { fail(r0.error); setCell(c); return false; }
         }
       }
       const r = await putEntry(id, next);
-      if ('error' in r) { setErr(r.error); setCell(c); return; }
+      if ('error' in r) { fail(r.error); setCell(c); return false; }
       setErr(null);
       onSheet(r);
+      return true;
     });
   };
 
@@ -313,7 +339,9 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
   const live = cell ? find(cell.id!) ?? cell : null;
 
   return (
+    <RetryContext.Provider value={{ retry, busy: saving || !!busy }}>
     <div className="fixed inset-0 z-50 flex flex-col bg-canvas">
+      {!ro && <OfflineBanner />}
       <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-semibold text-ink">{sheet.title}</p>
@@ -337,6 +365,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
             )}
           </p>
         </div>
+        {!ro && <SaveBadge state={saveState} />}
         <button type="button" onClick={onClose} className="btn-ghost">닫기</button>
       </header>
 
@@ -470,9 +499,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
             </div>
           </div>
         ))}
-        {err && !live && (
-          <p role="alert" className="mx-auto max-w-3xl px-1 text-sm font-semibold text-danger">{err}</p>
-        )}
+        {!live && <SaveError error={err} className="mx-auto max-w-3xl px-1" />}
       </div>
 
       {live && ro && timeEquip && timeCell(live) && (
@@ -501,7 +528,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
                        /* 기준 칸에 적고 이 칸은 연 채로 둔다 - 기준을 적은 뒤 바로 수치를 적는다 */
                        set: (v: string) => {
                          const at = live.bs!.id;
-                         start(async () => { take(await putEntry(at, v), true); });
+                         run(async () => take(await putEntry(at, v), true));
                        },
                      } : undefined}
                      busy={saving || busy} error={err}
@@ -538,6 +565,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
         )
       )}
     </div>
+    </RetryContext.Provider>
   );
 }
 
@@ -635,7 +663,7 @@ function EquipPicker({ cell, refs, ctx, busy, error, onSave, onClose }: {
         </p>
       )}
 
-      {error && <p role="alert" className="mt-3 text-sm font-semibold text-danger">{error}</p>}
+      <SaveError error={error} />
       <button type="button" onClick={onClose} className="btn-ghost mt-4 w-full">닫기</button>
     </section>
   );
@@ -762,7 +790,7 @@ function LotPicker({ cell, ctx, busy, error, onSave, onNone, onClose }: {
         </div>
       )}
 
-      {error && <p role="alert" className="mt-3 text-sm font-semibold text-danger">{error}</p>}
+      <SaveError error={error} />
       <div className="mt-4 flex gap-2">
         <button type="button" onClick={onClose} className="btn-ghost flex-1">닫기</button>
         <button type="button" disabled={busy || !lot || !(Number(qty) > 0)}
@@ -816,7 +844,7 @@ function LotNoPicker({ cell, ctx, busy, error, onSave, onClose }: {
                 onClick={() => onSave(text.trim())} className="btn-primary">저장</button>
       </div>
 
-      {error && <p role="alert" className="mt-3 text-sm font-semibold text-danger">{error}</p>}
+      <SaveError error={error} />
       <div className="mt-4 flex gap-2">
         {cell.v && (
           <button type="button" disabled={busy} onClick={() => onSave('')} className="btn-danger">비우기</button>
@@ -878,7 +906,7 @@ function TimeEquipEditor({ cell, opts, initial, busy, error, onSave, onClose }: 
       {opts.length === 0
         ? <p className="mt-3 text-sm text-muted">이 공정에 걸린 설비가 없습니다.</p>
         : <div className="mt-3"><EquipChips opts={opts} sel={sel} onChange={setSel} busy={busy} /></div>}
-      {error && <p role="alert" className="mt-2 text-sm font-semibold text-danger">{error}</p>}
+      <SaveError error={error} className="mt-2" />
       <div className="mt-4 flex gap-2">
         <button type="button" disabled={busy || opts.length === 0} onClick={() => onSave(sel)} className="btn-primary flex-1">저장</button>
         <button type="button" onClick={onClose} className="btn-ghost">닫기</button>
@@ -1129,7 +1157,7 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
         </div>
       )}
 
-      {error && <p className="mt-3 text-sm font-semibold text-danger">{error}</p>}
+      <SaveError error={error} />
 
       <div className="mt-4 flex gap-2">
         {cell.v && (cell.sv !== undefined ? (
@@ -1220,7 +1248,7 @@ function SignEditor({ cell, sheet, busy, error, onSave, onCancel }: {
         </div>
       )}
 
-      {error && <p className="mt-3 text-sm font-semibold text-danger">{error}</p>}
+      <SaveError error={error} />
 
       <div className="mt-4 flex flex-wrap gap-2">
         {overridden && (

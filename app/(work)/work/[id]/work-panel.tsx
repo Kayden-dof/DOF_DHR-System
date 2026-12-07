@@ -1,5 +1,6 @@
 'use client';
 
+import { OfflineBanner } from './save-guard';
 import { useActionState, useEffect, useMemo, useRef, useState, useId } from 'react';
 import Link from 'next/link';
 import type { FormState } from '@/lib/forms';
@@ -420,6 +421,8 @@ export default function WorkPanel({
 
   return (
     <div className="space-y-5">
+      {/* 연결이 끊기면 맨 위에 알린다 - 적는 값이 저장되지 않는다 (사용자 2026-12-07 · 개선 2 · save-guard.tsx) */}
+      <OfflineBanner />
       {/*
         * 준비 카드가 가리키는 곳으로 갈 수 있게 한다 (사용자 지적 2026-09-11).
         *
