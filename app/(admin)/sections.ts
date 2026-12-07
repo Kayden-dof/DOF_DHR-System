@@ -48,6 +48,8 @@ export const SHIPPING_NAV: NavItem[] = [
   { href: '/shipping/orders', label: '수주' },
   { href: '/shipping/steril', label: '멸균 위탁' },
   { href: '/shipping/ship', label: '출고' },
+  /* 한 달 동안 출고한 것을 보기만 (사용자 2026-12-07 «볼수있는 정도의 기능이면 충분») */
+  { href: '/shipping/supply', label: '공급내역' },
 ];
 
 /*

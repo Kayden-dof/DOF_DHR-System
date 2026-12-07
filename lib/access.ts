@@ -81,6 +81,7 @@ export const ACCESS_ROWS: AccessRow[] = [
   { group: '출하', label: '수주',        path: '/shipping/orders',       marks: '●●-X●' },
   { group: '출하', label: '멸균 위탁',   path: '/shipping/steril',       marks: '●●-XX' },
   { group: '출하', label: '출고',        path: '/shipping/ship',         marks: '●●-XX' },
+  { group: '출하', label: '공급내역',    path: '/shipping/supply',       marks: '●●-XX' },
 
   { group: '조회', label: '계보 추적',   path: '/trace',                 marks: '●●-●●' },
   { group: '조회', label: '인쇄물',      path: '/trace/verify',          marks: '●●-●X' },
