@@ -156,8 +156,8 @@ export default [
       '기록서 - 반납 · 원액 로트를 열쇠로');
     t.ok(has('app/(admin)/production/[id]/record/[pr]/page.tsx', 'br_unissued_lots($1)'), '관리자 정정 - 적혔는데 투입 안 된 로트');
     t.ok(has('app/(admin)/production/preview.ts', 'o.seq as operation_seq', 'not ml.is_research'), '미리보기 - 공정 차례 · 기한');
-    t.ok(has('scripts/load-br-forms.mjs', 'ALLOW_WRITTEN', 'exists (select 1 from br_entry e where e.doc_id = m.id)'),
-      '양식 적재 - 적힌 칸이 있으면 덮어쓰지 않음');
+    t.ok(has('scripts/load-br-forms.mjs', 'br_form_written(m.id)'),
+      '양식 적재 - 적힌 칸이 있으면 덮어쓰지 않음 (0209 부터 DB 판정 · 우회 없음)');
     t.ok(!src('app/(admin)/shipping/shipping-forms.tsx').includes('export function ApproveForm')
       && !src('app/(admin)/shipping/actions.ts').includes('export async function approveRelease'), '안 쓰는 출하 승인 부품 지움');
   },

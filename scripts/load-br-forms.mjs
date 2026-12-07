@@ -27,8 +27,11 @@
    칸 자리는 위치(p · t · r · c)로 정해지고 기록(br_entry)은 그 자리를 가리킨다. 현장이 이미 적은 양식의 모양을
    그 자리에서 바꾸면 지난 일차를 다시 그릴 때 값이 다른 칸 아래 찍히거나 빠진다 - 자료 식별자는 같은 채로.
    판 묶음을 옮겨도 그 일차의 양식이 범위(br_form_in_scope)에서 빠진다. 그래서 적힌 칸이 있는 문서는 모양 ·
-   판 묶음을 건드리지 않고 이름을 댄다. 고친 양식은 새 개정(revision)으로 올린다. 칸 자리를 바꾸지 않는
-   고침(글자 오기 등)임을 확인했으면 --allow-written 으로 넘긴다.
+   판 묶음을 건드리지 않고 이름을 댄다. 고친 양식은 새 개정(revision)으로 올린다.
+
+   2026-12-07 부터는 DB 가 막는다 (0209 mfg_doc_written_lock · 사용자 «순차적으로 전부 다 진행해줘»).
+   --allow-written 은 없앴다 - 글자 오기 하나도 칸 자리가 같은지는 사람이 눈으로 보장할 뿐이고 감사에서
+   증명할 길이 없다. 여기서 미리 건너뛰는 것은 한 문서가 막혀 묶음 전체가 되돌아가지 않게 하려는 것이다.
 =========================================================================== */
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -43,7 +46,10 @@ const asIdx = args.indexOf('--as');
 const AS = asIdx >= 0 ? args[asIdx + 1] : '000000';
 const dmIdx = args.indexOf('--dmr');
 const DMR = dmIdx >= 0 ? args[dmIdx + 1] : null;
-const ALLOW_WRITTEN = args.includes('--allow-written');
+if (args.includes('--allow-written')) {
+  console.error('--allow-written 은 없앴습니다 (0209). 기록이 적힌 양식은 새 개정으로 올리십시오.');
+  process.exit(2);
+}
 const file = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--as' && args[i - 1] !== '--dmr');
 if (!file || !existsSync(file)) {
   console.error('자료 파일 경로를 주십시오:  node scripts/load-br-forms.mjs <양식.json> [--prod] [--as 사번]');
@@ -91,11 +97,11 @@ try {
     ];
     for (const d of docs) {
       /* 적힌 칸이 있는 문서는 판 묶음을 옮기지 않는다 - 그 일차의 양식이 범위에서 빠진다 (연결 감사 2-2) */
-      if (!ALLOW_WRITTEN && (await c.query(
+      if ((await c.query(
         `select 1 from mfg_doc m
           where m.product_code = $1 and m.doc_no = $2 and m.revision = $3 and m.kind = $4
             and m.device_master_id is distinct from $5
-            and exists (select 1 from br_entry e where e.doc_id = m.id)`,
+            and br_form_written(m.id)`,
         [P, d.doc_no, d.revision, d.kind, dm])).rowCount) {
         n.written.push(`${d.doc_no} ${d.revision} (판 묶음)`);
         continue;
@@ -123,11 +129,11 @@ try {
   for (const f of data.forms) {
     const { doc_no, revision, ...form } = f;
     /* 적힌 칸이 있는 양식의 모양은 그 자리에서 바꾸지 않는다 - 새 개정으로 (연결 감사 2-2) */
-    if (!ALLOW_WRITTEN && (await c.query(
+    if ((await c.query(
       `select 1 from mfg_doc m
         where m.product_code = $1 and m.doc_no = $2 and m.revision = $3 and m.kind = 'BR'
           and m.form is not null and m.form is distinct from $4::jsonb
-          and exists (select 1 from br_entry e where e.doc_id = m.id)`,
+          and br_form_written(m.id)`,
       [P, doc_no, revision, JSON.stringify(form)])).rowCount) {
       n.written.push(`${doc_no} ${revision} (모양)`);
       continue;
@@ -152,4 +158,4 @@ try {
 await c.end();
 console.log(`${DMR ? `문서 세움 ${n.made} · ` : ''}붙임 ${n.set} · 같아서 넘김 ${n.same}${n.missing.length ? ` · 문서 없음 ${n.missing.join(', ')}` : ''}`
   + (n.written.length ? `
-적힌 칸이 있어 건드리지 않음: ${n.written.join(', ')} - 고친 양식은 새 개정으로 올리십시오 (칸 자리를 바꾸지 않는 고침이면 --allow-written)` : ''));
+적힌 칸이 있어 건드리지 않음: ${n.written.join(', ')} - 고친 양식은 새 개정으로 올리십시오 (DB 도 막습니다 · 0209)` : ''));
