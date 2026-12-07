@@ -6,15 +6,21 @@
 // .env.local 또는 환경변수의 DATABASE_URL을 쓴다. 마이그레이션 6종을 순서대로
 // 적용하고, 계정이 하나도 없으면 초기 시스템관리자를 만든다.
 //
-// 마이그레이션은 전부 재실행 가능하다(create ... if not exists / or replace /
-// drop trigger if exists). 여러 번 돌려도 안전하다.
+// 이미 올린 이관은 다시 돌리지 않는다 (2026-12-07). 올린 파일은 schema_migration
+// 표에 이름과 해시로 남고, 다음 실행은 그 표에 없는 파일만 순서대로 올린다.
+// 파일 하나가 한 트랜잭션이라 중간에 실패하면 그 파일은 통째로 안 들어간다.
+//
+//   npm run deploy:db -- --prod --plan          올릴 파일만 보여 준다 (아무것도 안 바꿈)
+//   npm run deploy:db -- --prod                 새 파일만 올린다
+//   npm run deploy:db -- --prod --baseline=0208 이력 표가 없는 DB 에서 0208 까지를
+//                                               "이미 올라가 있음" 으로 적는다 (한 번만)
 //
 // 초기 관리자 비밀번호는 인자로 받지 않는다. 무작위로 만들어 화면에 한 번만
 // 찍고 저장하지 않는다. 로그인 후 즉시 바꿀 것.
 // =============================================================================
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { randomInt } from 'node:crypto';
+import { randomInt, createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -69,6 +75,14 @@ const SOURCE = GIVEN ? '실행할 때 준 값' : '.env.deploy';
    어디를 가리키는지 밝히는 것이다.
 --------------------------------------------------------------------------- */
 const PROD = process.argv.includes('--prod');
+/* 계획만 본다. 접속해서 읽기만 하고 아무것도 쓰지 않는다 */
+const PLAN = process.argv.includes('--plan');
+/* 이력 표가 없는 DB 를 처음 맞출 때만 쓴다. 값은 이관 번호 네 자리 */
+const BASELINE = (process.argv.find((a) => a.startsWith('--baseline=')) ?? '').slice('--baseline='.length) || null;
+if (BASELINE && !/^\d{4}$/.test(BASELINE)) {
+  console.error(`--baseline 은 이관 번호 네 자리입니다 (예: --baseline=0208). 받은 값: ${BASELINE}`);
+  process.exit(2);
+}
 const remote = !!URL_ && !/localhost|127\.0\.0\.1/.test(URL_);
 
 if (remote && !PROD) {
@@ -120,7 +134,7 @@ console.log(`시각 : ${info.rows[0].t} (Asia/Seoul)\n`);
  * 이 이름으로 화면에 들어올 수는 없다.
  */
 const MIGRATOR = process.env.MIGRATOR_LOGIN_CODE || '000001';
-try {
+if (!PLAN) try {
   const has = await client.query(
     `select 1 from information_schema.tables
       where table_schema = 'public' and table_name = 'app_user'`);
@@ -139,13 +153,151 @@ try {
 }
 
 // --- 마이그레이션 -------------------------------------------------------------
+/*
+ * 올린 것은 다시 돌리지 않는다 (사용자 2026-12-07 «응 고쳐줘»).
+ *
+ * 전에는 0001 부터 전부 다시 돌렸다. 이관이 모두 멱등하다는 전제였는데 그
+ * 전제가 깨졌다 - 0179 를 다시 돌리면 운영에서 멈추고, 그 앞까지 다시 돈
+ * 옛 이관이 뒤에서 고친 함수 · 뷰를 옛 정의로 덮었다 (2026-11-30). 그 뒤로
+ * 운영은 한 파일씩 손으로 올렸고 이 명령은 쓸 수 없었다.
+ *
+ * 이제 올린 파일은 schema_migration 에 이름과 해시로 남고, 그 표에 없는 파일만
+ * 순서대로 올린다. 파일 하나가 한 트랜잭션이다 - 실패하면 그 파일은 하나도 안
+ * 들어가고 이력에도 안 남으며, 거기서 멈춘다.
+ *
+ * 이미 올린 파일의 내용이 바뀌었으면(해시가 다르면) 알린다. 다시 돌리지는
+ * 않는다 - 바뀐 것을 운영에 넣으려면 새 번호의 이관으로 쓴다.
+ */
+const sha = (text) => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex');
 const mdir = path.join(ROOT, 'db', 'migrations');
-for (const f of readdirSync(mdir).filter((f) => f.endsWith('.sql')).sort()) {
+const files = readdirSync(mdir).filter((f) => f.endsWith('.sql')).sort()
+  .map((name) => {
+    const text = readFileSync(path.join(mdir, name), 'utf8');
+    return { name, text, hash: sha(text) };
+  });
+
+const exists = async (table) => (await client.query(
+  `select 1 from information_schema.tables where table_schema = 'public' and table_name = $1`,
+  [table])).rowCount > 0;
+
+const hasLedger = await exists('schema_migration');
+const hasSchema = await exists('app_user');
+
+async function makeLedger() {
+  await client.query(`
+    create table if not exists schema_migration (
+      name        text primary key,
+      sha256      text        not null,
+      applied_at  timestamptz not null default now(),
+      -- 'APPLY' 이 명령이 돌렸다 · 'BASELINE' 이력 표 이전에 이미 올라가 있던 것으로 적었다
+      how         text        not null check (how in ('APPLY', 'BASELINE'))
+    )`);
+  /* 앱이 만질 표가 아니다. 이관 계정(소유자)만 쓴다 */
+  await client.query(`revoke all on schema_migration from public`);
+  for (const r of ['app_role', 'app_readonly']) {
+    const has = await client.query(`select 1 from pg_roles where rolname = $1`, [r]);
+    if (has.rowCount) await client.query(`revoke all on schema_migration from ${r}`);
+  }
+}
+
+/* --- 이력 표가 없는 DB --- */
+if (!hasLedger) {
+  if (hasSchema && !BASELINE) {
+    console.error('이 DB 에는 스키마가 있는데 이관 이력 표(schema_migration)가 없습니다.');
+    console.error('어디까지 올라가 있는지 모르는 채로 돌리면 옛 이관이 다시 돌아 새 정의를 덮습니다.');
+    console.error('');
+    console.error('어디까지 올라가 있는지 확인한 뒤, 그 번호로 한 번만 적어 두십시오:');
+    console.error('  npm run deploy:db -- --prod --baseline=0208');
+    await client.end();
+    process.exit(1);
+  }
+  if (!hasSchema && BASELINE) {
+    console.error('빈 DB 입니다. --baseline 없이 돌리면 처음부터 올립니다.');
+    await client.end();
+    process.exit(1);
+  }
+}
+if (hasLedger && BASELINE) {
+  console.error('이관 이력 표가 이미 있습니다. --baseline 은 처음 한 번만 씁니다.');
+  await client.end();
+  process.exit(1);
+}
+
+if (BASELINE) {
+  const upto = files.filter((f) => f.name.slice(0, 4) <= BASELINE);
+  if (!upto.length || upto[upto.length - 1].name.slice(0, 4) !== BASELINE) {
+    console.error(`이관 ${BASELINE} 파일이 없습니다.`);
+    await client.end();
+    process.exit(1);
+  }
+  console.log(`이력 표를 만들고 ${upto[0].name} ~ ${upto[upto.length - 1].name} (${upto.length}개)를 «이미 올라감» 으로 적습니다.`);
+  if (PLAN) {
+    console.log('(계획만 - 아무것도 바꾸지 않았습니다)');
+    await client.end();
+    process.exit(0);
+  }
+  await client.query('begin');
   try {
-    await client.query(readFileSync(path.join(mdir, f), 'utf8'));
-    console.log(`  적용  ${f}`);
+    await makeLedger();
+    for (const f of upto) {
+      await client.query(
+        `insert into schema_migration (name, sha256, how) values ($1, $2, 'BASELINE')`,
+        [f.name, f.hash]);
+    }
+    await client.query('commit');
   } catch (e) {
-    console.error(`  실패  ${f}\n        ${e.message}`);
+    await client.query('rollback').catch(() => undefined);
+    console.error(`  실패  이력 표 적기\n        ${e.message}`);
+    await client.end();
+    process.exit(1);
+  }
+  console.log('  적음\n');
+}
+
+const done = new Map();
+if (hasLedger || BASELINE) {
+  for (const r of (await client.query(`select name, sha256 from schema_migration`)).rows) {
+    done.set(r.name, r.sha256);
+  }
+}
+
+const changed = files.filter((f) => done.has(f.name) && done.get(f.name) !== f.hash);
+const gone = [...done.keys()].filter((n) => !files.some((f) => f.name === n));
+const pending = files.filter((f) => !done.has(f.name));
+
+if (changed.length) {
+  console.log(`  ⚠ 올린 뒤 내용이 바뀐 이관 ${changed.length}개 - 다시 돌리지 않습니다. 운영에 넣으려면 새 번호로 쓰십시오.`);
+  for (const f of changed) console.log(`      ${f.name}`);
+}
+if (gone.length) {
+  console.log(`  ⚠ 이력에는 있는데 파일이 없는 이관 ${gone.length}개`);
+  for (const n of gone) console.log(`      ${n}`);
+}
+
+console.log(`올린 이관 ${done.size}개 · 새로 올릴 이관 ${pending.length}개`);
+for (const f of pending) console.log(`  예정  ${f.name}`);
+
+if (PLAN) {
+  console.log('\n(계획만 - 아무것도 바꾸지 않았습니다)');
+  await client.end();
+  process.exit(0);
+}
+
+if (!hasLedger && !BASELINE) await makeLedger();   // 빈 DB - 처음부터 올린다
+
+for (const f of pending) {
+  await client.query('begin');
+  try {
+    await client.query(f.text);
+    await client.query(
+      `insert into schema_migration (name, sha256, how) values ($1, $2, 'APPLY')`,
+      [f.name, f.hash]);
+    await client.query('commit');
+    console.log(`  적용  ${f.name}`);
+  } catch (e) {
+    await client.query('rollback').catch(() => undefined);
+    console.error(`  실패  ${f.name}\n        ${e.message}`);
+    console.error('        이 파일은 하나도 들어가지 않았습니다. 뒤의 파일도 올리지 않았습니다.');
     await client.end();
     process.exit(1);
   }
