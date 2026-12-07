@@ -47,6 +47,14 @@ export interface FormCell {
   k?: FieldKind;
   /** 고르기의 보기 (□ 다음 글) */
   o?: string[];
+  /**
+   * 보기 앞에 인쇄된 빈칸 글 (확정본 06 «생산 두께 범위: ___ ~ ___ mm / 수량: ___ ea(장) □ 합격 □ 불합격» ·
+   * 사용자 2026-12-07 «지금 니가 말한곳은 다 칸이 필요해»). 전에는 보기만 남기고 이 글을 버려 종이에서
+   * 사라졌다. 값은 "보기|첫 빈칸|둘째 빈칸 …" - 이 글의 빈칸이 먼저, 보기 안의 빈칸이 뒤에 온다.
+   */
+  pre?: string;
+  /** 빈칸 글 칸(fill)의 인쇄된 글 («치수 결과 NO. ___»). 값 "첫 빈칸|둘째 빈칸 …" 을 밑줄 자리에 넣는다 */
+  bt?: string;
   /** 수치 뒤에 붙는 단위 (양식에 인쇄된 것) */
   u?: string;
   /** 시각에 날짜도 적는가 (여러 날에 걸치는 칸) */
@@ -140,7 +148,7 @@ export interface SignChange {
  *          재고가 두 번 빠지고 구성표 밖 투입이 배치에 붙는다.
  *   date   날짜 칸 (별첨 머리의 제조일자). 값은 YYYY-MM-DD
  */
-export type FieldKind = 'choice' | 'time' | 'number' | 'text' | 'equip' | 'lot' | 'lotno' | 'date' | 'signer';
+export type FieldKind = 'choice' | 'time' | 'number' | 'text' | 'equip' | 'lot' | 'lotno' | 'date' | 'signer' | 'fill';
 /** why: 서명 칸을 고친 사유 (0140). 보통 칸은 없다 */
 export interface Entry {
   value: string; by: string; at: string; why?: string | null;
@@ -592,7 +600,8 @@ export function fillForm(form: BrForm, given: FillData): {
 
         /* 사람이 적을 칸 후보와 서명 칸 - 모든 구역 */
         if (by('equip')?.t) equipName = by('equip')!.t!;
-        if (by('step')?.t) stepGroup = by('step')!.t!;
+        /* «□ ___ Page 계속 (…)» 줄은 세부공정 이름이 아니라 적는 칸이다 (확정본 07 · 2026-12-07) */
+        if (by('step')?.t && !/^□/.test(by('step')!.t!.trim())) stepGroup = by('step')!.t!;
         /* 공정검사 줄은 첫 칸(이물질 · pH)이 검사 이름이다 */
         if (by('inspect')?.t) stepGroup = `공정검사 · ${by('inspect')!.t!}`;
         const flat = (s?: string) => (s ?? '').replace(/\s*\n\s*/g, ' ').trim();
@@ -941,6 +950,27 @@ export function fillForm(form: BrForm, given: FillData): {
     if (c.f || c.tk?.length || c.id) continue;
     const t = (c.t ?? '').trim();
     const cutText = (x.section === 'cut' || x.section === 'meas') && (x.role === 'cutlot' || x.role === 'model');
+    /*
+     * 확정본 07 치수 쪽의 빈칸 글 (사용자 2026-12-07 «지금 니가 말한곳은 다 칸이 필요해»).
+     *   «치수 결과 NO. ___»   빈칸 글 칸(fill) - 밑줄 자리에 번호를 적는다
+     *   «□ ___ Page 계속 (제조번호 GM ___ - ___ 모델명 PD ___ )»   보기 하나 + 빈칸 넷 - 이어지는 쪽일 때만
+     * 관리항목 · 세부공정 열 자리에 인쇄돼 이름표로 건너뛰던 칸이다.
+     */
+    if (/^치수\s*결과\s*NO\.?\s*_{2,}\s*$/.test(t)) {
+      const pg = x.id.match(/^p(\d+)/)?.[1];
+      Object.assign(c, { id: x.id, k: 'fill' as const, bt: c.t, op: c.op ?? true,
+        lb: `치수 결과 NO.${pg ? ` (${Number(pg) + 1}쪽)` : ''}` });
+      const e = entries[x.id];
+      if (e && e.value !== '') { c.v = e.value; applyEntry(c, e.value); rowEntered(x.row, e); }
+      continue;
+    }
+    if (/^□\s*_{2,}\s*Page\s*계속/i.test(t)) {
+      Object.assign(c, { id: x.id, k: 'choice' as const, op: c.op ?? true,
+        o: [t.replace('□', '').replace(/\s+/g, ' ').trim()], lb: '치수 · 다음 쪽 계속' });
+      const e = entries[x.id];
+      if (e && e.value !== '') { c.v = e.value; applyEntry(c, e.value); rowEntered(x.row, e); }
+      continue;
+    }
     if (!cutText && x.role && LABEL_ROLES.has(x.role)) continue;
     /*
      * 머리 칸은 시스템이 채운다. 별첨 머리의 관리번호(앞머리 L 이 인쇄된 글) · 제조일자(날짜)만
@@ -985,6 +1015,9 @@ export function fillForm(form: BrForm, given: FillData): {
       c.o = t.split('□').slice(1).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
       /* □ 가 글 끝에 붙은 칸 («라벨인쇄기록지 F706-03 첨부 □» · 확정본 07) - 앞 글이 보기 하나다 */
       if (!c.o.length) c.o = [t.replace('□', '').replace(/\s+/g, ' ').trim()].filter(Boolean);
+      /* 보기 앞 글에 빈칸이 있으면 그 글도 종이에 남기고 빈칸을 적는다 (확정본 06 생산 두께 범위 · 2026-12-07) */
+      const lead = (c.t ?? '').split('□')[0];
+      if (c.o.length && t.indexOf('□') > 0 && /_{2,}/.test(lead)) c.pre = lead;
     }
     if (k === 'number' && t) c.u = t;
     /*
@@ -1212,11 +1245,20 @@ export function writtenQty(steps: StepCell[], itemName: string, uom: string):
      글       그대로
 --------------------------------------------------------------------------- */
 export function applyEntry(c: FormCell, value: string) {
+  if (c.k === 'fill') {
+    const s = fillBlanks(c.bt ?? c.t ?? '', value.split('|'));
+    Object.assign(c, { t: s, tk: [s.trim()] });
+    return;
+  }
   if (c.k === 'choice') {
-    const [pick, ...extras] = value.split('|');
+    const [pick, ...all] = value.split('|');
+    /* 보기 앞 빈칸 글(pre)이 앞쪽 빈칸들을 가져간다. 나머지가 보기 안의 빈칸이다 */
+    const nPre = c.pre ? blankCount(c.pre) : 0;
+    const extras = all.slice(nPre);
     const extra = extras[0] ?? '';
     const opts = c.o ?? [];
-    const sep = (c.t ?? '').includes('\n') ? '\n' : '  ';
+    const body = c.pre ? (c.t ?? '').slice(c.pre.length) : (c.t ?? '');
+    const sep = body.includes('\n') ? '\n' : '  ';
     let hit = '';
     const shown = opts.map((o) => {
       if (o !== pick) return `□ ${o}`;
@@ -1229,8 +1271,10 @@ export function applyEntry(c: FormCell, value: string) {
       hit = s;
       return s;
     });
-    c.t = shown.join(sep);
-    if (hit) c.tk = [hit];
+    const lead = c.pre ? fillBlanks(c.pre, all.slice(0, nPre)) : '';
+    c.t = lead + shown.join(sep);
+    const tk = [hit, c.pre && all.slice(0, nPre).some(Boolean) ? lead.trim() : ''].filter(Boolean);
+    if (tk.length) c.tk = tk;
     return;
   }
   if (c.k === 'time') {
@@ -1248,6 +1292,9 @@ export function applyEntry(c: FormCell, value: string) {
   }
   Object.assign(c, { t: value, f: true, b: false });
 }
+
+/** 글 안의 빈칸(밑줄) 수 */
+export const blankCount = (s: string) => s.match(/_{2,}/g)?.length ?? 0;
 
 /** 두 빈칸 사이가 쉼표뿐이면 가로 · 세로 짝이다 (샘플링 «____ , ____ cm₂») */
 export const pairSep = (s: string) => /^\s*,\s*$/.test(s);

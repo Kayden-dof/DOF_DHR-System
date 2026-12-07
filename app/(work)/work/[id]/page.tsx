@@ -123,7 +123,9 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
                     'consumes', li.print_consumes)
                     order by li.code)
                     from item li left join item ri on ri.id = li.ribbon_item_id
-                   where li.print_op_code = o.code and li.is_active), '[]'::json) as label_items
+                   /* 판마다 출력 공정이 다를 수 있다 (0211 · Rev.00 은 08, Rev.01 은 07) */
+                   where li.print_op_code is not null and li.is_active
+                     and label_print_op(li.id, o.device_master_id) = o.code), '[]'::json) as label_items
            from dmr_operation o
           where o.device_master_id = $1
             and wo_op_in_scope($4, o.id)   -- 연구용 샘플은 끝 공정까지 (0197)

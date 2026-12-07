@@ -26,7 +26,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { FormBody } from '@/components/print-frame';
 import NumPad from '@/components/num-pad';
-import { optionBlank, pairSep, type FormCell, type SolutionCheckRow } from '@/lib/br-form';
+import { blankCount, optionBlank, pairSep, type FormCell, type SolutionCheckRow } from '@/lib/br-form';
 import type { BrSheet, BrFormTab } from '@/lib/br-sheet';
 import { Tag } from '@/components/ui';
 import { daysUntilKST, todayKST } from '@/lib/kst';
@@ -298,7 +298,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
   const byCode = (code: string) => ctx.allEquipment.find((e) => e.code === code)
     ?? ctx.linked.find((e) => e.code === code);
   const oneTap = (c: FormCell) =>
-    (c.k === 'choice' && (c.o?.length ?? 0) === 1 && !optionBlank(c.o![0]))
+    (c.k === 'choice' && (c.o?.length ?? 0) === 1 && !optionBlank(c.o![0]) && !c.pre)
     || (c.k === 'equip' && (c.o?.length ?? 0) === 1 && !!byCode(c.o![0]));
   const toggle = (c: FormCell) => {
     setCell(null);
@@ -951,6 +951,31 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
   /* 빈자리가 둘 이상인 보기 - 칸마다 따로 적는다 (사용자 2026-11-20 «쓰는칸 나눠줘») */
   const [fills, setFills] = useState<string[]>(() => (cell.v ?? '').split('|').slice(1));
   const fillValue = () => [pick, ...fills.map((x) => x.trim())].join('|').replace(/\|+$/, '');
+  /*
+   * 보기 앞 빈칸 글(pre · 확정본 06 «생산 두께 범위 ___ ~ ___ mm / 수량 ___») 과 빈칸 글 칸(fill · «치수 결과
+   * NO. ___») - 사용자 2026-12-07 «지금 니가 말한곳은 다 칸이 필요해». 값의 빈칸 차례는 pre 가 먼저다.
+   */
+  const nPre = cell.pre ? blankCount(cell.pre) : 0;
+  const [blanks, setBlanks] = useState<string[]>(() =>
+    (cell.v ?? '').split('|').slice(cell.k === 'fill' ? 0 : 1));
+  const blankValue = (p: string) => [p, ...blanks.map((x) => x.trim())].join('|').replace(/\|+$/, '');
+  const blankLine = (tpl: string, offset: number) => (
+    <div className="flex flex-wrap items-center gap-2 text-base text-ink">
+      {tpl.split(/_{2,}/).map((part, i, all) => (
+        <Fragment key={i}>
+          {part.trim() && <span className="whitespace-pre-wrap">{part.trim()}</span>}
+          {i < all.length - 1 && (
+            <input value={blanks[offset + i] ?? ''} disabled={busy} aria-label={`빈칸 ${offset + i + 1}`}
+                   onChange={(ev) => {
+                     const v = ev.target.value.replace(/\|/g, '');
+                     setBlanks((f) => { const n = [...f]; n[offset + i] = v; return n; });
+                   }}
+                   className="input w-28 tnum" />
+          )}
+        </Fragment>
+      ))}
+    </div>
+  );
   /* 시스템이 셈한 결과 칸 (sv). 고친 값이 없으면 셈한 수에서 시작한다 */
   const sysNum = cell.sv !== undefined && cell.u && cell.sv.endsWith(cell.u)
     ? cell.sv.slice(0, -cell.u.length).trim() : (cell.sv ?? '');
@@ -987,7 +1012,33 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
         </p>
       )}
 
-      {cell.k === 'choice' && (
+      {cell.k === 'fill' && (
+        <div className="mt-3">
+          {blankLine(cell.bt ?? '', 0)}
+          <button type="button" disabled={busy}
+                  onClick={() => onSave(blanks.map((x) => x.trim()).join('|').replace(/\|+$/, ''))}
+                  className="btn-primary mt-3 w-full">저장</button>
+        </div>
+      )}
+
+      {cell.k === 'choice' && cell.pre && (
+        <div className="mt-3 space-y-3">
+          {blankLine(cell.pre, 0)}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(cell.o ?? []).map((o) => (
+              <button key={o} type="button" disabled={busy} onClick={() => setPick(pick === o ? '' : o)}
+                      data-on={pick === o} className="tile justify-start text-left">
+                {pick === o ? '■' : '□'} {o}
+              </button>
+            ))}
+          </div>
+          {pick && blankCount(pick) > 0 && blankLine(pick, nPre)}
+          <button type="button" disabled={busy} onClick={() => onSave(blankValue(pick))}
+                  className="btn-primary w-full">저장</button>
+        </div>
+      )}
+
+      {cell.k === 'choice' && !cell.pre && (
         <div className="mt-3 space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
             {(cell.o ?? []).map((o) => (
