@@ -285,13 +285,20 @@ const ROLE: Record<string, string> = {
   제조용액명: 'solname', 관리번호: 'mgmtno', 제조일자: 'madeon',
   /* 개정안 양식 (Rev.01 · 2026-11-19): 머리표의 작업지시번호, 검교정 칸 이름, 포장 · 멸균의 제조번호(로트번호) */
   작업지시번호: 'wo', 검교정유효확인: 'calib', '제조번호(로트번호)': 'plot',
+  /* 확정본 양식 (Rev.01 · 2026-12-07): 07 이물질 쪽의 재단 줄 «NO | 제조번호 | 모델명 | 합격 수량» */
+  합격수량: 'qty',
 };
 
 /*
  * grid: 머리 줄 없이 제목 한 줄로 시작하는 표 (F706-DX2401-07 3쪽 «두께 및 모델명 체크 후, 수량 작성»).
  * 가로가 두께, 세로가 크기이고 칸은 «□ 모델명» · 수량이 짝으로 선다. 앞 표의 열 뜻을 물려받지 않는다.
  */
-type Section = 'head' | 'equip' | 'mat' | 'step' | 'cut' | 'grid' | null;
+/*
+ * meas: 치수 측정표 (확정본 F706-DX2401-07 · 2026-12-07). «NO. | #1 | #2 …» 줄 아래의 빈 칸이 측정값이다.
+ * 위 표의 열 뜻(작업자 · 일자)을 물려받지 않는다. 쪽 머리의 «제조번호 | GM- | 모델명 | PD | 합격수량 | ea»
+ * 처럼 이름과 적는 칸이 짝으로 선 줄도 이 구역의 칸이다 - 재단 줄(cut)이 아니다.
+ */
+type Section = 'head' | 'equip' | 'mat' | 'step' | 'cut' | 'grid' | 'meas' | null;
 
 const fmtQty = (q: string) => {
   const n = Number(q);
@@ -336,6 +343,10 @@ export function fillForm(form: BrForm, given: FillData): {
     item: string; result: FormCell; sz: number; id: string; row: string;
     /** 그 줄의 허용범위 글 · 세부공정 (기준 생산량을 셈할 때) */
     range: string; group: string;
+    /** 같은 줄에 인쇄된 허용오차 («1L 기준 허용오차 ± 0.2 g» · 확정본 별첨) */
+    tol?: number;
+    /** 같은 줄의 제조배수 칸 («제조배수 X ___» · 확정본 별첨) */
+    mul?: FormCell;
   }[] = [];
 
   /*
@@ -348,6 +359,8 @@ export function fillForm(form: BrForm, given: FillData): {
   /* 머리 줄의 그 밖의 이름 칸 (두께(2-Point) · 가로 X 세로) - 그 아래 측정 칸의 이름 */
   let colNames: { x0: number; x1: number; t: string }[] = [];
   let section: Section = null;
+  /* 가장 나중 세부공정 머리 줄의 열 뜻 (머리 줄 없이 이어지는 쪽이 돌아갈 자리) */
+  let lastStep: { roles: typeof roles; colNames: typeof colNames } | null = null;
   /* 세부공정 칸은 여러 줄에 걸친다 - 그 아래 줄은 위 줄의 세부공정을 이어받는다 */
   let stepGroup = '';
   let equipName = '';
@@ -434,10 +447,25 @@ export function fillForm(form: BrForm, given: FillData): {
       /* 두께 머리 칸 («□ 0.5-1» · 두 칸 너비) - 아래 칸의 이름에 쓴다 */
       const gridCols: { x0: number; x1: number; t: string }[] = [];
       if (grid) { roles = []; section = 'grid'; gridTitle = flatLabel(r0[0].t); }
+      /*
+       * 머리 줄 없이 쪽이 바뀐 표가 재단 줄 · 치수 표 뒤에 오면 (확정본 07 마지막 쪽 «완제품 검사 시료 채취»)
+       * 그 위의 세부공정 머리 줄 뜻으로 돌아간다. 재단 줄 열 뜻을 물려받으면 서명 칸이 수량 칸이 된다.
+       */
+      if (ti === 0 && (section === 'cut' || section === 'meas') && lastStep
+        && !(tb.rows[0]?.cells ?? []).some((c) => ROLE[norm(c.t)])) {
+        roles = lastStep.roles; colNames = lastStep.colNames; section = 'step';
+      }
+      /* 표 가운데서 시작하는 형명표 (확정본 07 «두께 체크 | □ 0.5-1 …») - 표가 끝나면 앞 뜻으로 돌아간다 */
+      let midGrid = false;
 
       tb.rows.forEach((row, ri) => {
-        if (grid) {
-          if (ri === 0) return;
+        if (!grid && !midGrid && row.cells.some((c) => norm(c.t).startsWith('□0.5-1'))) {
+          midGrid = true;
+          roles = []; colNames = []; section = 'grid';
+          gridTitle = flatLabel(stepGroup) || '형명표';
+        }
+        if (grid || midGrid) {
+          if (grid && ri === 0) return;
           for (const c of row.cells) {
             if ((c.cs ?? 1) >= 2 && (c.t ?? '').includes('□')) {
               gridCols.push({ x0: x0Of(c), x1: x1Of(c), t: (c.t ?? '').replace('□', '').replace(/\s+/g, ' ').trim() });
@@ -468,6 +496,39 @@ export function fillForm(form: BrForm, given: FillData): {
           return;
         }
 
+        /*
+         * 치수 측정표의 머리 줄 «NO. | #1 | #2 | NO. | 가로 | 세로 …» (확정본 07). 위의 열 뜻을 모두 지우고
+         * 그 아래 빈 칸은 측정값 칸이다. 이름은 이 줄의 글(#1 · 가로 …)에서 온다.
+         */
+        if (row.cells.filter((c) => norm(c.t) === 'NO.').length >= 2 && !row.cells.some((c) => ROLE[norm(c.t)])) {
+          roles = [];
+          colNames = row.cells.filter((c) => norm(c.t)).map((c) => ({ x0: x0Of(c), x1: x1Of(c), t: flatLabel(c.t) }));
+          section = 'meas';
+          return;
+        }
+
+        /*
+         * 이름과 적는 칸이 짝으로 선 줄 «제조번호 | GM- | 모델명 | PD | 합격수량 | ea» (확정본 07 치수 쪽 머리).
+         * 머리 줄이 아니다 - 이름 바로 옆 칸이 그 이름의 적는 칸이다. 재단 줄(cut)로 세지 않는다.
+         */
+        if (named.length >= 2 && inRow[0] && ROLE[norm(inRow[0].t)]
+          && named.every((c) => nextOf(c) && norm(nextOf(c).t) && !ROLE[norm(nextOf(c).t)])) {
+          const rsz = Math.max(0, ...row.cells.map((c) => c.s ?? 10)) || 10;
+          const CUT_NAME: Record<string, string> = { cutlot: '제조번호', model: '모델명', qty: '합격수량' };
+          for (const c of named) {
+            const role = ROLE[norm(c.t)];
+            if (!CUT_NAME[role]) continue;
+            const n = nextOf(c);
+            cand.push({
+              cell: n, id: `p${pi}t${ti}r${ri}c${n.c}`, role, section: 'meas',
+              lb: `${flatLabel(stepGroup) || '치수'} · ${CUT_NAME[role]}`, row: rowKey(ri),
+              sibs: row.cells.filter((o) => o !== n).map((o) => o.t ?? ''), sz: rsz,
+            });
+          }
+          section = 'meas';
+          return;
+        }
+
         const hits = row.cells.filter((c) => ROLE[norm(c.t)]);
         if (hits.length >= 2) {
           /* 새 머리 줄이 덮는 가로 자리만 바꾼다 (투입자재 줄은 사용설비 줄 아래 같은 표에 온다) */
@@ -494,6 +555,7 @@ export function fillForm(form: BrForm, given: FillData): {
             : set.has('batch') || set.has('plot') || set.has('product')
               || set.has('solname') || set.has('mgmtno') ? 'head'
             : section;
+          if (section === 'step') lastStep = { roles, colNames };
           return;
         }
 
@@ -565,6 +627,10 @@ export function fillForm(form: BrForm, given: FillData): {
             : role === 'calib' ? [flat(equipName), '검교정일자 확인'].filter(Boolean).join(' · ')
             : section === 'cut' ? `${ri}줄 · ${CUT_COL[role ?? '']
               ?? colNames.find((h) => x0Of(c) >= h.x0 - 1.5 && x0Of(c) < h.x1 - 1.5)?.t ?? '측정'}`
+            /* 치수 측정값: 왼쪽 NO 칸의 번호와 열 이름 (#1 · 가로 …) */
+            : section === 'meas' ? ['치수', ((n) => (n ? `${n}번` : null))(sorted.slice(0, sorted.indexOf(c)).reverse()
+              .find((o) => /^\d+$/.test(norm(o.t)))?.t?.trim()),
+              colNames.find((h) => x0Of(c) >= h.x0 - 1.5 && x0Of(c) < h.x1 - 1.5)?.t].filter(Boolean).join(' · ')
             : section === 'head' && role && HEAD_COL[role]
               ? [flat(by('solname')?.t), HEAD_COL[role]].filter(Boolean).join(' · ')
             : label;
@@ -593,7 +659,8 @@ export function fillForm(form: BrForm, given: FillData): {
 (배치번호 ${d.batchNo})`, f: true, a: 'c' as const, s: sz });
           }
           const model = by('model');
-          if (model && !norm(model.t) && d.productModel) Object.assign(model, { t: d.productModel, f: true, a: 'c' as const, s: sz });
+          /* 확정본 포장 · 멸균 머리표는 모델명 칸에 앞머리 «PD» 가 인쇄돼 있다 */
+          if (model && (!norm(model.t) || norm(model.t) === 'PD') && d.productModel) Object.assign(model, { t: d.productModel, f: true, a: 'c' as const, s: sz });
         }
 
         /*
@@ -716,7 +783,13 @@ export function fillForm(form: BrForm, given: FillData): {
 
         if (section === 'step') {
           const item = by('stepitem');
-          const result = by('result');
+          /*
+           * 결과 칸. 확정본 별첨은 결과 머리 아래에 «제조배수 X ___» 칸이 먼저 선다 (여러 줄에 걸친 칸) -
+           * 그 줄의 양을 적는 칸은 그 오른쪽 칸이다.
+           */
+          const results = row.cells.filter((c) => roleOf(c) === 'result');
+          const mulCell = results.find((c) => /^제조배수/.test(norm(c.t)));
+          const result = results.find((c) => c !== mulCell);
           /*
            * 원재료 투입량: 관리항목이 원재료 이름이거나 (2025.10.16 판), 세부공정이
            * "Porcine dermis 투입량" 이고 관리항목이 "수량" 이다 (2026.02.20 판).
@@ -747,16 +820,18 @@ export function fillForm(form: BrForm, given: FillData): {
               Object.assign(result, { t: rest ? `${shown}\n${rest}` : shown, f: true, a: 'c' as const, b: false, s: sz });
               resultRow.add(rowKey(ri));
             }
-          } else if (item && result && rawRow && !norm(result.t)) {
+          } else if (item && result && rawRow && (!norm(result.t) || norm(result.t) === norm(d.loadUnit ?? '장'))) {
             sysResult(result, resultId, String(d.sheets), d.loadUnit ?? '장', sz,
               `${flatLabel(norm(item.t) === '수량' ? stepGroup : item.t)} · 결과`, rowKey(ri));
           } else if (item?.t && result) {
+            const tolHit = row.cells.map((c) => c.t ?? '').join(' ').match(/±\s*([\d.]+)\s*(mg|g|kg)/i);
             stepRows.push({ item: item.t, result, sz, id: resultId, row: rowKey(ri),
-                            range: by('range')?.t ?? '', group: stepGroup });
+                            range: by('range')?.t ?? '', group: stepGroup,
+                            tol: tolHit ? +tolHit[1] : undefined, mul: mulCell });
           }
         }
       });
-      if (grid) { roles = kept.roles; section = kept.section; }
+      if (grid || midGrid) { roles = kept.roles; section = kept.section; }
     });
   });
 
@@ -817,10 +892,26 @@ export function fillForm(form: BrForm, given: FillData): {
       const base = water ? parseFloat(norm(water.range)) : NaN;
       if (!water || !(base > 0)) continue;
       water.result.bb = base;
+      /*
+       * 확정본 별첨 (2026-12-07 받은 F706-DX2401-03-01 Rev.01): 허용범위가 «160 g» 한 값이고 옆 칸에
+       * «1L 기준 허용오차 ± 0.2 g», 결과 머리 아래에 «제조배수 X ___» 가 있다. 범위는 한 값 ± 오차로 읽고
+       * (1 L 기준), 제조배수는 정제수 줄에 적은 양 ÷ 기준 L 로 시스템이 적는다 - 같은 사실을 두 번 적지 않는다.
+       */
+      const tol = rows.map((r) => r.tol).find((x) => x !== undefined);
       for (const r of rows) {
         if (r === water) continue;
         const m = norm(r.range).match(/^([\d.]+)~([\d.]+)(mg|g|kg)$/i);
+        const one = norm(r.range).match(/^([\d.]+)(mg|g|kg)$/i);
         if (m) r.result.bs = { id: water.id, base, lo: +m[1], hi: +m[2], u: m[3] };
+        else if (one && tol !== undefined) {
+          r.result.bs = { id: water.id, base, lo: +(+one[1] - tol).toFixed(6), hi: +(+one[1] + tol).toFixed(6), u: one[2] };
+        }
+      }
+      const mul = rows.map((r) => r.mul).find(Boolean);
+      const wv = parseFloat(entries[water.id]?.value ?? '');
+      if (mul && wv > 0) {
+        const times = String(+(wv / base).toFixed(3));
+        Object.assign(mul, { t: (mul.t ?? '').replace(/_{2,}/, times), tk: [times] });
       }
     }
   }
@@ -849,7 +940,7 @@ export function fillForm(form: BrForm, given: FillData): {
     const c = x.cell;
     if (c.f || c.tk?.length || c.id) continue;
     const t = (c.t ?? '').trim();
-    const cutText = x.section === 'cut' && (x.role === 'cutlot' || x.role === 'model');
+    const cutText = (x.section === 'cut' || x.section === 'meas') && (x.role === 'cutlot' || x.role === 'model');
     if (!cutText && x.role && LABEL_ROLES.has(x.role)) continue;
     /*
      * 머리 칸은 시스템이 채운다. 별첨 머리의 관리번호(앞머리 L 이 인쇄된 글) · 제조일자(날짜)만
@@ -889,9 +980,11 @@ export function fillForm(form: BrForm, given: FillData): {
      * 재단 줄(제조번호 · 모델명 · 수량)은 나온 제품 로트 수만큼만 적는다 - 조건부 칸
      * (사용자 2026-11-11 «모두 채울 필요 없는 조건» 과 같은 성질). 양식에 따로 적힌 값이 이긴다.
      */
-    if (x.section === 'cut' && c.op === undefined) c.op = true;
+    if ((x.section === 'cut' || x.section === 'meas') && c.op === undefined) c.op = true;
     if (k === 'choice') {
       c.o = t.split('□').slice(1).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      /* □ 가 글 끝에 붙은 칸 («라벨인쇄기록지 F706-03 첨부 □» · 확정본 07) - 앞 글이 보기 하나다 */
+      if (!c.o.length) c.o = [t.replace('□', '').replace(/\s+/g, ' ').trim()].filter(Boolean);
     }
     if (k === 'number' && t) c.u = t;
     /*

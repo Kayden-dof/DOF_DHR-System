@@ -4,7 +4,7 @@
 //
 // 이산화탄소처럼 제조기록서 구성표에 없는 자재가 «빼는 공정» 을 마감할 때 배치 사용량만큼
 // 오래된 입고부터 재고 조정(공정 소모)으로 빠지는지, 한 기록에 한 번만인지, 다른 공정에서는
-// 빠지지 않는지, 진행 중 지시의 소요가 뺀 만큼 줄어드는지 본다.
+// 빠지지 않는지, 진행 중 지시의 소요가 뺀 만큼 줄어드는지, 이미 투입한 품목은 건너뛰는지(0210) 본다.
 //
 // 기준정보 한 벌(fixtures)의 표준서는 얼어 있다 (0089). 그래서 자기 제품표준서를 따로 세운다.
 // =============================================================================
@@ -134,6 +134,27 @@ export default [
       await t.setActor(null);
       await t.rows(`update item set use_op_code = 'WS-CO-02' where id = $1`, [s.co2]);
     }
+  },
+},
+
+{
+  id: 'OB-04', expect: '확인',
+  name: '[0210] 그 기록에 같은 품목을 투입으로 이미 넣었으면 마감 때 또 빼지 않는다',
+  async run(t) {
+    const m = await master(t);
+    const s = await setup(t, m);
+    const wo = await workOrder(t, m, s);
+    await t.setActor(m.admin);
+    const pr = await record(t, m, wo, s.sc);
+    const lot = await newMaterialLot(t, m, s.co2, { qty: 1 });
+    await t.rows(`insert into material_issue (process_record_id, material_lot_id, qty, issued_by)
+                  values ($1, $2, 0.75, $3)`, [pr, lot, m.admin]);
+    const before = Number(await stock(t, s));
+    await t.rows(`select complete_process($1)`, [pr]);
+    await t.setActor(null);
+    t.eq(await t.val(`select count(*)::int from stock_movement where process_record_id = $1`, [pr]), 0,
+      '공정 소모 줄이 없다');
+    t.eq(Number(await stock(t, s)), before, '투입 뒤 재고 그대로');
   },
 },
 
