@@ -948,6 +948,9 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
   const putTime = (v: string) => (equip && onSaveTime ? onSaveTime(v, sel) : onSave(v));
   const [pick, setPick] = useState(() => (cell.v ?? '').split('|')[0] ?? '');
   const [extra, setExtra] = useState(() => (cell.v ?? '').split('|')[1] ?? '');
+  /* 고르기와 따로 붙은 확인 □ (출력 기록 첨부 · Log-data 첨부 - 사용자 2026-12-08 «응»). 값 "보기|■" */
+  const [axOn, setAxOn] = useState(() => cell.ax !== undefined && (cell.v ?? '').split('|')[1] === '■');
+  const axValue = (p: string, on: boolean) => (on ? `${p}|■` : p);
   /* 빈자리가 둘 이상인 보기 - 칸마다 따로 적는다 (사용자 2026-11-20 «쓰는칸 나눠줘») */
   const [fills, setFills] = useState<string[]>(() => (cell.v ?? '').split('|').slice(1));
   const fillValue = () => [pick, ...fills.map((x) => x.trim())].join('|').replace(/\|+$/, '');
@@ -1117,13 +1120,26 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
               <button key={o} type="button" disabled={busy}
                       onClick={() => {
                         setPick(o);
-                        if (!optionBlank(o)) onSave(o);
+                        if (cell.ax !== undefined) onSave(axValue(o, axOn));
+                        else if (!optionBlank(o)) onSave(o);
                       }}
                       data-on={pick === o} className="tile justify-start text-left">
                 {pick === o ? '■' : '□'} {o}
               </button>
             ))}
           </div>
+          {cell.ax !== undefined && (
+            <button type="button" disabled={busy}
+                    onClick={() => {
+                      /* 아직 고르지 않았으면 표시만 해 두고 적합 · 부적합을 누를 때 함께 저장 (누름 한 번) */
+                      const on = !axOn;
+                      setAxOn(on);
+                      if (pick) onSave(axValue(pick, on));
+                    }}
+                    data-on={axOn} className="tile w-full justify-start text-left">
+              {axOn ? '■' : '□'} {cell.ax}
+            </button>
+          )}
           {blank === 'time' && (
             <div className="space-y-2">
               {equip && (

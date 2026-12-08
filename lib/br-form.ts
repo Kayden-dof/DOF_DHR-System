@@ -61,6 +61,12 @@ export interface FormCell {
    * 글 차례대로 센다 (□ 는 "v" 면 표시). 앞에 붙은 □ 뒤 글의 빈칸을 적으면 그 □ 는 저절로 ■ 다.
    */
   bx?: boolean;
+  /**
+   * 고르기 칸에 따로 붙은 확인 □ 의 글 (사용자 2026-12-08 «응» - DX2402 03 Rev.04 «□ 적합 □ 부적합 / 출력 기록
+   * 첨부 □» · DX2401 02 Rev.01 «Log-data 확인 □ 적합 □ 부적합 / □ Log-data 첨부»). 적합 · 부적합은 하나를 고르고,
+   * 첨부 □ 는 그와 따로 표시한다. 값은 "보기" 또는 "보기|■" (첨부만 표시하면 "|■"). 종이에는 제자리에 찍는다.
+   */
+  ax?: string;
   /** 수치 뒤에 붙는 단위 (양식에 인쇄된 것) */
   u?: string;
   /** 시각에 날짜도 적는가 (여러 날에 걸치는 칸) */
@@ -1040,7 +1046,9 @@ export function fillForm(form: BrForm, given: FillData): {
      * (사용자 2026-11-11 «모두 채울 필요 없는 조건» 과 같은 성질). 양식에 따로 적힌 값이 이긴다.
      */
     if ((x.section === 'cut' || x.section === 'meas') && c.op === undefined) c.op = true;
-    if (k === 'choice') {
+    const chk = k === 'choice' ? choiceCheck(t) : null;
+    if (chk) Object.assign(c, { o: chk.o, ax: chk.ax });
+    else if (k === 'choice') {
       c.o = t.split('□').slice(1).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
       /* □ 가 글 끝에 붙은 칸 («라벨인쇄기록지 F706-03 첨부 □» · 확정본 07) - 앞 글이 보기 하나다 */
       if (!c.o.length) c.o = [t.replace('□', '').replace(/\s+/g, ' ').trim()].filter(Boolean);
@@ -1279,6 +1287,13 @@ export function applyEntry(c: FormCell, value: string) {
     Object.assign(c, { t: s, tk: [s.trim()] });
     return;
   }
+  if (c.k === 'choice' && c.ax !== undefined) {
+    const [pick = '', flag = ''] = value.split('|');
+    const r = markChoice(c.t ?? '', pick, flag === '■');
+    c.t = r.t;
+    if (r.tk.length) c.tk = r.tk;
+    return;
+  }
   if (c.k === 'choice') {
     const [pick, ...all] = value.split('|');
     /* 보기 앞 빈칸 글(pre)이 앞쪽 빈칸들을 가져간다. 나머지가 보기 안의 빈칸이다 */
@@ -1334,6 +1349,39 @@ export function multiBox(t: string) {
   const opts = t.split('□').slice(1);
   if (opts.length >= 2 && opts.every((o) => /_{2,}/.test(o))) return true;
   return opts.length >= 2 && /관리번호/.test(opts[0]) && /_{2,}/.test(opts[0]);
+}
+
+/**
+ * 고르기 보기 줄 아래에 따로 붙은 확인 □ 한 줄인가 (사용자 2026-12-08 «응»).
+ *   «□ 적합   □ 부적합\n출력 기록 첨부 □» · «Log-data 확인  □ 적합  □ 부적합\n□ Log-data 첨부»
+ * 마지막 줄에 □ 가 하나, 그 위 줄들에 □ 가 둘 이상, 밑줄은 없을 때. 전에는 마지막 줄이 보기 하나로 섞여
+ * («부적합 출력 기록 첨부») 첨부를 적합 · 부적합과 함께 표시할 수 없었다.
+ */
+export function choiceCheck(t: string): { o: string[]; ax: string } | null {
+  if (/_{2,}/.test(t)) return null;
+  const lines = t.split('\n');
+  if (lines.length < 2) return null;
+  const last = lines[lines.length - 1];
+  const head = lines.slice(0, -1).join('\n');
+  if ((last.match(/□/g) ?? []).length !== 1 || (head.match(/□/g) ?? []).length < 2) return null;
+  const ax = last.replace('□', '').replace(/\s+/g, ' ').trim();
+  const o = head.split('□').slice(1).map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return ax && o.length >= 2 ? { o, ax } : null;
+}
+
+/** 고르기 + 따로 붙은 확인 □ 를 양식 글 제자리에 찍는다 - 고른 보기의 □ 와, 표시했으면 확인 □ 를 ■ 로 */
+function markChoice(tpl: string, pick: string, on: boolean) {
+  const lines = tpl.split('\n');
+  const last = lines.pop() ?? '';
+  const tk: string[] = [];
+  const head = lines.join('\n').replace(/□([^□\n]*)/g, (m, rest: string) => {
+    if (!pick || rest.replace(/\s+/g, ' ').trim() !== pick) return m;
+    tk.push(`■${rest.trimEnd()}`);
+    return `■${rest}`;
+  });
+  const tail = on ? last.replace('□', '■') : last;
+  if (on) tk.push(tail.trim());
+  return { t: `${head}\n${tail}`, tk };
 }
 
 /** 해당할 때만 적는 빈칸 글 - 중단 · 재시작, 둘째 병부터, 형명별 수량 줄 (사용자 2026-12-08) */
@@ -1470,7 +1518,9 @@ export function fieldsOf(pages: FormPage[]) {
 }
 
 /** 적힌 칸인가 - 적은 값, 서명 칸이면 시스템이 미리 채운 값도 */
-export const cellDone = (c: FormCell) => !!(c.v || (c.sg && c.sv));
+export const cellDone = (c: FormCell) =>
+  /* 따로 붙은 확인 □ 만 표시한 고르기 칸("|■")은 아직 고르지 않은 것이다 */
+  !!((c.ax !== undefined ? (c.v ?? '').split('|')[0] : c.v) || (c.sg && c.sv));
 
 /** 머리 · 꼬리 글 가운데 쪽 번호 ("1 / 2", "1 / __") */
 export const isPageLabel = (t: string) => /^\d+\s*\/\s*(\d+|_+)$/.test(t.trim());
