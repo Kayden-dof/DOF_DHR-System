@@ -1519,8 +1519,13 @@ export function fieldsOf(pages: FormPage[]) {
 
 /** 적힌 칸인가 - 적은 값, 서명 칸이면 시스템이 미리 채운 값도 */
 export const cellDone = (c: FormCell) =>
-  /* 따로 붙은 확인 □ 만 표시한 고르기 칸("|■")은 아직 고르지 않은 것이다 */
-  !!((c.ax !== undefined ? (c.v ?? '').split('|')[0] : c.v) || (c.sg && c.sv));
+  /* 따로 붙은 확인 □ 가 있는 고르기 칸은 보기를 고르고 확인 □ 도 표시해야 끝 ("적합|■") - 첨부는 필수
+     (사용자 2026-12-08 «응 그렇게 해줘»). 적합 · 부적합 어느 쪽이든 같다 */
+  !!((c.ax !== undefined ? axDone(c.v) : c.v) || (c.sg && c.sv));
+const axDone = (v?: string) => {
+  const [pick = '', flag = ''] = (v ?? '').split('|');
+  return !!pick && flag === '■';
+};
 
 /** 머리 · 꼬리 글 가운데 쪽 번호 ("1 / 2", "1 / __") */
 export const isPageLabel = (t: string) => /^\d+\s*\/\s*(\d+|_+)$/.test(t.trim());

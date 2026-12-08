@@ -47,13 +47,20 @@ export default [
 
 {
   id: 'CAX-02', expect: '통과',
-  name: '첨부만 표시한 칸은 아직 다 적은 칸이 아니다 - 적합 · 부적합을 골라야 끝',
+  name: '첨부는 필수 - 적합 · 부적합을 고르고 첨부 □ 도 표시해야 끝 (사용자 2026-12-08 «응 그렇게 해줘»)',
   async run(t) {
     const { fillForm, fieldsOf, cellDone } = await import('../../lib/br-form.ts');
-    const at = (v) => fieldsOf(fillForm(F(), { ...BASE, entries: { p0t0r1c3: entry(v) } }).pages).find((c) => c.id === 'p0t0r1c3');
+    const at = (v, id = 'p0t0r1c3') => fieldsOf(fillForm(F(), { ...BASE, entries: { [id]: entry(v) } }).pages).find((c) => c.id === id);
     t.eq(cellDone(at('|■')), false, '첨부만');
-    t.eq(cellDone(at('적합')), true, '적합만');
+    t.eq(cellDone(at('적합')), false, '적합만 - 첨부 없음');
+    t.eq(cellDone(at('부적합')), false, '부적합만 - 첨부 없음');
+    t.eq(cellDone(at('적합|■')), true, '적합 + 첨부');
     t.eq(cellDone(at('부적합|■')), true, '부적합 + 첨부');
+    t.eq(cellDone(at('Log-data', 'p0t0r2c3')), false, 'Log-data 칸 빈 보기');
+    t.eq(cellDone(at('적합', 'p0t0r2c3')), false, 'Log-data 칸 적합만');
+    t.eq(cellDone(at('적합|■', 'p0t0r2c3')), true, 'Log-data 칸 적합 + 첨부');
+    t.eq(cellDone(at('추가 충진 X', 'p0t0r3c3')), true, '보통 고르기는 그대로');
+    t.eq(at('적합').op, undefined, '해당할 때만 적는 칸이 아니다 (마감 전 빈칸)');
   },
 },
 
