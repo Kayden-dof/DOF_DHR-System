@@ -141,7 +141,7 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
        * «요청 대장 F705»). 요청 없이 낸 연구용 배치는 지시서 첫 장이 비고 요청 대장에서 보이지 않았다.
        */
       const requestId = String(form.get('request_id') ?? '').trim();
-      if (rnd && !requestId) throw new Error('연구용 샘플은 요청(F705)을 골라 발행합니다. 열린 요청이 없으면 생산 › 요청에서 먼저 적으십시오');
+      if (rnd && !requestId) throw new Error('연구용 샘플은 요청(F705)을 골라 발행합니다. 열린 요청이 없으면 출하 › 요청에서 먼저 적으십시오');
 
       const row = await db.one<{ id: string }>(
         `insert into work_order (wo_no, batch_no, device_master_id, dmr_revision,

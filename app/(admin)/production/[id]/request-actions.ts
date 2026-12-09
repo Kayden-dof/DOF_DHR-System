@@ -71,7 +71,7 @@ export async function saveWorkRequest(_p: FormState, form: FormData): Promise<Fo
     }, { reason: '작업요청 옮겨 적기 (F705-01)' });
 
     revalidatePath(`/production/${id}`);
-    revalidatePath('/production/requests');
+    revalidatePath('/shipping/requests');
     return { ok: true, message: `작업요청 ${no}에 적었습니다. 작업 지시서 인쇄 첫 장에 나갑니다.` };
   } catch (e) {
     return { error: dbMessage(e) };

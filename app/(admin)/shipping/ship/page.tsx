@@ -35,6 +35,13 @@ export const metadata = { title: '출고' };
    출고 가능 로트(멸균 보고서가 적힌 것) 차례로 고른다. 고른 것은 주소(?c= · ?l=)에 남는다.
 --------------------------------------------------------------------------- */
 
+/** 요청 대장의 인계 (0201). 출고가 아니라 보기만 - 적고 취소하는 것은 요청 화면에서 */
+interface HandRow {
+  id: string; request_id: string; request_no: string; request_dept: string | null;
+  handed_on: string; receiver: string; lot_no: string; item_code: string; item_name: string; size_note: string | null;
+  batch_no: string; qty: number; by_name: string | null;
+}
+
 interface ShipRow {
   id: string; customer_name: string; qty: number; shipped_at: string;
   lot_no: string; item_code: string; item_name: string; item_id: string;
@@ -161,6 +168,22 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
            left join sales_order_line sl on sl.id = sh.sales_order_line_id
            left join sales_order o on o.id = sl.sales_order_id
           order by sh.shipped_at desc, sh.id desc limit 100`),
+      /*
+       * 요청 대장의 인계 (사용자 2026-12-10 «품질부터도 그럼 인계 이어줘야» · 차림표 점검). 나간 것을 한 화면에서
+       * 보게 출고 이력 아래에 둔다. 출고 · 수입 · 공급내역에는 들지 않는다. 취소한 인계는 빼고, 적고 취소하는 것은 요청 화면에서
+       */
+      handovers: await db.rows<HandRow>(
+        `select h.id, r.id as request_id, r.request_no, r.request_dept, h.handed_on::text as handed_on, h.receiver,
+                pl.lot_no, i.code as item_code, i.name as item_name, pl.size_note, wo.batch_no, h.qty,
+                u.full_name as by_name
+           from request_handover h
+           join request_ledger r on r.id = h.request_id
+           join product_lot pl on pl.id = h.product_lot_id
+           join item i on i.id = pl.item_id
+           join work_order wo on wo.id = pl.work_order_id
+           left join app_user u on u.id = h.registered_by
+          where h.cancelled_at is null
+          order by h.handed_on desc, h.registered_at desc limit 100`),
       today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
       /*
        * 방금 기록한 출고 (?done=). 기본 수량대로 나가면 그 주문 줄이 닫히거나 로트가 바닥나 출고 폼이
@@ -422,6 +445,46 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
                         </span>
                       )}
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+
+      <Panel title="인계 이력" note="품질 · 연구개발에 넘긴 샘플"
+             info="요청 대장의 인계입니다. 출고 · 수입 · 공급내역에는 들지 않습니다. 적고 취소하는 것은 요청 화면에서 합니다">
+        {d.handovers.length === 0 ? (
+          <Empty hint="요청 화면의 «인계 더하기»로 적으면 여기 남습니다.">인계 기록이 없습니다.</Empty>
+        ) : (
+          <div className="qd-table-scroll">
+            <table className="qd-table qd-table--hangul" data-grow="5">
+              <thead>
+                <tr>
+                  <th className="th">인계일</th>
+                  <th className="th">요청</th>
+                  <th className="th">받은 사람</th>
+                  <th className="th">제조번호</th>
+                  <th className="th">형명</th>
+                  <th className="th">배치</th>
+                  <th className="th text-right">수량</th>
+                  <th className="th">기록자</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.handovers.map((h) => (
+                  <tr key={h.id}>
+                    <td className="td tnum ">{fmtDate(h.handed_on)}</td>
+                    <td className="td font-mono text-sm">
+                      <Link href={`/shipping/requests/${h.request_id}`} className="underline">{h.request_no}</Link>
+                    </td>
+                    <td className="td text-sm">{h.request_dept ? `${h.request_dept} · ` : ''}{h.receiver}</td>
+                    <td className="td font-mono font-semibold">{h.lot_no}</td>
+                    <td className="td text-sm">{h.item_name}{h.size_note ? ` · ${h.size_note}` : ''}</td>
+                    <td className="td font-mono text-muted">{h.batch_no}</td>
+                    <td className="td tnum text-right font-semibold">{num(h.qty)}</td>
+                    <td className="td text-muted">{h.by_name ?? ''}</td>
                   </tr>
                 ))}
               </tbody>

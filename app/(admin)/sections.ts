@@ -17,7 +17,6 @@ export const PRODUCTION_NAV: NavItem[] = [
   { href: '/production/overview', label: '개요' },
   { href: '/production', label: '작업 지시' },
   { href: '/production/plan', label: '일정' },
-  { href: '/production/requests', label: '요청' },
   { href: '/production/setup', label: '제품' },
 ];
 
@@ -46,6 +45,11 @@ export const SHIPPING_NAV: NavItem[] = [
    */
   /* 발주가 들어오면 주문을 먼저 적는다 (0159 · 사용자 2026-11-25). 출고는 그 주문 줄로 한다 */
   { href: '/shipping/orders', label: '수주' },
+  /*
+   * 요청 대장은 생산에서 옮겨 왔다 (사용자 2026-12-10 «이게 생산에 요청탭에 있으니까 뭔가 헷갈리는데»).
+   * 수주(밖의 주문) 옆에 요청(안의 주문 · F705), 만든 샘플은 출고가 아니라 요청의 인계로 나간다.
+   */
+  { href: '/shipping/requests', label: '요청' },
   { href: '/shipping/steril', label: '멸균 위탁' },
   { href: '/shipping/ship', label: '출고' },
   /* 한 달 동안 출고한 것을 보기만 (사용자 2026-12-07 «볼수있는 정도의 기능이면 충분») */
@@ -59,6 +63,8 @@ export const SHIPPING_NAV: NavItem[] = [
  */
 export const TRACE_NAV: NavItem[] = [
   { href: '/trace', label: '계보 추적' },
+  /* 하위 탭에 없어 주소를 알아야 들어갔다 (차림표 점검 2026-12-10) */
+  { href: '/trace/verify', label: '인쇄물 조회' },
 ];
 
 /**
@@ -82,10 +88,13 @@ export const SETTINGS_NAV: NavItem[] = [
   { href: '/settings/dmr', label: '제품표준서', group: '제품' },
   { href: '/settings/model', label: '형명 체계', group: '제품' },
   { href: '/settings/docs', label: '문서 대조', group: '제품' },
-  { href: '/settings/items', label: '품목', group: '자재' },
+  /* 자재 › 품목(사들이는 자재만)과 이름이 같아 헷갈렸다 - 여기는 완제품까지 (차림표 점검 2026-12-10) */
+  { href: '/settings/items', label: '품목 전체', group: '자재' },
   { href: '/settings/suppliers', label: '공급자', group: '자재' },
   { href: '/settings/users', label: '사용자', group: '사람' },
   { href: '/settings/access', label: '권한', group: '사람' },
+  /* 하위 탭에 없어 현황 화면의 링크로만 갔다 (차림표 점검 2026-12-10). 여는 사람만 보인다 (settingsNav) */
+  { href: '/settings/audit', label: '감사추적', group: '사람' },
   { href: '/settings/brand', label: '회사 표시', group: '시스템' },
   { href: '/settings/numbering', label: '채번 규칙', group: '시스템' },
   { href: '/settings/backup', label: '백업', group: '시스템' },

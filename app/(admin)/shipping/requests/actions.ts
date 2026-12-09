@@ -21,8 +21,8 @@ async function mgr() {
 }
 
 const bump = (id?: string) => {
-  revalidatePath('/production/requests');
-  if (id) revalidatePath(`/production/requests/${id}`);
+  revalidatePath('/shipping/requests');
+  if (id) revalidatePath(`/shipping/requests/${id}`);
 };
 
 /** F705 1 · 2번 칸 - 요청부서 · 요청자 · 목적 · 긴급 · 품목 다섯 줄 · 특이사항 */
@@ -51,7 +51,7 @@ export async function createRequest(_p: FormState, form: FormData): Promise<Form
          values (coalesce($1::date, (timezone('Asia/Seoul', now()))::date), $2,$3,$4,$5,$6,$7::jsonb,$8)
          returning id, request_no`, [on, ...head(form)]));
     bump();
-    return { ok: true, message: `요청 ${r!.request_no}를 등록했습니다.`, href: `/production/requests/${r!.id}` };
+    return { ok: true, message: `요청 ${r!.request_no}를 등록했습니다.`, href: `/shipping/requests/${r!.id}` };
   } catch (e) {
     return { error: dbMessage(e) };
   }

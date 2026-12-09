@@ -27,7 +27,7 @@ export default [
 
     const page = src('app/(admin)/production/[id]/page.tsx');
     t.ok(/from v_work_request where work_order_id = \$1/.test(page), '배치 화면은 이어진 요청을 읽는다');
-    t.ok(src('app/(admin)/production/[id]/request-form.tsx').includes('/production/requests/'),
+    t.ok(src('app/(admin)/production/[id]/request-form.tsx').includes('/shipping/requests/'),
       '배치 화면 작업요청 칸에서 그 요청으로 간다');
     const ra = src('app/(admin)/production/[id]/request-actions.ts');
     t.ok(ra.includes('insert into request_ledger') && ra.includes('request_ledger_wo') && ra.includes('is distinct from'),
@@ -37,29 +37,35 @@ export default [
 
 {
   id: 'RLGS-02', expect: '통과',
-  name: '생산 › 요청: 대장(목적 · 상태 · 검색) · 한 건(발행 · 잇기 · 인계 · 닫기 · 취소) · 고정 안내 · 인쇄 지시서 경고 · 메뉴',
+  name: '출하 › 요청: 대장(목적 · 상태 · 검색) · 한 건(발행 · 잇기 · 인계 · 닫기 · 취소) · 고정 안내 · 인쇄 지시서 경고 · 메뉴',
   async run(t) {
-    const list = src('app/(admin)/production/requests/page.tsx');
+    const list = src('app/(admin)/shipping/requests/page.tsx');
     for (const w of ['request_no', 'received_on', 'request_dept', 'requester', 'purpose', 'request_ledger_wo', 'request_handover']) {
       t.ok(list.includes(w), `대장 질의에 ${w}`);
     }
     t.ok(/sp\.purpose/.test(list) && /sp\.status/.test(list) && /sp\.q/.test(list), '목적 · 상태 · 검색 거르기');
 
-    const one = src('app/(admin)/production/requests/[id]/page.tsx');
+    const one = src('app/(admin)/shipping/requests/[id]/page.tsx');
     t.ok(one.includes('purpose=RND') && one.includes('purpose=STD'), '연구용 · 정식 배치 발행 (발행 폼을 요청 값으로 연다)');
     t.ok(/order by mine desc/.test(one), '인계 로트는 이어진 배치 것이 먼저');
     t.ok(/record_print[\s\S]{0,300}WORK_ORDER/.test(one), '이어진 지시 중 인쇄한 지시서를 센다');
 
-    const forms = src('app/(admin)/production/requests/request-forms.tsx');
+    const forms = src('app/(admin)/shipping/requests/request-forms.tsx');
     for (const w of ['배치 잇기', '인계 더하기', '요청 닫기', '요청 취소',
                      '인계하면 그 로트의 남은 수량이 줄어듭니다', '취소한 요청은 다시 열 수 없습니다', '첫 장이 바뀝니다']) {
       t.ok(forms.includes(w), `요청 화면 «${w}»`);
     }
-    const act = src('app/(admin)/production/requests/actions.ts');
+    const act = src('app/(admin)/shipping/requests/actions.ts');
     for (const f of ['createRequest', 'updateRequest', 'linkWorkOrder', 'unlinkWorkOrder', 'addHandover', 'cancelHandover', 'closeRequest']) {
       t.ok(new RegExp(`export async function ${f}\\(`).test(act), `액션 ${f}`);
     }
-    t.ok(/href: '\/production\/requests', label: '요청'/.test(src('app/(admin)/sections.ts')), '생산 메뉴 «요청»');
+    t.ok(/href: '\/shipping\/requests', label: '요청'/.test(src('app/(admin)/sections.ts')), '출하 메뉴 «요청» (2026-12-10 생산에서 옮김)');
+    t.ok(!/href: '\/production\/requests'/.test(src('app/(admin)/sections.ts')), '생산 메뉴에는 남기지 않는다');
+    t.ok(src('app/(admin)/production/requests/page.tsx').includes("redirect(") && src('app/(admin)/production/requests/[id]/page.tsx').includes('/shipping/requests/'),
+      '옛 주소는 출하로 넘겨보낸다');
+    t.ok(src('lib/access.ts').includes("path: '/shipping/requests'"), '권한 표에 요청 줄 - 권한 화면에서 닫을 수 있다');
+    t.ok(src('app/(admin)/shipping/ship/page.tsx').includes('from request_handover h') && src('app/(admin)/shipping/ship/page.tsx').includes('title="인계 이력"'),
+      '출고 화면에 인계 이력 (보기만)');
     t.ok(/request_handover:\s+'인계'/.test(src('lib/forms.ts')), '감사추적 이름표');
   },
 },
@@ -74,7 +80,7 @@ export default [
     t.ok(rf.includes('export function LinkRequestForm(') && rf.includes('linkWorkOrder'), '배치 화면 «요청 잇기» 폼');
     const bp = src('app/(admin)/production/[id]/page.tsx');
     t.ok(bp.includes('LinkRequestForm') && /from request_ledger where status = 'OPEN'/.test(bp), '배치 화면이 열린 요청을 고르게 한다');
-    const one = src('app/(admin)/production/requests/[id]/page.tsx');
+    const one = src('app/(admin)/shipping/requests/[id]/page.tsx');
     t.ok(!one.includes('열림') && one.includes('접수') && one.includes('진행'), '요청 화면 상태는 접수 · 진행 · 완료 · 취소');
   },
 },
@@ -83,10 +89,10 @@ export default [
   id: 'RLGS-04', expect: '통과',
   name: '서버 화면은 use client 파일의 상수를 가져다 쓰지 않는다 - 목적 목록은 lib 에 (12-03 운영 빌드 실패 «PURPOSES.map is not a function»)',
   async run(t) {
-    const forms = src('app/(admin)/production/requests/request-forms.tsx');
+    const forms = src('app/(admin)/shipping/requests/request-forms.tsx');
     t.ok(!/^export const /m.test(forms), 'use client 파일은 상수를 내보내지 않는다');
     t.ok(src('lib/request-ledger.ts').includes('export const REQUEST_PURPOSES'), '목적 목록은 lib/request-ledger.ts');
-    for (const f of ['app/(admin)/production/requests/page.tsx', 'app/(admin)/production/requests/[id]/page.tsx']) {
+    for (const f of ['app/(admin)/shipping/requests/page.tsx', 'app/(admin)/shipping/requests/[id]/page.tsx']) {
       const p = src(f);
       const fromForms = p.split('\n').some((l) => l.includes('PURPOSES') && l.includes('request-forms'));
       t.ok(!fromForms && p.includes("from '@/lib/request-ledger'"), `${f} 는 목적 목록을 lib 에서 읽는다`);
@@ -112,7 +118,7 @@ export default [
     const at = form.indexOf('연구용 샘플은 요청(F705)에 이어 발행합니다');
     t.ok(at > 0, '연구용을 고르면 요청 고르기가 나온다');
     t.ok(/rnd && !fromRequest &&/.test(form) && /name="request_id" required/.test(form), '요청에서 열지 않았으면 고르기가 필수');
-    t.ok(form.includes('href="/production/requests"'), '열린 요청이 없으면 요청 대장으로 가는 길');
+    t.ok(form.includes('href="/shipping/requests"'), '열린 요청이 없으면 요청 대장으로 가는 길');
 
     const act = src('app/(admin)/production/actions.ts');
     const fn = act.slice(act.indexOf('export async function issueWorkOrder('));

@@ -354,7 +354,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
               </InfoTip>
               {openRequests.length === 0 && (
                 <p className="mt-1 text-xs leading-relaxed text-muted">
-                  열린 요청이 없습니다. <Link href="/production/requests" className="underline">요청 대장</Link>에 먼저 적으십시오.
+                  열린 요청이 없습니다. <Link href="/shipping/requests" className="underline">요청 대장</Link>에 먼저 적으십시오.
                 </p>
               )}
             </div>

@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
  * 이름이 붙어야 한다. 전부 "DOF DHR" 이면 탭을 여러 개 열어도 어느 것이
  * 무엇인지 알 수 없어 여는 의미가 없다.
  */
-export const metadata = { title: '품목' };
+export const metadata = { title: '품목 전체' };
 
 type Search = Promise<{ type?: string; q?: string }>;
 
@@ -85,7 +85,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
   return (
     <PageShell
       section="설정"
-      title="품목"
+      title="품목 전체"
       lede={
         <>
           자재와 완제품을 한 표에서 다룹니다. 재고 · 불출 · 단가는 전부 사용 단위 기준이며,

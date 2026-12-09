@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
  * 이름이 붙어야 한다. 전부 "DOF DHR" 이면 탭을 여러 개 열어도 어느 것이
  * 무엇인지 알 수 없어 여는 의미가 없다.
  */
-export const metadata = { title: '인쇄물 확인' };
+export const metadata = { title: '인쇄물 조회' };
 
 /* ---------------------------------------------------------------------------
    인쇄물 조회 (§7 · 인쇄물 통제)

@@ -79,17 +79,19 @@ export const ACCESS_ROWS: AccessRow[] = [
 
   { group: '출하', label: '개요',        path: '/shipping',              marks: '●●-X-' },
   { group: '출하', label: '수주',        path: '/shipping/orders',       marks: '●●-X●' },
+  /* 요청 대장 (0201 · 2026-12-10 생산에서 옮김). 전에는 표에 없어 권한 화면에서 닫을 수 없었다 - 열린 그대로 칸만 둔다 */
+  { group: '출하', label: '요청',        path: '/shipping/requests',     marks: '●●-●●' },
   { group: '출하', label: '멸균 위탁',   path: '/shipping/steril',       marks: '●●-XX' },
   { group: '출하', label: '출고',        path: '/shipping/ship',         marks: '●●-XX' },
   { group: '출하', label: '공급내역',    path: '/shipping/supply',       marks: '●●-XX' },
 
   { group: '조회', label: '계보 추적',   path: '/trace',                 marks: '●●-●●' },
-  { group: '조회', label: '인쇄물',      path: '/trace/verify',          marks: '●●-●X' },
+  { group: '조회', label: '인쇄물 조회', path: '/trace/verify',          marks: '●●-●X' },
 
   { group: '설정', label: '개요',        path: '/settings',              marks: '●●-●X' },
   { group: '설정', label: '회사 표시',   path: '/settings/brand',        marks: '●X-XX' },
   { group: '설정', label: '채번 규칙',   path: '/settings/numbering',    marks: '●●-●X' },
-  { group: '설정', label: '품목',        path: '/settings/items',        marks: '●●-XX' },
+  { group: '설정', label: '품목 전체',   path: '/settings/items',        marks: '●●-XX' },
   { group: '설정', label: '형명 체계',   path: '/settings/model',        marks: '●X-XX' },
   { group: '설정', label: '공급자',      path: '/settings/suppliers',    marks: '●●-●X' },
   { group: '설정', label: '제품 세우기', path: '/settings/product',      marks: '●●-●X' },
