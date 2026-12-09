@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { requireUser } from '@/lib/session';
+import { requireUser, hasRole } from '@/lib/session';
 import { withActor } from '@/lib/db';
 import { WO_STATUS_LABEL } from '@/lib/forms';
 import { Tag } from '@/components/ui';
@@ -87,6 +87,12 @@ export default async function WorkHome(
    * 두 글자 아래로는 부분 찾기를 하지 않는다 - `0` 하나로 전부가 걸리면
    * 고르는 일이 목록을 훑는 일과 같아진다.
    */
+  /*
+   * 관리자 역할을 함께 가진 사람은 찍거나 친 끝난 배치도 연다 (사용자 2026-12-10 «관리자 권한을 같이 가진
+   * 경우에는 종료된 배치도 볼수있게»). B261201-01 은 재단 결과 없이 종료돼 현장에서 열 길이 없었다.
+   * 지금 고른 역할이 아니라 가진 역할로 본다. 취소된 배치는 그대로 닫는다. 고르기 목록은 진행 중인 것만.
+   */
+  const seeDone = hasRole(user, 'PROD_MGR', 'SYS_ADMIN');
   const candidates = scan === '' ? [] : await withActor(user.id, (db) =>
     db.rows<Candidate>(
       `select w.id, w.batch_no, w.wo_no, w.status::text as status,
@@ -96,7 +102,7 @@ export default async function WorkHome(
                or exists (select 1 from v_print_lookup v
                            where v.work_order_id = w.id
                              and v.short_hash = lower($1))) as exact,
-              (w.status::text in ${LIVE}) as open
+              (w.status::text in ${LIVE} or ($2::boolean and w.status::text = 'DONE')) as open
          from work_order w
          join device_master dm on dm.id = w.device_master_id
          join item i on i.id = dm.item_id
@@ -107,7 +113,7 @@ export default async function WorkHome(
            or (length($1) >= 2 and (w.batch_no ilike '%' || $1 || '%'
                                     or w.wo_no  ilike '%' || $1 || '%'))
         order by open desc, exact desc, w.issued_at desc
-        limit 12`, [scan]));
+        limit 12`, [scan, seeDone]));
 
   /*
    * ── 끝난 배치는 열지 않는다 (사용자 지시 2026-09-11) ────────────────────
