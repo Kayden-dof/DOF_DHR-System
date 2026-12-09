@@ -71,6 +71,8 @@ export function OperationCard({
   /* 시작하면 기록서를 바로 연다 (사용자 2026-11-11 «작업 시작하면 제조기록서가 바로 뜨고») */
   const [wantOpen, setWantOpen] = useState(false);
   const [restart, setRestart] = useState(false);
+  /* 공정 시작이 고른 일차와 다른 일차로 갔다 (0212). 시작 카드는 닫히므로 여기에 남긴다 */
+  const [startNote, setStartNote] = useState<string | null>(null);
   const top = useRef<HTMLElement>(null);
   useEffect(() => {
     if (scrollOnMount) top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -152,6 +154,10 @@ export function OperationCard({
         )}
       </header>
 
+      {startNote && (
+        <p className="border-b border-line-soft bg-warn-bg px-4 py-2.5 text-sm leading-relaxed text-ink">{startNote}</p>
+      )}
+
       {/*
         * 일차 · 작업일 · 시각 고치기 (0139 · 사용자 2026-11-20 «작성 일차(작업일)를 고칠 수
         * 있는 권한»). 마감 전 내 기록만 - 잠긴 묶음은 열지 않는다. 남의 기록은 배치 화면에서
@@ -189,7 +195,11 @@ export function OperationCard({
                    productLots={productLots} attempt={attemptCount + 1}
                    done={!!rec?.ended_at && !op.after_cutting} splitOp={splitOp}
                    doneLotIds={doneLotIds} skippedLotIds={skips.map((s) => s.product_lot_id)}
-                   onStarted={() => { setRestart(false); if (op.has_form) setWantOpen(true); }} />
+                   onStarted={(d, note) => {
+                     setRestart(false); setStartNote(note ?? null);
+                     if (d && d !== day) onMoved(d);
+                     if (op.has_form) setWantOpen(true);
+                   }} />
       ) : rec && rec.ended_at ? (
         /*
          * 마감한 공정 (UI/UX 검수 2026-11-11). 전에는 같은 자리에 시작 양식이 다시 떠
@@ -262,7 +272,9 @@ export function OperationCard({
       {isCut && rec && (
         <CutPanel woId={woId} finished={finished} lots={productLots}
                   sampleTiers={sampleTiers} sampleBasis={sampleBasis} band={band}
-                  splitOp={splitOp} cutDate={cutDate} />
+                  splitOp={splitOp}
+                  /* 제조일은 재단 기록의 작업일 - 일차의 첫 날이 아니다 (사용자 2026-12-09 B261201-01) */
+                  cutDate={rec.work_date || cutDate} />
       )}
 
       {rec && rec.issues.length > 0 && (

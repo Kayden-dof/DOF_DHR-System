@@ -57,7 +57,8 @@ export async function startRecord(_p: FormState, form: FormData): Promise<FormSt
     if (started && Date.parse(started) > Date.now() + 60_000) {
       return { error: '아직 오지 않은 시각입니다' };
     }
-    await withActor(me.id, async (db) => {
+    const asked = Number(form.get('day_no') ?? 1);
+    const put = await withActor(me.id, async (db) => {
       /*
        * 고른 설비가 없고 그 공정에 제조기록서가 있으면, 양식에 박혀 인쇄된 기기번호
        * (고르는 □ 가 없는 칸)의 설비를 넣는다 (기록서 중심 화면 2026-11-11). 종이에 이미
@@ -77,19 +78,24 @@ export async function startRecord(_p: FormState, form: FormData): Promise<FormSt
               order by array_position($2::text[], e.code)`, [opId, codes])).map((x) => x.id);
         }
       }
-      await db.rows(
+      /* 고른 일차에 다른 날 기록이 있으면 DB 가 적은 작업일의 일차로 넣는다 (0212) - 넣은 자리를 돌려받는다 */
+      return db.one<{ day_no: number; work_date: string; day_date: string | null }>(
         `insert into process_record (work_order_id, product_lot_id, operation_id, attempt,
            day_no, work_date, worker_id, rotation_worker_id, equipment_ref, extra_equipment_refs,
            started_at)
          values ($1,$2,$3,$4,$5,
                  coalesce($10::date, (timezone('Asia/Seoul', now()))::date),
                  $6,$7,$8::uuid, $9::uuid[],
-                 coalesce($11::timestamptz, now()))`,
+                 coalesce($11::timestamptz, now()))
+         returning day_no, work_date::text as work_date,
+           (select min(o.work_date)::text from process_record o
+             where o.work_order_id = process_record.work_order_id
+               and o.day_no = process_record.day_no and o.id <> process_record.id) as day_date`,
         [wo, lot || null, opId,
          // 회차는 비워 보낸다. DB 가 (배치, 공정, 제품로트) 기준으로 센다 (0055).
          // 화면이 세면 "오늘 내 기록"만 보게 되어, 어제 한 공정을 오늘 다시
          // 하면 회차가 1 로 돌아간다 (2차 검수 결함 7).
-         null, Number(form.get('day_no') ?? 1),
+         null, asked,
          me.id, rotation || null,
          // 설비 대장을 가리키는 참조. 종이에 찍힐 코드는 DB 가 그 시점의
          // 대장에서 떠 온다 (0032). 응용이 두 값을 각각 넣으면 언젠가 어긋난다
@@ -99,7 +105,20 @@ export async function startRecord(_p: FormState, form: FormData): Promise<FormSt
     });
 
     bump(wo);
-    return { ok: true, message: '공정을 시작했습니다.' };
+    if (put && put.day_no !== asked) {
+      return {
+        ok: true, day: put.day_no, message: '공정을 시작했습니다.',
+        note: `작업일 ${put.work_date} 에 맞춰 ${put.day_no}일차에 넣었습니다. 고른 ${asked}일차는 다른 날입니다.`,
+      };
+    }
+    /* 맞는 일차가 이미 마감됐거나 사이에 자리가 없어 고른 일차에 남았다 - 막지 않고 알린다 */
+    if (put?.day_date && put.day_date !== put.work_date) {
+      return {
+        ok: true, day: put.day_no, message: '공정을 시작했습니다.',
+        note: `${put.day_no}일차의 다른 기록(${put.day_date})과 작업일(${put.work_date})이 다릅니다. 맞는 일차가 이미 마감됐거나 자리가 없어 여기에 넣었습니다.`,
+      };
+    }
+    return { ok: true, day: put?.day_no, message: '공정을 시작했습니다.' };
   } catch (e) {
     return { error: dbMessage(e) };
   }

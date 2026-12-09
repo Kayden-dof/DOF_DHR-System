@@ -22,11 +22,11 @@ export function StartCard({ woId, day, dayDate, suggestDate, op, people, product
   doneLotIds?: string[];
   /** 이 공정을 건너뛴 제품 로트 (0149) - 고를 수 없다 */
   skippedLotIds?: string[];
-  /** 시작했다. 기록서가 있는 공정이면 카드가 기록서를 연다 */
-  onStarted?: () => void;
+  /** 시작했다. 기록서가 있는 공정이면 카드가 기록서를 연다. 넣은 일차와 안내 문구를 넘긴다 (0212) */
+  onStarted?: (day?: number, note?: string) => void;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(startRecord, {});
-  useEffect(() => { if (state.ok) onStarted?.(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [state]);
+  useEffect(() => { if (state.ok) onStarted?.(state.day, state.note); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [state]);
   const [rotation, setRotation] = useState('');
   /* 남은 제품 로트가 하나면 미리 고른다 */
   const leftLots = productLots.filter((p) => !doneLotIds.includes(p.id));
@@ -88,7 +88,7 @@ export function StartCard({ woId, day, dayDate, suggestDate, op, people, product
       {dayDate && dateVal !== dayDate && (
         <p className="rounded-md bg-warn-bg px-3 py-2.5 text-sm leading-relaxed text-ink">
           {day}일차의 다른 기록은 <b className="tnum">{dayDate}</b>에 했습니다.
-          다른 날 한 작업이면 위에서 새 일차를 고르십시오.
+          시작하면 <b className="tnum">{dateVal}</b>에 맞는 일차로 넣습니다.
         </p>
       )}
 

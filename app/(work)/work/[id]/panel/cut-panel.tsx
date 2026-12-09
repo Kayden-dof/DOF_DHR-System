@@ -215,7 +215,7 @@ export function CutPanel({
                      className="input tnum" />
               {cutDate !== todayKST() && (
                 <p className="mt-1 text-xs leading-relaxed text-muted">
-                  이 일차의 작업일로 채웠습니다. 오늘은 <span className="tnum">{todayKST()}</span>
+                  재단 기록의 작업일로 채웠습니다. 오늘은 <span className="tnum">{todayKST()}</span>
                   입니다.
                 </p>
               )}

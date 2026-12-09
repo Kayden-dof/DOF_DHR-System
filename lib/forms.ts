@@ -11,6 +11,8 @@ export type FormState = {
   id?: string;
   /** 공정 마감 뒤 그 기록의 일차 - 여러 날 공정이 끝나는 일차로 갔으면 화면이 따라간다 (0148) */
   day?: number;
+  /** 카드가 닫힌 뒤에도 남겨 둘 안내 - 공정 시작이 다른 일차로 갔거나 날짜가 어긋날 때 (0212) */
+  note?: string;
 };
 export const EMPTY_FORM_STATE: FormState = {};
 
