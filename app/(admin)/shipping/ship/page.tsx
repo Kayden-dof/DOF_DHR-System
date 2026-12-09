@@ -67,7 +67,8 @@ const LOTS = `
     join work_order wo on wo.id = pl.work_order_id
    where pl.qty_available > 0
      and pl.status in ('PACKED','STERILIZING','TESTED','RELEASE_APPROVED')
-     and not pl_is_research(pl.id)   -- 연구용 샘플은 출하 승인 · 출고 후보가 아니다 (0197)`;
+     /* 연구용 샘플은 출하 승인 · 출고 후보가 아니다 (0197). LOTS 뒤에 조건을 이어 붙이므로 여기에 -- 주석을 두지 않는다 (77_ship_lots_sql) */
+     and not pl_is_research(pl.id)`;
 
 export default async function ShipPage({ searchParams }: { searchParams: Search }) {
   const user = await requireUser();
