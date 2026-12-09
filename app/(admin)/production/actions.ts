@@ -466,12 +466,23 @@ export async function cutLot(_p: FormState, form: FormData): Promise<FormState> 
 
     if (sample >= produced) return { error: '샘플 수량이 생산 수량보다 적어야 합니다' };
 
-    const lot = await withActor(me.id, (db) =>
+    const lot = await withActor(me.id, async (db) => {
       /* 크기 메모는 «연구용 샘플 (형명 없음)» 로트만 받는다 - 필수 여부는 DB 가 본다 (0197) */
-      db.val<string>(`select cut_product_lot($1,$2,$3,$4,$5::date,$6)`,
+      const id = await db.val<string>(`select cut_product_lot($1,$2,$3,$4,$5::date,$6)`,
         [woId, String(form.get('item_id') ?? ''), produced, sample,
          String(form.get('manufactured_on') ?? '') || null,
-         String(form.get('size_note') ?? '').trim() || null]));
+         String(form.get('size_note') ?? '').trim() || null]);
+      /*
+       * 종료한 배치에 늦게 붙인 로트 (2026-12-09 종료 뒤 재단 결과 적기). 종료 때 «재단 완료» 로트를
+       * «포장 완료» 로 올리는 것(finishWorkOrder)과 같은 규칙 - 재단에서 끝난 연구용은 그대로 (0197)
+       */
+      await db.rows(
+        `update product_lot pl set status = 'PACKED'
+           from work_order wo
+          where pl.id = $1 and wo.id = pl.work_order_id and wo.status = 'DONE'
+            and pl.status = 'CUT' and wo_packs_on_finish(wo.id)`, [id]);
+      return id;
+    });
 
     const lotNo = await withActor(me.id, (db) =>
       db.val<string>(`select lot_no from product_lot where id=$1`, [lot]));

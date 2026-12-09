@@ -61,6 +61,8 @@ interface Wo {
   /** 용도 · 끝 공정 (0197). 연구용이면 이 판의 공정 전부(끝 공정 바꾸기)와 끝 공정을 마쳤는지 */
   purpose: string; end_operation_id: string | null; end_op_name: string | null;
   end_done: boolean; packs_on_finish: boolean;
+  /** 재단(갈림 공정)이 이 배치의 공정 범위 안인가 - 종료 뒤 재단 결과 적기 · 종료 권유 (2026-12-09) */
+  cut_in_scope: boolean;
   /** 연구용이면 «연구용 샘플 (형명 없음)» 품목 id (재단 폼) */
   rs_item: string | null;
   dm_ops: { id: string; seq: number; name: string }[] | null;
@@ -145,6 +147,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
               wo_loaded(wo.id, wo.material_lot_id)::float8 as loaded,
               exists (select 1 from process_record pr where pr.work_order_id = wo.id) as has_records,
               wo.purpose, wo.end_operation_id, eo.name as end_op_name, wo_packs_on_finish(wo.id) as packs_on_finish,
+              coalesce(cut_operation_id(dm.id) is not null
+                       and wo_op_in_scope(wo.id, cut_operation_id(dm.id)), false) as cut_in_scope,
               case when wo.purpose = 'RND' then research_item_id() end as rs_item,
               (wo.end_operation_id is not null
                and exists (select 1 from process_record pr where pr.work_order_id = wo.id and pr.operation_id = wo.end_operation_id)
@@ -338,9 +342,17 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
    *
    * 폼이 안 그려지는 자리(종료·취소·읽기 전용)에서는 없는 길을 적지 않는다.
    */
+  /*
+   * 종료 뒤 재단 결과 적기 (사용자 2026-12-09 «종료된 배치라고 작업자 화면에서 해당 화면이 안열려»).
+   * B261201-01 은 재단 공정만 마감하고 재단 결과(제조번호) 없이 종료했다. 종료한 배치는 현장 목록에서
+   * 빠지므로(2026-09-11) 이 화면이 늦은 재단 결과를 받는다. 재단이 공정 범위 안인 종료 배치만.
+   */
+  const lateCut = wo.status === 'DONE' && wo.cut_in_scope && canWrite(user);
   const cutHint = wo.status !== 'CANCELLED' && wo.status !== 'DONE' && canWrite(user)
     ? '현장에서 재단 공정을 적으면 형명별로 붙습니다. 아래에서 직접 부여할 수도 있습니다.'
-    : '현장 화면에서 재단 공정을 적으면 형명별로 제조번호가 붙습니다.';
+    : lateCut
+      ? `종료한 배치입니다. ${splitOp ?? '재단'} 결과가 늦었으면 아래 «종료 뒤 ${splitOp ?? '재단'} 결과 적기» 에서 붙입니다.`
+      : '현장 화면에서 재단 공정을 적으면 형명별로 제조번호가 붙습니다.';
 
   const cutDate = splitOp
     ? d.records
@@ -447,8 +459,15 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
               현황에 들어가지 않습니다.
             </p>
             {/* 끝 공정 기록이 있어도 재단 뒤 끝 공정은 로트마다 - «남은 일» 과 같은 목록으로 본다 (감사 3-3) */}
+            {/* 재단 결과(제조번호)가 비었으면 종료를 권하지 않는다 - 종료하면 현장 목록에서 빠진다 (2026-12-09 B261201-01) */}
             {active && wo.end_done && d.openSteps.length === 0 && (
-              <p className="mt-1 font-semibold text-warn">끝 공정까지 마쳤습니다. 배치를 종료하십시오.</p>
+              wo.cut_in_scope && d.lots.length === 0 ? (
+                <p className="mt-1 font-semibold text-warn">
+                  끝 공정까지 마쳤습니다. {splitOp ?? '재단'} 결과(제조번호)를 적은 뒤 배치를 종료하십시오.
+                </p>
+              ) : (
+                <p className="mt-1 font-semibold text-warn">끝 공정까지 마쳤습니다. 배치를 종료하십시오.</p>
+              )
             )}
             {/* 연구용 샘플은 요청(F705)에 이어 낸다 (사용자 2026-12-03) - 요청 없이 남은 배치는 여기서 알린다 */}
             {wo.purpose === 'RND' && !d.request && (
@@ -711,6 +730,21 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           <CutForm woId={wo.id} options={d.finished} today={d.today ?? ''} used={usedIds}
                    band={wo.thickness_band} cutDate={cutDate} researchId={wo.rs_item}
                    fix={fixAt(user, '/settings/items', '?type=FIN')} />
+        )}
+        {/* 종료 뒤 재단 결과 (2026-12-09). 아직 하나도 없으면 펼쳐 두고, 붙은 뒤에는 접어 둔다 */}
+        {lateCut && (
+          <details className="border-t border-line" open={d.lots.length === 0}>
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink">
+              종료 뒤 {splitOp ?? '재단'} 결과 적기
+            </summary>
+            <p className="mx-4 mb-3 rounded-md bg-warn-bg px-3 py-2.5 text-sm leading-relaxed text-ink">
+              종료한 배치입니다. 여기서 붙인 제조번호는 <b>지울 수 없으니</b> 형명 · 수량 · 제조일을 확인하고 붙이십시오.
+              이미 출력한 편철 표지에는 없으므로 다 붙인 뒤 표지를 다시 출력하십시오.
+            </p>
+            <CutForm woId={wo.id} options={d.finished} today={d.today ?? ''} used={usedIds}
+                     band={wo.thickness_band} cutDate={cutDate} researchId={wo.rs_item}
+                     fix={fixAt(user, '/settings/items', '?type=FIN')} />
+          </details>
         )}
       </Panel>
 
