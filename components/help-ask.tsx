@@ -25,6 +25,11 @@ import { splitLinks } from '@/lib/help/links';
    창이 닫힌다. links 는 화면 틀이 넘기는 «이 사람이 지금 열 수 있는 주소» 다 -
    거기 없는 주소는 이름만 보인다 (lib/help/links.ts · 사용자 2026-12-10).
 
+   ── 숫자 질문은 DB 가 먼저 ──────────────────────────────────────────────
+   «이번 달 몇 배치» 처럼 물으면 서버가 DB 로 세어 바로 답한다(kind 'db', 값이 들지
+   않는다). 그 답 밑 «원하는 답이 아닙니다» 를 누르면 같은 질문을 after_db 로 다시
+   보내 AI 가 판단한다 - DB 답은 앞선 말로 함께 간다 (사용자 2026-12-10).
+
    ── 창을 닫아도 대화는 남는다 ────────────────────────────────────────────
    이 부품은 화면 틀(layout)에 있어 화면을 옮겨도 사라지지 않는다. 앞서 나눈 말
    두 번까지를 다음 질문에 붙여 «그럼 취소는요?» 같은 이어 묻기가 된다.
@@ -34,8 +39,14 @@ import { splitLinks } from '@/lib/help/links';
    그린다 (components/find-unit.tsx 와 같은 까닭).
 --------------------------------------------------------------------------- */
 
-type Kind = 'answer' | 'cached' | 'note';
-interface Turn { q: string; a: string; kind: Kind; busy?: boolean }
+type Kind = 'answer' | 'cached' | 'note' | 'db';
+interface Turn {
+  q: string; a: string; kind: Kind; busy?: boolean;
+  /** DB 답을 물리고 AI 에게 다시 물었다 (그 DB 답 쪽에 붙는다) */
+  retried?: boolean;
+  /** DB 답을 물린 뒤의 AI 답이다 */
+  again?: boolean;
+}
 
 const STARTERS = ['이 화면에서는 무엇을 하나요?', '이 화면에서 자주 막히는 곳은 어디인가요?'];
 
@@ -65,19 +76,19 @@ export default function HelpAsk({ className = 'btn-ghost inline-flex items-cente
     setTurns((ts) => ts.length ? [...ts.slice(0, -1), fn(ts[ts.length - 1])] : ts);
   }
 
-  async function ask(text: string) {
+  async function ask(text: string, afterDb = false) {
     const question = text.trim();
     if (!question || busy) return;
-    /* 앞서 나눈 말: 실제로 답한 것만 두 번까지 */
+    /* 앞서 나눈 말: 실제로 답한 것만 두 번까지. DB 답도 든다 - 다시 물을 때 AI 가 그 숫자를 본다 */
     const prev = turns.filter((t) => t.kind !== 'note' && !t.busy && t.a).slice(-2).map((t) => ({ q: t.q, a: t.a }));
-    setTurns((ts) => [...ts, { q: question, a: '', kind: 'answer', busy: true }]);
+    setTurns((ts) => [...ts, { q: question, a: '', kind: 'answer', busy: true, again: afterDb }]);
     setQ('');
     setBusy(true);
     try {
       const res = await fetch('/api/help', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ q: question, path, prev }),
+        body: JSON.stringify({ q: question, path, prev, after_db: afterDb }),
       });
       if (res.headers.get('x-help') === 'stream' && res.body) {
         const reader = res.body.getReader();
@@ -92,6 +103,7 @@ export default function HelpAsk({ className = 'btn-ghost inline-flex items-cente
       } else {
         const data = await res.json().catch(() => ({ kind: 'error', message: '다시 로그인해 주십시오.' }));
         if (data.kind === 'cached') patchLast((t) => ({ ...t, a: data.answer, kind: 'cached', busy: false }));
+        else if (data.kind === 'db') patchLast((t) => ({ ...t, a: data.answer, kind: 'db', busy: false }));
         else patchLast((t) => ({ ...t, a: data.message ?? '답을 받지 못했습니다.', kind: 'note', busy: false }));
       }
     } catch {
@@ -99,6 +111,15 @@ export default function HelpAsk({ className = 'btn-ghost inline-flex items-cente
     } finally {
       setBusy(false);
     }
+  }
+
+  /** DB 답을 물리고 같은 질문을 AI 에게 */
+  function retry(i: number) {
+    if (busy) return;
+    const q0 = turns[i]?.q;
+    if (!q0) return;
+    setTurns((ts) => ts.map((t, j) => (j === i ? { ...t, retried: true } : t)));
+    void ask(q0, true);
   }
 
   function submit(e: React.FormEvent) {
@@ -149,6 +170,7 @@ export default function HelpAsk({ className = 'btn-ghost inline-flex items-cente
                   {turns.map((t, i) => (
                     <li key={i} className="space-y-2">
                       <p className="ml-8 rounded-lg bg-canvas px-3 py-2 text-sm text-ink whitespace-pre-wrap">{t.q}</p>
+                      {t.again && <p className="text-xs text-faint">원하는 답이 아니라고 하셔서 AI가 다시 판단합니다.</p>}
                       <div className={`text-sm leading-relaxed whitespace-pre-wrap ${t.kind === 'note' ? 'text-muted' : 'text-ink'}`}>
                         {t.a
                           ? splitLinks(t.a, openPaths, t.busy).map((p, j) => typeof p === 'string' ? p : (
@@ -160,6 +182,17 @@ export default function HelpAsk({ className = 'btn-ghost inline-flex items-cente
                           : (t.busy ? <span className="text-faint">답을 쓰는 중입니다…</span> : null)}
                       </div>
                       {t.kind === 'cached' && <p className="text-xs text-faint">앞서 같은 질문에 드린 답입니다.</p>}
+                      {t.kind === 'db' && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-xs text-faint">DB에서 바로 센 값입니다.</p>
+                          {!t.retried && (
+                            <button type="button" onClick={() => retry(i)} disabled={busy}
+                                    className="rounded-full border border-line px-3 py-1 text-xs text-ink hover:bg-canvas">
+                              원하는 답이 아닙니다
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ol>

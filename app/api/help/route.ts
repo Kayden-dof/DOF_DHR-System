@@ -6,6 +6,8 @@ import { todayKST } from '@/lib/kst';
 import { gateQuestion, normQ } from '@/lib/help/gate';
 import { HELP_VOCAB } from '@/lib/help/vocab';
 import { menuOf } from '@/lib/help/guide';
+import { answerFromDb } from '@/lib/help/facts';
+import { canOpen } from '@/lib/access';
 import { askClaude, failMessage, helpReady, GUIDE_VER, HELP_MODEL, type AskResult } from '@/lib/help/ask';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +18,10 @@ export const maxDuration = 120;
 
    바깥 AI 를 부르는 것은 맨 마지막이다. 그 앞에서 돈이 들지 않는 순서로 걸러 낸다.
 
+     0. DB 답      - «이번 달 몇 배치» 처럼 기간과 숫자를 물으면 DB 가 세어 바로 답한다
+                      (lib/help/facts.ts · 사용자 12-10 «DB 먼저 확인해서 답을 하고 그다음
+                      그 답이 아니라고 할때 AI 로»). «원하는 답이 아닙니다» 로 다시 물으면
+                      (after_db) 건너뛰고, 그 DB 답을 앞선 말로 붙여 AI 에게 묻는다
      1. 거르기      - 프로그램과 무관한 질문 · 인사 · 글쓰기 부탁 (lib/help/gate.ts)
      2. 꺼져 있음   - 열쇠(ANTHROPIC_API_KEY)가 아직 없다
      3. 저장된 답   - 같은 화면 · 같은 역할 · 같은 지식 판에서 같은 질문에 답한 적이 있다.
@@ -33,23 +39,24 @@ export const maxDuration = 120;
 const PER_USER_DAY = 30;
 const ALL_DAY = 300;
 
-type Outcome = 'ANSWERED' | 'CACHED' | 'BLOCKED' | 'LIMIT' | 'OFF' | 'REFUSED' | 'FAILED';
+type Outcome = 'ANSWERED' | 'CACHED' | 'BLOCKED' | 'LIMIT' | 'OFF' | 'REFUSED' | 'FAILED' | 'DB';
 
 interface LogRow {
   path: string | null; seat: string; question: string; qNorm: string; outcome: Outcome;
   blockCode?: string | null; answer?: string | null; res?: AskResult | null; ms?: number | null;
+  afterDb?: boolean;
 }
 
 async function note(userId: string, r: LogRow): Promise<void> {
   try {
     await withActor(userId, (db) => db.rows(
       `insert into help_ask (user_id, path, seat, question, q_norm, outcome, block_code, answer,
-                             guide_ver, model, stop_reason, in_tokens, out_tokens, cache_read, cache_write, ms)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+                             guide_ver, model, stop_reason, in_tokens, out_tokens, cache_read, cache_write, ms, after_db)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
       [userId, r.path, r.seat, r.question, r.qNorm, r.outcome, r.blockCode ?? null, r.answer ?? null,
        GUIDE_VER, r.res?.model ?? (r.outcome === 'FAILED' ? HELP_MODEL : null), r.res?.stopReason ?? null,
        r.res?.inTokens ?? null, r.res?.outTokens ?? null, r.res?.cacheRead ?? null, r.res?.cacheWrite ?? null,
-       r.ms ?? null]));
+       r.ms ?? null, r.afterDb ?? false]));
   } catch (e) {
     /* 기록을 못 남겨도 답은 준다. 서버 로그에만 남긴다 */
     console.warn('[help] 기록을 남기지 못했습니다', (e as Error).message);
@@ -87,7 +94,21 @@ export async function POST(req: Request) {
   const seatCodes = user.seat.length ? user.seat : user.roles;
   const seat = [...seatCodes].sort().join(',');
   const qNorm = normQ(question);
-  const base = { path, seat, question: question.slice(0, 500), qNorm };
+  /* «원하는 답이 아닙니다» 로 다시 묻는 것 - DB 답을 건너뛰고 저장된 답도 쓰지 않는다 */
+  const afterDb = body.after_db === true;
+  const base = { path, seat, question: question.slice(0, 500), qNorm, afterDb };
+
+  /* 0. DB 답 - 값이 들지 않는다. 세다 실패하면 AI 로 넘긴다 */
+  if (!afterDb) {
+    const t0 = Date.now();
+    const answer = await withActor(user.id, (db) =>
+      answerFromDb(db, question, todayKST(), (p) => canOpen(p, seatCodes, user.screens)))
+      .catch((e) => { console.warn('[help] DB 로 세지 못했습니다', (e as Error)?.message); return null; });
+    if (answer) {
+      await note(user.id, { ...base, outcome: 'DB', answer, ms: Date.now() - t0 });
+      return json({ kind: 'db', answer });
+    }
+  }
 
   /* 1. 거르기 */
   const gate = gateQuestion(question, HELP_VOCAB);
@@ -105,7 +126,7 @@ export async function POST(req: Request) {
   /* 3. 저장된 답 · 4. 하루 한도 - 한 번에 묻는다 */
   const look = await withActor(user.id, (db) => db.one<{ answer: string | null; mine: number; total: number }>(
     `select (select answer from help_ask
-              where outcome = 'ANSWERED' and stop_reason = 'end_turn' and $5::boolean
+              where outcome = 'ANSWERED' and stop_reason = 'end_turn' and $5::boolean and not after_db
                 and q_norm = $2 and path is not distinct from $3 and seat = $4 and guide_ver = $6
                 and asked_at > now() - interval '30 days'
               order by asked_at desc limit 1) as answer,
@@ -114,7 +135,7 @@ export async function POST(req: Request) {
        from help_ask
       where day = (timezone('Asia/Seoul', now()))::date
         and outcome in ('ANSWERED', 'REFUSED', 'FAILED')`,
-    [user.id, qNorm, path, seat, prev.length === 0, GUIDE_VER]));
+    [user.id, qNorm, path, seat, prev.length === 0 && !afterDb, GUIDE_VER]));
 
   if (look?.answer) {
     await note(user.id, { ...base, outcome: 'CACHED', answer: look.answer });
@@ -137,6 +158,7 @@ export async function POST(req: Request) {
     roles: seatCodes.map((r) => ROLE_LABEL[r]).join(' · '),
     today: todayKST(),
     prev,
+    afterDb,
   };
 
   const enc = new TextEncoder();

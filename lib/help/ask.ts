@@ -80,6 +80,8 @@ export interface AskInput {
   roles: string;            // «생산관리자 · 작업자»
   today: string;            // 2026-12-10
   prev: { q: string; a: string }[];
+  /** DB 가 센 답을 «원하는 답이 아닙니다» 로 물리고 다시 묻는다 (./facts.ts) */
+  afterDb?: boolean;
 }
 
 export interface AskResult {
@@ -108,6 +110,12 @@ export function userText(i: AskInput): string {
   if (prev.length) {
     lines.push('', '[이 창에서 앞서 나눈 말]');
     for (const p of prev) lines.push(`물음: ${cut(p.q, 300)}`, `답: ${cut(p.a, 600)}`);
+  }
+  if (i.afterDb) {
+    lines.push('', '[다시 묻기]',
+      '바로 앞 답은 프로그램이 DB 에서 바로 센 숫자다. 묻는 사람이 원하는 답이 아니라고 했다.',
+      '질문 뜻을 다시 판단해 답한다. 숫자가 필요하면 앞 답에 있는 숫자만 쓰고, 앞 답에 없는 숫자는 지어내지 말고',
+      '그 숫자를 볼 수 있는 화면을 링크로 알린다. 기간이나 세는 기준(발행일 · 제조일 · 출고일)이 달라서라면 그 차이를 짚는다.');
   }
   lines.push('', '[질문]', i.question);
   return lines.join('\n');
