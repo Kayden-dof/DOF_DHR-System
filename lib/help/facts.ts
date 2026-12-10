@@ -130,20 +130,26 @@ const STATUS_ORDER: [string, string][] = [
 ];
 
 async function batchText(db: Reader, r: Range): Promise<string> {
-  const rows = await db.rows<{ status: string; n: number }>(
-    `select wo.status::text as status, count(*)::int as n
+  /* 연구용 배치는 수에 넣지 않되 몇 건인지는 밝힌다 - «한 건 만들었는데 없다고?» 를 막는다 (12-10 운영 확인) */
+  const rows = await db.rows<{ status: string; rs: boolean; n: number }>(
+    `select wo.status::text as status, wo_is_research(wo.id) as rs, count(*)::int as n
        from work_order wo
       where wo.status <> 'CANCELLED'
-        and not wo_is_research(wo.id)
         and (timezone('Asia/Seoul', wo.issued_at))::date between $1::date and $2::date
-      group by 1`, [r.from, r.to]);
-  const by = new Map(rows.map((x) => [x.status, n0(x.n)]));
+      group by 1, 2`, [r.from, r.to]);
+  const by = new Map<string, number>();
+  let research = 0;
+  for (const x of rows) {
+    if (x.rs) research += n0(x.n);
+    else by.set(x.status, (by.get(x.status) ?? 0) + n0(x.n));
+  }
   const total = [...by.values()].reduce((a, b) => a + b, 0);
   const parts = STATUS_ORDER.filter(([k]) => by.get(k)).map(([k, label]) => `${label} ${by.get(k)}`);
   const head = total
     ? `${r.label} 발행한 배치는 ${num(total)}건입니다 (${parts.join(' · ')}).`
     : `${r.label} 발행한 배치는 없습니다.`;
-  return `${head} 발행일 기준이며 취소 · 연구용은 뺐습니다. [생산 › 작업 지시](/production)`;
+  const rs = research ? ` 연구용 배치 ${num(research)}건은 이 수에 넣지 않았습니다.` : '';
+  return `${head}${rs} 발행일 기준이며 취소한 배치는 뺐습니다. [생산 › 작업 지시](/production)`;
 }
 
 interface PeriodSum {

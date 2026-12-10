@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import { readNumberQuestion, periodRange, answerFromDb } from '../../lib/help/facts.ts';
-import { masterData as master, newWorkOrder } from '../fixtures.mjs';
+import { masterData as master, newWorkOrder, newMaterialLot, reverify } from '../fixtures.mjs';
 
 const src = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
 
@@ -68,6 +68,28 @@ export default [
     const a = await answerFromDb(t, '오늘 배치 몇 개 발행했어', today, () => true);
     t.ok(a?.includes(`오늘(${today.slice(5, 7)}-${today.slice(8, 10)}) 발행한 배치는 ${want}건입니다`), `배치 수 (${a})`);
     t.ok(a?.includes('[생산 › 작업 지시](/production)'), '작업 지시 링크');
+    /* 앞 시험이 만든 연구용 배치가 같은 DB 에 있을 수 있다 - 기대값을 DB 에서 센다 */
+    const rsCount = async () => Number(await t.val(
+      `select count(*) from work_order wo
+        where wo.status <> 'CANCELLED' and wo_is_research(wo.id)
+          and (timezone('Asia/Seoul', wo.issued_at))::date = $1::date`, [today]));
+    const rs0 = await rsCount();
+    t.ok(rs0 ? a.includes(`연구용 배치 ${rs0}건은 이 수에 넣지 않았습니다.`) : !a.includes('연구용 배치'),
+         `연구용 건수는 있을 때만 (${rs0})`);
+
+    /* 연구용 배치는 수에 넣지 않되 몇 건인지 밝힌다 (운영 12-10: 이번 달 배치가 연구용 1건뿐) */
+    /* 연구용 지시는 발행 때 용도를 정한다 (53_research_batch 와 같은 모양) */
+    await reverify(t, m.dm, m.admin);
+    const rsLot = await newMaterialLot(t, m, m.raw, { thickness_band: '0510' });
+    const rsId = await t.val(
+      `insert into work_order (wo_no, batch_no, device_master_id, dmr_revision,
+         material_lot_id, sheet_count, issued_by_prod, issued_by_qa, purpose)
+       values (next_number('WORK_ORDER'), next_number('BATCH'), $1, 'Rev.02', $2, 20, $3, $4, 'RND')
+       returning id`, [m.dm, rsLot, m.admin, m.qa]);
+    t.eq(await t.val(`select wo_is_research($1)`, [rsId]), true, '연구용 배치 하나');
+    const a2 = await answerFromDb(t, '오늘 배치 몇 개 발행했어', today, () => true);
+    t.ok(a2?.includes(`발행한 배치는 ${want}건입니다`) && a2.includes(`연구용 배치 ${rs0 + 1}건은 이 수에 넣지 않았습니다.`),
+         `연구용은 수에 넣지 않고 건수를 밝힌다 (${a2})`);
 
     /* 생산 · 출고 · 부적합은 경영 현황과 같은 뷰로 센다. 링크는 한 번만 */
     const b = await answerFromDb(t, '이번 달 생산이랑 출고 금액, 불량 몇 개야', today, () => true);
