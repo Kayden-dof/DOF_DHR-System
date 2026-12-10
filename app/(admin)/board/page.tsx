@@ -72,6 +72,8 @@ interface OrderLine {
 interface Money {
   month: string; shipped_qty: number; revenue: string; unpriced_qty: number;
   shipped_cost: string; made_material: string; made_conv: string; spend: string;
+  /** 요청 대장의 인계 (0213). 연구용 몫은 수량만 따로 */
+  handed_qty: number; handed_rs_qty: number; handed_cost: string;
 }
 
 interface ItemCost {
@@ -201,7 +203,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
     money: await db.rows<Money>(
       `select month::text as month, shipped_qty, revenue::text as revenue, unpriced_qty,
               shipped_cost::text as shipped_cost, made_material::text as made_material,
-              made_conv::text as made_conv, spend::text as spend
+              made_conv::text as made_conv, spend::text as spend,
+              handed_qty, handed_rs_qty, handed_cost::text as handed_cost
          from v_board_money
         where month >= date_trunc('month', timezone('Asia/Seoul', now()))::date - interval '11 months'
         order by month desc`),
@@ -575,6 +578,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
                   <th className="th text-right">출고 금액</th>
                   <th className="th text-right">출고분 원가</th>
                   <th className="th text-right">원가율</th>
+                  <th className="th text-right">샘플 인계</th>
                   <th className="th text-right">생산 투입 자재</th>
                   <th className="th text-right">생산 공수 · 설비</th>
                   <th className="th text-right">자재 입고</th>
@@ -596,6 +600,14 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
                       </td>
                       <td className="td tnum text-right">{blank(m.shipped_cost)}</td>
                       <td className="td tnum text-right">{rev > 0 && cost > 0 ? `${(cost / rev * 100).toFixed(1)}%` : ''}</td>
+                      <td className="td tnum text-right">
+                        {blank(m.handed_cost)}
+                        {m.handed_qty > 0 && (
+                          <div className="text-xs text-muted">
+                            {num(m.handed_qty)}개{m.handed_rs_qty > 0 ? ` · 연구용 ${num(m.handed_rs_qty)}개` : ''}
+                          </div>
+                        )}
+                      </td>
                       <td className="td tnum text-right">{blank(m.made_material)}</td>
                       <td className="td tnum text-right">{blank(m.made_conv)}</td>
                       <td className="td tnum text-right">{blank(m.spend)}</td>
@@ -611,6 +623,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
             <Def term="출고 금액">출고한 달에 잡습니다. 출고 수량에 주문 줄 단가를 곱한 값입니다. 무상 수량은 금액에서 뺍니다 (줄에 고르게 나눔). 입금과는 다릅니다.</Def>
             <Def term="출고분 원가">그 출고 제품의 원가입니다. 제품 로트의 개당 원가에 출고 수량을 곱합니다.</Def>
             <Def term="원가율">출고분 원가를 출고 금액으로 나눈 값입니다.</Def>
+            <Def term="샘플 인계">요청 대장으로 품질 · 연구개발에 넘긴 샘플의 원가입니다. 인계일의 달에 잡고, 개당 원가에 인계 수량을 곱합니다. 출고 금액 · 출고분 원가 · 원가율에는 들지 않습니다. 연구용 샘플은 여기서만 셉니다.</Def>
             <Def term="생산 투입 자재">그 달 제조번호가 붙은 제품에 들어간 자재 원가입니다.</Def>
             <Def term="생산 공수 · 설비">같은 제품의 공수 · 설비 몫입니다. 단가가 적힌 만큼만 셉니다.</Def>
             <Def term="자재 입고">그 달 발주로 들어온 자재의 매입 금액입니다. 제품이 되기 전 재고도 들어 있습니다.</Def>
