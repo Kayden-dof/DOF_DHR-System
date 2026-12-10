@@ -17,6 +17,8 @@ export interface LotOpt {
   usage_uom: string; qty_available: string;
   /** 이 로트가 투입되어 있는 진행 중 배치 (재고 증감 화면만 채운다) */
   in_batches?: string[] | null;
+  /** 기한이 지난 로트 (재고 증감 화면만 채운다 - 남은 양을 «재고 폐기» 로 적는다) */
+  expired?: boolean;
 }
 export interface WoOpt { id: string; batch_no: string; wo_no: string }
 export interface SolutionItemOpt {
@@ -79,7 +81,7 @@ export function MovementForm({ lots, orders, fix, lotless = [], receive }: {
             <option value="">선택하십시오</option>
             {lots.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.lot_no} · {l.item_name} (잔여 {num(l.qty_available)} {l.usage_uom})
+                {l.lot_no} · {l.item_name} (잔여 {num(l.qty_available)} {l.usage_uom}){l.expired ? ' · 기한 경과' : ''}
               </option>
             ))}
             {receive && lotless.length > 0 && (

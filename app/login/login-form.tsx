@@ -259,13 +259,14 @@ export default function LoginForm({ owners }: { owners: string[] }) {
       >
         <div className="overflow-hidden">
           <div className="rounded-lg border border-line bg-surface px-4 py-3 text-xs leading-relaxed text-muted">
+            {/* 시스템관리자 이름은 늘어놓지 않는다 - 로그인 전 화면이라 바깥에서도 보인다 (12-10) */}
             {owners.length > 0 ? (
               <>
-                <b className="text-ink">{owners.join(' · ')}</b> 에게 요청하십시오.
+                시스템관리자나 <b className="text-ink">{owners.join(' · ')}</b> 에게 요청하십시오.
                 초기화한 뒤에는 본인이 바로 바꾸십시오.
               </>
             ) : (
-              <>초기화할 수 있는 계정이 등록되어 있지 않습니다.</>
+              <>시스템관리자에게 요청하십시오. 초기화한 뒤에는 본인이 바로 바꾸십시오.</>
             )}
           </div>
         </div>

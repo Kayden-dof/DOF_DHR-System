@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { withActor } from '@/lib/db';
 import { redirect } from 'next/navigation';
 import { requireUser, idleLockOff } from '@/lib/session';
-import { isAdmin, isWorker } from '@/lib/roles';
+import { homePath, isAdmin, isWorker } from '@/lib/roles';
 import { BrandMark } from '@/components/brand-mark';
 import { BrandCopyright, SystemName } from '@/components/brand-mark';
 import { yearKST } from '@/lib/kst';
@@ -47,7 +47,9 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
    * 계정은 seat 가 곧 가진 역할이라 전과 같다.
    */
   const seat = user.seat;
-  if (!isWorker(seat) && !isAdmin(seat)) redirect('/no-role');
+  /* 품질책임자 · 경영열람은 현장 화면이 없다. «역할 없음» 이 아니라 그 역할의 첫 화면으로 보낸다
+     (경영열람 → 경영 현황, 품질책임자 → 생산). 역할이 정말 없을 때만 «역할 없음» (12-10) */
+  if (!isWorker(seat) && !isAdmin(seat)) redirect(homePath(seat));
 
   /* 역할이 둘 이상이면 이름 옆에 역할 바꾸기를 둔다. 관리 화면으로 가는 길도 이것이다 */
   const many = user.roles.length > 1;

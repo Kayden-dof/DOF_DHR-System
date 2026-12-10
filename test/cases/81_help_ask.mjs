@@ -135,7 +135,7 @@ export default [
 
     const ui = src('components/help-ask.tsx');
     t.ok(!ui.includes('ANTHROPIC_API_KEY') && !ui.includes('@anthropic-ai/sdk'), '화면 부품에 열쇠 · SDK 가 없다');
-    t.ok(ui.includes('바깥 AI(Anthropic)로 보냅니다'), '바깥으로 나간다는 안내가 늘 보인다');
+    t.ok(!ui.includes('바깥 AI(Anthropic)로 보냅니다'), '입력칸 밑 안내는 두지 않는다 (사용자 12-10 «이거 안내 지울것»)');
 
     const ask = src('lib/help/ask.ts');
     t.ok(ask.includes("effort: 'low'") && ask.includes("ttl: '1h'"), '짧게 생각하고 지식 덩어리는 캐시');

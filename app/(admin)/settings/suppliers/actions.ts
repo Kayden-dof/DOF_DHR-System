@@ -6,7 +6,9 @@ import { requireRole } from '@/lib/session';
 import type { FormState } from '@/lib/forms';
 import { recordPrice } from '@/lib/price';
 
-const admin = () => requireRole(['SYS_ADMIN'], '시스템관리자만 공급자를 관리할 수 있습니다');
+/* 품목 화면(설정 › 품목 전체)과 같은 문지기. 단가 · 사용기간은 거기서도 생산관리자가 적는다.
+   여기만 시스템관리자 전용으로 남아 화면은 칸을 보이고 저장은 거절했다 (12-10) */
+const admin = () => requireRole(['SYS_ADMIN', 'PROD_MGR'], '생산관리자 또는 시스템관리자만 공급자를 관리할 수 있습니다');
 
 const txt = (v: FormDataEntryValue | null) => {
   const s = String(v ?? '').trim();

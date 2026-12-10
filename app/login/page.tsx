@@ -37,7 +37,8 @@ export default async function LoginPage() {
 
   const brand = await getBrand();
 
-  // 비밀번호를 잊었을 때 누구에게 말해야 하는지. 초기화는 개발 계정만 할 수 있다.
+  // 비밀번호를 잊었을 때 누구에게 말해야 하는지. 초기화는 시스템관리자나 개발 계정이 한다 (0098).
+  // 이름은 개발 계정만 보인다 - 화면 문장이 «시스템관리자나 …» 로 나머지를 말한다.
   let owners: string[] = [];
   try {
     owners = await withActor(null, (db) =>

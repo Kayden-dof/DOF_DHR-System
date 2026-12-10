@@ -99,7 +99,8 @@ export default function UserRowView(
         <NamePanel u={u} />
         <div className="mt-5 grid gap-5 lg:grid-cols-3">
           <RolePanel u={u} isMe={isMe} sysAdmin={meIsSysAdmin} />
-          <PinPanel u={u} isMe={isMe} canReset={meIsDeveloper} />
+          {/* 서버 · DB 와 같은 조건 - 시스템관리자나 개발 계정 (0098). 화면만 개발 계정으로 남아 있었다 (12-10) */}
+          <PinPanel u={u} isMe={isMe} canReset={meIsDeveloper || meIsSysAdmin} />
           <FlagPanel u={u} isMe={isMe} sysAdmin={meIsSysAdmin} />
         </div>
       </Dialog>
@@ -250,7 +251,7 @@ function PinPanel({ u, isMe, canReset }: { u: UserRow; isMe: boolean; canReset: 
     return (
       <Panel title="비밀번호 초기화">
         <p className="text-xs leading-relaxed text-muted">
-          다른 사람의 비밀번호는 <b className="text-ink">개발 계정</b>만 초기화할 수 있습니다.
+          다른 사람의 비밀번호는 <b className="text-ink">시스템관리자</b>나 <b className="text-ink">개발 계정</b>만 초기화할 수 있습니다.
           초기화한 뒤에는 본인이 바로 바꾸게 하십시오.
         </p>
       </Panel>

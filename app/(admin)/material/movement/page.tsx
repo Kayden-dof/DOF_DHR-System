@@ -39,7 +39,7 @@ export default async function MovementPage() {
   const d = await withActor(user.id, async (db) => ({
     lots: await db.rows<LotOpt>(
       `select ml.id, ml.lot_no, i.code as item_code, i.name as item_name,
-              i.usage_uom, ml.qty_available,
+              i.usage_uom, ml.qty_available, ml.status = 'EXPIRED' as expired,
               /* 이 로트가 투입되어 있는 진행 중 배치 - «반납» 을 고르면 기록 화면으로 안내한다 (0192) */
               (select array_agg(distinct wo.batch_no order by wo.batch_no)
                  from v_issue_net n
@@ -48,7 +48,10 @@ export default async function MovementPage() {
                 where n.material_lot_id = ml.id and n.net_qty > 0
                   and wo.status in ('ISSUED','IN_PROCESS','CUT')) as in_batches
          from material_lot ml join item i on i.id = ml.item_id
-        where ml.status in ('AVAILABLE','CONSUMED') and not ml.is_research   -- 연구용 시약 로트는 자재 › 재고 «연구용 로트» 에만 (0198)
+        where (ml.status in ('AVAILABLE','CONSUMED')
+               /* 기한이 지나 남은 양 - «재고 폐기» 를 적을 자리 (12-10, 목록에 없어 폐기를 못 적었다) */
+               or (ml.status = 'EXPIRED' and ml.qty_available > 0))
+          and not ml.is_research   -- 연구용 시약 로트는 자재 › 재고 «연구용 로트» 에만 (0198)
         order by i.code, ml.lot_no`),
     /* 원액 제조에서 고를 수 있는 품목. 유형이 원액인 것만 (T2 가 다른 품목의 제조일을 거부한다) */
     solutions: await db.rows<SolutionItemOpt>(

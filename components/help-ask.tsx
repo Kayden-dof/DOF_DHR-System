@@ -14,9 +14,9 @@ import { usePathname } from 'next/navigation';
    거른 까닭은 답 자리에 흐린 글로 적는다. 같은 질문은 저장된 답을 바로 보여 준다
    (app/api/help/route.ts). 그 둘에는 바깥 AI 값이 들지 않는다.
 
-   ── 바깥으로 나간다는 것을 늘 보이게 ────────────────────────────────────
-   질문 글은 바깥 AI(Anthropic)로 간다. 그 사실은 (i) 에 숨기지 않고 입력칸 밑에
-   늘 적어 둔다 - 되돌릴 수 없는 자리의 안내다.
+   ── 입력칸 밑 안내는 두지 않는다 ────────────────────────────────────────
+   질문 글은 바깥 AI(Anthropic)로 간다. 처음엔 그 사실을 입력칸 밑에 늘 적었는데
+   사용자가 지우라고 했다 (2026-12-10 «이거 안내 지울것»). 다시 넣지 않는다.
 
    ── 창을 닫아도 대화는 남는다 ────────────────────────────────────────────
    이 부품은 화면 틀(layout)에 있어 화면을 옮겨도 사라지지 않는다. 앞서 나눈 말
@@ -167,9 +167,6 @@ export default function HelpAsk({ className = 'btn-ghost inline-flex items-cente
                 />
                 <button type="submit" disabled={busy || !q.trim()} className="btn-primary shrink-0">묻기</button>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-faint">
-                질문은 바깥 AI(Anthropic)로 보냅니다. 제조번호 · 사람 이름 같은 기록은 적지 마십시오.
-              </p>
             </form>
           </section>
         </div>,

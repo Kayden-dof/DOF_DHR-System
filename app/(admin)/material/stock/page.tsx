@@ -6,7 +6,7 @@ import { PageShell, FilterBar } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
 import { fmtDate, num } from '@/lib/fmt';
-import { ITEM_TYPES } from '@/lib/forms';
+import { ITEM_TYPES, PL_STATUS_LABEL } from '@/lib/forms';
 import { Panel, Empty, Tag } from '@/components/ui';
 import StockTools from './stock-tools';
 import MinStockCell from './min-stock-cell';
@@ -284,7 +284,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                     </td>
                     <td className="td">
                       <Tag tone={f.status === 'RELEASE_APPROVED' ? 'ok' : 'quiet'}>
-                        {f.status}
+                        {PL_STATUS_LABEL[f.status] ?? f.status}
                       </Tag>
                     </td>
                   </tr>

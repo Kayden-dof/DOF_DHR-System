@@ -250,6 +250,9 @@ export function dbMessage(e: unknown): string {
     return '참조하는 대상이 존재하지 않습니다';
   }
   if (code === '23514') {
+    /* 트리거가 검사 위반 갈래로 낸 사양 문장(제약 이름 없음, «S02: …»)은 그대로 보인다.
+       표의 검사가 막던 자리를 트리거로 옮긴 곳이다 (0144 · 0198 성적서 없는 입고) */
+    if (!err.constraint && err.message && /^S\d{2}:/.test(err.message)) return err.message;
     return CONSTRAINT_LABEL[err.constraint ?? ''] ?? '허용 범위를 벗어난 값입니다';
   }
   if (code === '22P02') {
