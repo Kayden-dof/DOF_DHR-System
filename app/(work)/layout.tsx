@@ -10,6 +10,8 @@ import Watermark from '@/components/watermark';
 import { stamp } from '@/lib/watermark';
 import BackFab from '@/components/back-fab';
 import HelpAsk from '@/components/help-ask';
+import { helpLinkPaths } from '@/lib/help/links';
+import { ACCESS_ROWS, canOpen } from '@/lib/access';
 import DemoBanner from '@/components/demo-banner';
 import { logout } from './actions';
 import IdleLock from '@/components/idle-lock';
@@ -50,6 +52,9 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
   /* 품질책임자 · 경영열람은 현장 화면이 없다. «역할 없음» 이 아니라 그 역할의 첫 화면으로 보낸다
      (경영열람 → 경영 현황, 품질책임자 → 생산). 역할이 정말 없을 때만 «역할 없음» (12-10) */
   if (!isWorker(seat) && !isAdmin(seat)) redirect(homePath(seat));
+
+  /* 질문창 답 속 화면 링크 - 이 사람이 여는 주소만 누르게 한다 (lib/help/links.ts · 2026-12-10) */
+  const helpLinks = helpLinkPaths(ACCESS_ROWS.map((r) => r.path), (p) => canOpen(p, seat, user.screens));
 
   /* 역할이 둘 이상이면 이름 옆에 역할 바꾸기를 둔다. 관리 화면으로 가는 길도 이것이다 */
   const many = user.roles.length > 1;
@@ -105,7 +110,7 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
             )}
             {/* 비밀번호 · 잠금 시간 (사용자 2026-11-25 «내 계정 설정은 어디있어..?») */}
             {/* 사용안내 질문창 (사용자 2026-12-10 «현장 작업자랑 관리자 둘 다») */}
-            <HelpAsk />
+            <HelpAsk links={helpLinks} />
             <Link href="/work/me" className="btn-ghost">
               내 설정
             </Link>

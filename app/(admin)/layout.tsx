@@ -12,6 +12,7 @@ import BackFab from '@/components/back-fab';
 import DemoBanner from '@/components/demo-banner';
 import FindUnit from '@/components/find-unit';
 import HelpAsk from '@/components/help-ask';
+import { helpLinkPaths } from '@/lib/help/links';
 import { BrandMark, BrandMonogram, BrandCopyright, SystemName } from '@/components/brand-mark';
 import { yearKST } from '@/lib/kst';
 import IdleLock from '@/components/idle-lock';
@@ -198,6 +199,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     return [first.href === n.href ? n : { ...n, go: first.href }];
   });
 
+  /* 질문창 답 속 화면 링크 - 이 사람이 여는 주소만 누르게 한다 (lib/help/links.ts · 2026-12-10) */
+  const helpLinks = helpLinkPaths(ACCESS_ROWS.map((r) => r.path), (p) => canOpen(p, seat, user.screens));
+
   /* 하위 차림표에서 뺄 탭. 권한 매트릭스의 주소 가운데 이 사람이 못 여는 것 (./nav.tsx) */
   const closedTabs = ACCESS_ROWS.map((r) => r.path).filter((p) => !canOpen(p, seat, user.screens));
 
@@ -303,7 +307,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         bar={<>
           <FindUnit />
           {/* 사용안내 질문창 (사용자 2026-12-10). 열람자 · 품질책임자도 쓴다 */}
-          <HelpAsk />
+          <HelpAsk links={helpLinks} />
           {toField}
           {switchRole('qd-text-action')}
           {alert}
@@ -321,7 +325,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <div className="hidden items-center justify-end gap-3 px-10 pt-5 lg:flex">
           <Clock withDate className="text-xs text-faint" />
           <FindUnit />
-          <HelpAsk />
+          <HelpAsk links={helpLinks} />
           {toField}
           {alert}
         </div>

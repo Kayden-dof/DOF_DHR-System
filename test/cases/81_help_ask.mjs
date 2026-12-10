@@ -11,7 +11,8 @@
 import { readFileSync } from 'node:fs';
 import { gateQuestion, normQ } from '../../lib/help/gate.ts';
 import { HELP_VOCAB } from '../../lib/help/vocab.ts';
-import { hasEntry, menuOf, pickEntries, GUIDE_TEXT, BASE_TEXT } from '../../lib/help/guide.ts';
+import { hasEntry, menuOf, pickEntries, GUIDE_TEXT, BASE_TEXT, ENTRIES } from '../../lib/help/guide.ts';
+import { splitLinks, helpLinkPaths, LINK_GATES } from '../../lib/help/links.ts';
 
 const src = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
 
@@ -143,6 +144,46 @@ export default [
 
     t.ok(src('app/(admin)/layout.tsx').includes('<HelpAsk'), '관리 화면 (경영열람 · 품질책임자 포함)');
     t.ok(src('app/(work)/layout.tsx').includes('<HelpAsk'), '현장 화면');
+  },
+},
+
+
+{
+  id: 'HA-06', expect: '확인',
+  name: '답 속 화면 링크 - 여는 주소만 누르는 링크, 못 여는 주소는 이름만, 받는 중엔 덜 쓴 링크를 숨김 (사용자 12-10)',
+  async run(t) {
+    const open = new Set(['/shipping/requests', '/']);
+    t.eq(splitLinks('먼저 [출하 › 요청](/shipping/requests) 에서 적습니다.', open),
+         ['먼저 ', { label: '출하 › 요청', href: '/shipping/requests' }, ' 에서 적습니다.'], '여는 주소는 링크');
+    t.eq(splitLinks('[경영 › 원가](/board/cost) 는 못 엽니다.', open), ['경영 › 원가 는 못 엽니다.'], '못 여는 주소는 이름만');
+    t.eq(splitLinks('[현황](/) 으로', open), [{ label: '현황', href: '/' }, ' 으로'], '맨 앞 화면');
+    t.eq(splitLinks('[작업 지시](/production/[id])', open), ['[작업 지시](/production/[id])'], '자리표 주소는 링크가 아니다');
+    t.eq(splitLinks('가는 곳: [출하 › 요', open, true), ['가는 곳: '], '받는 중 덜 쓴 이름은 숨김');
+    t.eq(splitLinks('가는 곳: [출하 › 요청](/ship', open, true), ['가는 곳: '], '받는 중 덜 쓴 주소는 숨김');
+    t.eq(splitLinks('가는 곳: [출하 › 요', open, false), ['가는 곳: [출하 › 요'], '다 받은 뒤에는 그대로');
+
+    /* 안내 지식의 고정 주소는 모두 링크가 될 수 있다 - 권한 표 주소이거나 따를 문이 정해진 주소 */
+    const rows = [...src('lib/access.ts').matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]);
+    const linkable = new Set([...rows, ...Object.keys(LINK_GATES)]);
+    t.eq(Object.values(LINK_GATES).filter((g) => g !== '/me' && !rows.includes(g)), [], '따르는 문은 권한 표 주소');
+    const fixed = ENTRIES.map((e) => e.path).filter((p) => p.startsWith('/') && !p.includes('[') && p !== '/no-access');
+    t.eq(fixed.filter((p) => !linkable.has(p)), [], '링크가 될 수 없는 지식 주소');
+
+    const all = helpLinkPaths(['/', '/work'], () => true);
+    t.ok(all.includes('/me') && all.includes('/work/me') && all.includes('/settings/dmr/timeline'), '모두 여는 사람');
+    const noWork = helpLinkPaths(['/', '/work'], (p) => p !== '/work' && p !== '/settings/dmr');
+    t.ok(noWork.includes('/me') && !noWork.includes('/work/me'), '현장을 못 여는 사람에게 현장 내 설정 링크는 없다');
+    t.ok(!noWork.includes('/settings/dmr/timeline'), '제품표준서를 못 여는 사람에게 시간표 링크는 없다');
+
+    const ask = src('lib/help/ask.ts');
+    t.ok(ask.includes('[출하 › 요청](/shipping/requests) 꼴로 적는다'), '답하는 규칙에 링크 꼴');
+    t.eq(menuOf('/shipping/requests'), '출하 › 요청', '규칙의 예가 실제 화면');
+    for (const f of ['app/(admin)/layout.tsx', 'app/(work)/layout.tsx']) {
+      const l = src(f);
+      t.ok(l.includes('helpLinkPaths(ACCESS_ROWS.map((r) => r.path), (p) => canOpen(p, seat, user.screens))'), `${f} 가 여는 주소를 셈한다`);
+      t.eq((l.match(/<HelpAsk(?![^>]*links=\{helpLinks\})/g) ?? []).length, 0, `${f} 의 질문 단추가 모두 링크 목록을 받는다`);
+    }
+    t.ok(src('components/help-ask.tsx').includes('splitLinks(t.a, openPaths, t.busy)'), '질문창이 답을 링크로 나눠 그린다');
   },
 },
 

@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { splitLinks } from '@/lib/help/links';
 
 /* ---------------------------------------------------------------------------
    사용안내 질문창 (사용자 2026-12-10 «현장 작업자랑 관리자 둘 다 · 경영에서도»)
@@ -18,6 +20,11 @@ import { usePathname } from 'next/navigation';
    질문 글은 바깥 AI(Anthropic)로 간다. 처음엔 그 사실을 입력칸 밑에 늘 적었는데
    사용자가 지우라고 했다 (2026-12-10 «이거 안내 지울것»). 다시 넣지 않는다.
 
+   ── 답 속 화면 링크 ──────────────────────────────────────────────────────
+   답이 [출하 › 요청](/shipping/requests) 꼴로 적은 화면은 누르면 그 화면으로 가고
+   창이 닫힌다. links 는 화면 틀이 넘기는 «이 사람이 지금 열 수 있는 주소» 다 -
+   거기 없는 주소는 이름만 보인다 (lib/help/links.ts · 사용자 2026-12-10).
+
    ── 창을 닫아도 대화는 남는다 ────────────────────────────────────────────
    이 부품은 화면 틀(layout)에 있어 화면을 옮겨도 사라지지 않는다. 앞서 나눈 말
    두 번까지를 다음 질문에 붙여 «그럼 취소는요?» 같은 이어 묻기가 된다.
@@ -32,8 +39,11 @@ interface Turn { q: string; a: string; kind: Kind; busy?: boolean }
 
 const STARTERS = ['이 화면에서는 무엇을 하나요?', '이 화면에서 자주 막히는 곳은 어디인가요?'];
 
-export default function HelpAsk({ className = 'btn-ghost inline-flex items-center gap-2', label = '질문' }: { className?: string; label?: string }) {
+export default function HelpAsk({ className = 'btn-ghost inline-flex items-center gap-2', label = '질문', links = [] }: {
+  className?: string; label?: string; links?: string[];
+}) {
   const [open, setOpen] = useState(false);
+  const openPaths = useMemo(() => new Set(links), [links]);
   const [q, setQ] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -140,7 +150,14 @@ export default function HelpAsk({ className = 'btn-ghost inline-flex items-cente
                     <li key={i} className="space-y-2">
                       <p className="ml-8 rounded-lg bg-canvas px-3 py-2 text-sm text-ink whitespace-pre-wrap">{t.q}</p>
                       <div className={`text-sm leading-relaxed whitespace-pre-wrap ${t.kind === 'note' ? 'text-muted' : 'text-ink'}`}>
-                        {t.a || (t.busy ? <span className="text-faint">답을 쓰는 중입니다…</span> : null)}
+                        {t.a
+                          ? splitLinks(t.a, openPaths, t.busy).map((p, j) => typeof p === 'string' ? p : (
+                              <Link key={j} href={p.href} onClick={() => setOpen(false)}
+                                    className="font-semibold text-brand underline underline-offset-2">
+                                {p.label}
+                              </Link>
+                            ))
+                          : (t.busy ? <span className="text-faint">답을 쓰는 중입니다…</span> : null)}
                       </div>
                       {t.kind === 'cached' && <p className="text-xs text-faint">앞서 같은 질문에 드린 답입니다.</p>}
                     </li>
