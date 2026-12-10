@@ -80,7 +80,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Sea
 
   return (
     <PageShell
-      section="생산"
+      section="출하"
       title="요청"
       lede={<>
         F705 작업요청서를 배치보다 먼저 적습니다. 요청에서 연구용 · 정식 배치를 내고, 만든 샘플을 넘긴 것을 인계로 남깁니다.

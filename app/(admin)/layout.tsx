@@ -11,6 +11,7 @@ import { stamp } from '@/lib/watermark';
 import BackFab from '@/components/back-fab';
 import DemoBanner from '@/components/demo-banner';
 import FindUnit from '@/components/find-unit';
+import HelpAsk from '@/components/help-ask';
 import { BrandMark, BrandMonogram, BrandCopyright, SystemName } from '@/components/brand-mark';
 import { yearKST } from '@/lib/kst';
 import IdleLock from '@/components/idle-lock';
@@ -301,6 +302,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
          */
         bar={<>
           <FindUnit />
+          {/* 사용안내 질문창 (사용자 2026-12-10). 열람자 · 품질책임자도 쓴다 */}
+          <HelpAsk />
           {toField}
           {switchRole('qd-text-action')}
           {alert}
@@ -318,6 +321,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <div className="hidden items-center justify-end gap-3 px-10 pt-5 lg:flex">
           <Clock withDate className="text-xs text-faint" />
           <FindUnit />
+          <HelpAsk />
           {toField}
           {alert}
         </div>

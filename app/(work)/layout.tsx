@@ -9,6 +9,7 @@ import { yearKST } from '@/lib/kst';
 import Watermark from '@/components/watermark';
 import { stamp } from '@/lib/watermark';
 import BackFab from '@/components/back-fab';
+import HelpAsk from '@/components/help-ask';
 import DemoBanner from '@/components/demo-banner';
 import { logout } from './actions';
 import IdleLock from '@/components/idle-lock';
@@ -101,6 +102,8 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
               </Link>
             )}
             {/* 비밀번호 · 잠금 시간 (사용자 2026-11-25 «내 계정 설정은 어디있어..?») */}
+            {/* 사용안내 질문창 (사용자 2026-12-10 «현장 작업자랑 관리자 둘 다») */}
+            <HelpAsk />
             <Link href="/work/me" className="btn-ghost">
               내 설정
             </Link>
