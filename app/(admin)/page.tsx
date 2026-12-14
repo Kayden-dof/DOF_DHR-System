@@ -226,7 +226,7 @@ export default async function Dashboard() {
     recent: await db.rows<AuditEntry>(
       `select id::text as id, table_name, record_id::text as record_id, action,
               acted_at, reason, actor_name, old_value, new_value, label
-         from v_audit_entry order by id desc limit 20`),
+         from v_audit_entry order by v_audit_entry.id desc /* 번호로 - id::text 별칭이면 글자 순이 된다 (감사 C-09) */ limit 20`),
   }));
   /* 감사추적 화면과 같이 번호를 이름으로 푼다 (lib/audit-refs.ts) */
   const recent = await withRefs(user, d.recent);

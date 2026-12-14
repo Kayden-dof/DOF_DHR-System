@@ -100,7 +100,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
         where ($1::text is null or table_name = $1)
           and ($2::text is null or action = $2)
           and ($3::uuid is null or actor_id = $3)
-        order by id desc
+        order by v_audit_entry.id desc   /* 번호로. 별칭 id(글자)로 정렬하면 999 가 1000 보다 앞선다 (감사 C-09) */
         limit $4 offset $5`,
       [table, action, actor, PER_PAGE, (page - 1) * PER_PAGE],
     ),
