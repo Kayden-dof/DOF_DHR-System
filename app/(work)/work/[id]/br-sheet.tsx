@@ -34,6 +34,7 @@ import { fmtDate, num } from '@/lib/fmt';
 import { isNoExpiry } from '@/lib/equipment-check';
 import { loadBrSheet, saveBrEntry, setRecordEquipment, issueFromSheet, issueAsWritten } from '../actions';
 import { ChangeNote } from '@/components/change-note';
+import { InfoTip } from '@/components/info-tip';
 import { guard, NET_FAIL, OfflineBanner, RetryContext, SaveBadge, SaveError, useFadeSaved, type SaveState } from './save-guard';
 
 const PX = 4 / 3; // 1pt = 4/3 px
@@ -130,7 +131,8 @@ export function formEmpty(f: BrFormTab) { return f.inUse ? Math.max(0, f.total -
 --------------------------------------------------------------------------- */
 /**
  * 저장 · 불러오기를 바꿔 끼운다 (0145). 원액 로트의 PBS 제조기록서는 공정 기록이 아니라
- * 원액 로트에 적는다 - 화면은 같고 가는 곳만 다르다. 기기번호 칸은 공정 기록의 설비라 쓰지 않는다.
+ * 원액 로트에 적는다 - 화면은 같고 가는 곳만 다르다. 기기번호 칸은 공정 기록이 없으니 고른 설비 코드를
+ * 그 칸의 값으로 적는다 (2026-12-15). 관리자 정정 화면(공정 기록)의 기기번호 칸은 여기서 고치지 않는다.
  */
 /**
  * 시각 칸에 쓴 설비 (0179 · 사용자 2026-11-27 «시간을 기입할때 … 해당 공정에 사용되는 장비 리스트를 같이 띄우고
@@ -297,11 +299,25 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
    */
   const byCode = (code: string) => ctx.allEquipment.find((e) => e.code === code)
     ?? ctx.linked.find((e) => e.code === code);
+  /*
+   * 원액 로트의 기록서는 공정 기록이 없다 - 기기번호 칸은 인쇄된 설비 코드를 그 칸에 적는다
+   * (사용자 2026-12-15 «20X PBS 제조기록서 기기번호 노란칸 클릭이 안돼»). 전에는 누름을 버렸다.
+   */
+  const solEquip = !!api && !!sheet.solutionLot;
+  const saveCodes = (c: FormCell, codes: string[], keepOpen: boolean) => {
+    const id = c.id!;
+    const v = (c.o ?? []).filter((x) => codes.includes(x)).join(' · ');
+    run(async () => take(await putEntry(id, v), keepOpen));
+  };
   const oneTap = (c: FormCell) =>
     (c.k === 'choice' && (c.o?.length ?? 0) === 1 && !optionBlank(c.o![0]) && !c.pre)
-    || (c.k === 'equip' && (c.o?.length ?? 0) === 1 && !!byCode(c.o![0]));
+    || (c.k === 'equip' && (c.o?.length ?? 0) === 1 && (solEquip || !!byCode(c.o![0])));
   const toggle = (c: FormCell) => {
     setCell(null);
+    if (c.k === 'equip' && solEquip) {
+      saveCodes(c, c.v ? [] : [c.o![0]], false);
+      return;
+    }
     if (c.k === 'equip') {
       const id = byCode(c.o![0])!.id;
       const cur = sheet.equipRefs;
@@ -338,6 +354,24 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
   const elsewhere = Math.max(0, emptyOf(sheet) - here);
   const live = cell ? find(cell.id!) ?? cell : null;
 
+  /*
+   * 적는 법 안내. 현장 패드(app/(work))에서는 양식 위에 늘 보이고, 관리 화면(원액 로트 · 기록 정정 -
+   * api 를 주는 쪽)에서는 머리의 (i) 안에 둔다 (50473ab «화면 설명 줄글을 (i) 로» · 사용자 2026-12-15
+   * «이부분 설명은 인포메이션 마크 안을 숨기기로 하지않았나?»).
+   */
+  const howTo = (
+    <>
+      노란 칸을 누르면 아래에 적는 칸이 나옵니다. 점선 칸은 해당할 때만 적습니다. □ 확인 칸은 누르면 바로
+      체크되고, 다시 누르면 지워집니다.{' '}
+      {solEquip ? '기기번호 칸은 누르면 그 설비 번호가 적히고, 다시 누르면 지워집니다.'
+        : api ? '기기번호 칸은 여기서 고치지 않습니다.'
+        : '기기번호 칸은 쓴 설비를 고릅니다.'}{' '}
+      {sheet.appendix ? '부여로트번호 칸은 로트 번호를 적고 재고에서 빼지 않습니다.'
+        : '부여로트번호 칸은 자재 로트와 양을 고릅니다.'}{' '}
+      적은 값은 파란 글씨로 바로 저장됩니다. 작업(검사)자 · 일자 칸도 눌러 고칠 수 있습니다.
+    </>
+  );
+
   return (
     <RetryContext.Provider value={{ retry, busy: saving || !!busy }}>
     <div className="fixed inset-0 z-50 flex flex-col bg-canvas">
@@ -363,6 +397,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
                 from: c.from, to: c.to, by: c.by, at: c.at, why: c.why,
               }))} /></>
             )}
+            {!ro && api && <>{' '}<InfoTip label="제조기록서 적는 법" className="align-middle">{howTo}</InfoTip></>}
           </p>
         </div>
         {!ro && <SaveBadge state={saveState} />}
@@ -464,14 +499,8 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
             ) : sheet.locked ? '일차가 마감되어 고칠 수 없습니다.' : '여기서는 볼 수만 있습니다.'}{' '}
             파란 글씨가 적은 값입니다.
           </p>
-        ) : (
-          <p className="mb-2 px-1 text-sm text-muted">
-            노란 칸을 누르면 아래에 적는 칸이 나옵니다. 점선 칸은 해당할 때만 적습니다. □ 확인 칸은 누르면 바로
-            체크되고, 다시 누르면 지워집니다. 기기번호 칸은 설비를,{' '}
-            {sheet.appendix ? '부여로트번호 칸은 로트 번호를 적고 재고에서 빼지 않습니다.'
-              : '부여로트번호 칸은 자재 로트와 양을 고릅니다.'}{' '}
-            적은 값은 파란 글씨로 바로 저장됩니다. 작업(검사)자 · 일자 칸도 눌러 고칠 수 있습니다.
-          </p>
+        ) : !api && (
+          <p className="mb-2 px-1 text-sm text-muted">{howTo}</p>
         )}
         {sheet.appendix && !ro && !api && (
           <p className="mb-2 px-1 text-sm text-muted">
@@ -490,7 +519,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
                           /* 보기만인 양식에서도 시각 칸의 설비는 고친다 - 종이에 찍지 않는 값이다 (0179) */
                           if (timeCell(c) && c.v) { setErr(null); setCell(c); }
                         } : undefined) : (c) => {
-                          if (api && c.k === 'equip') return;
+                          if (api && c.k === 'equip' && !solEquip) return;
                           setErr(null);
                           setEnding(false);
                           if (oneTap(c)) toggle(c); else setCell(c);
@@ -509,6 +538,9 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
       {live && !ro && (live.sg ? (
         <SignEditor key={live.id} cell={live} sheet={sheet} busy={saving || busy} error={err}
                     onSave={save} onCancel={() => setCell(null)} />
+      ) : live.k === 'equip' && solEquip ? (
+        <CodePicker key={live.id} cell={live} busy={saving || busy} error={err}
+                    onSave={(codes) => saveCodes(live, codes, true)} onClose={() => setCell(null)} />
       ) : live.k === 'equip' ? (
         <EquipPicker key={live.id} cell={live} refs={sheet.equipRefs} ctx={ctx}
                      busy={saving || busy} error={err}
@@ -663,6 +695,35 @@ function EquipPicker({ cell, refs, ctx, busy, error, onSave, onClose }: {
         </p>
       )}
 
+      <SaveError error={error} />
+      <button type="button" onClick={onClose} className="btn-ghost mt-4 w-full">닫기</button>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+   원액 로트 기록서의 기기번호 칸 - 인쇄된 설비 코드 가운데 쓴 것을 고른다 (여럿)
+--------------------------------------------------------------------------- */
+function CodePicker({ cell, busy, error, onSave, onClose }: {
+  cell: FormCell; busy: boolean; error: string | null;
+  onSave: (codes: string[]) => void; onClose: () => void;
+}) {
+  const picked = (cell.v ?? '').split(/\s*·\s*/).filter(Boolean);
+  const flip = (code: string) => onSave(picked.includes(code) ? picked.filter((x) => x !== code) : [...picked, code]);
+  return (
+    <section className="max-h-[60vh] overflow-auto border-t-2 border-brand bg-surface px-4 py-4 shadow-lg">
+      <p className="text-sm text-muted">기기번호 · 누르면 넣고, 다시 누르면 뺍니다 (여럿 고를 수 있음)</p>
+      <p className="text-base font-semibold text-ink">{cell.lb ?? '사용설비'}</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {(cell.o ?? []).map((code) => {
+          const on = picked.includes(code);
+          return (
+            <button key={code} type="button" disabled={busy} onClick={() => flip(code)} data-on={on} className="tile">
+              <span className="font-mono text-base font-semibold">{on ? '■' : '□'} {code}</span>
+            </button>
+          );
+        })}
+      </div>
       <SaveError error={error} />
       <button type="button" onClick={onClose} className="btn-ghost mt-4 w-full">닫기</button>
     </section>

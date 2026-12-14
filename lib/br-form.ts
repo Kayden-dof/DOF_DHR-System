@@ -698,7 +698,13 @@ export function fillForm(form: BrForm, given: FillData): {
            */
           const codes = t0.match(/[A-Z]{1,3}-\d{2,4}[A-Z]?/g) ?? [];
           if (no && codes.length) {
-            const used = [d.equipment, ...(d.extraEquipment ?? [])].filter(Boolean) as string[];
+            /*
+             * 원액 로트의 PBS 기록서(별첨이 원액을 따를 때 포함)는 공정 기록이 없다 - 고른 설비 코드를
+             * 그 칸에 적은 값으로 읽는다 (사용자 2026-12-15 «기기번호 노란칸 클릭이 안돼»).
+             */
+            const used = d.solution
+              ? (entries[`p${pi}t${ti}r${ri}c${no.c}`]?.value ?? '').split(/\s*·\s*/).filter(Boolean)
+              : [d.equipment, ...(d.extraEquipment ?? [])].filter(Boolean) as string[];
             const hit = codes.filter((c) => used.includes(c));
             if (t0.includes('□')) {
               /* 기기번호는 영문 · 숫자 · 붙임표뿐이라 (위 match) 정규식에 그대로 넣는다 */
