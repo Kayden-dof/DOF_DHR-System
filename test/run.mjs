@@ -2,7 +2,8 @@
 // run.mjs - 적격성 시험(OQ) 실행기
 //
 //   node test/run.mjs                     PGlite(메모리)에 마이그레이션을 올려 실행
-//   DATABASE_URL=postgres://... node test/run.mjs   실제 서버에 대고 실행
+//   DATABASE_URL=postgres://... node test/run.mjs   이 컴퓨터(localhost)의 실제 서버에 대고 실행
+//   OQ_REMOTE=<호스트> DATABASE_URL=... node test/run.mjs   그 밖의 서버 (정본 OQ, remote-guard.mjs)
 //
 // 출력이 그대로 OQ 각본이 되도록 규칙 번호와 기대 결과를 함께 찍는다 (§8.1).
 // 실운영 DB를 가리키지 말 것. 시험 데이터가 그대로 남는다.
@@ -12,6 +13,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeCtx, pad } from './harness.mjs';
+import { guardRemote } from './remote-guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -97,6 +99,7 @@ const SECTIONS = {
   '81_help_ask.mjs':     '[2026-12-10] 사용안내 질문창 - 바깥 AI 앞에서 거르기 · 지식이 모든 화면을 덮음 · 기록 표는 적고 읽기만 (0214)',
   '82_screen_fixes_1210.mjs': '[2026-12-10] 화면 여섯 곳 - S02 입고 문장 · 완제품 상태 한글 · 기한 지난 로트 폐기 · 공급자 문지기 · 현장 주소 역할 · 비밀번호 초기화 칸',
   '83_help_numbers.mjs': '[2026-12-10] 질문창 숫자 질문 - DB 가 먼저 세어 답하고 «원하는 답이 아닙니다» 면 AI 로 (0215)',
+  '84_remote_guard.mjs': '[2026-12-15] 시험 실행기 문 - 이 컴퓨터 밖의 DB 는 OQ_REMOTE 에 같은 호스트가 있을 때만 연다 (전수 감사 C-10)',
   '40_sales_order.mjs':  '[0159] 수주 장부 · 출고는 주문 줄로 · 형명 일괄 검토',
   // 감사추적을 실제로 비우므로 08 바로 앞이다.
   '16_open_delete.mjs': '[0122]  감사추적 비우기 · 쓰지 않은 계정 지우기',
@@ -108,6 +111,7 @@ const SECTIONS = {
 async function openDb() {
   const url = process.env.DATABASE_URL;
   if (url) {
+    guardRemote(url, 'test/run.mjs');
     const { default: pg } = await import('pg');
     const client = new pg.Client({ connectionString: url });
     await client.connect();

@@ -13,6 +13,7 @@
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { guardRemote } from './remote-guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const URL_ = process.env.DATABASE_URL;
@@ -27,6 +28,7 @@ if (!URL_) {
     '재현할 수 없다. 이 시험을 PGlite로 돌리면 통과해도 아무것도 증명하지 못한다.');
   process.exit(2);
 }
+guardRemote(URL_, 'test/concurrency.mjs');
 
 const out = [];
 const say = (l = '') => { out.push(l); console.log(l); };

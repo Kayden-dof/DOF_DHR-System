@@ -26,6 +26,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeCtx, pad } from './harness.mjs';
+import { guardRemote } from './remote-guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const URL_ = process.env.DATABASE_URL;
@@ -37,6 +38,7 @@ if (!URL_) {
     '운영이나 개발용 DB 를 가리키지 말 것.');
   process.exit(2);
 }
+guardRemote(URL_, 'test/mutation.mjs');
 
 /* ---------------------------------------------------------------------------
    무엇을 없애고, 그때 어느 시험이 실패해야 하는가
