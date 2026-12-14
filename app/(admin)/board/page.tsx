@@ -143,6 +143,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
          left join dmr_operation o on o.id = n.operation_id
         where pl.manufactured_on >= (timezone('Asia/Seoul', now()))::date - 40
           and not pl_is_research(pl.id)   -- 0197
+          and n.cancelled_at is null      -- 취소한 기록은 뺀다 (0218)
         order by pl.manufactured_on desc, pl.lot_no`),
     wipNc: await db.rows<{
       batch_no: string; op_name: string; outcome: string;

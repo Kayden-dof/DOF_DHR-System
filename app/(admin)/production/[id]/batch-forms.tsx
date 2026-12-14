@@ -13,7 +13,7 @@ import { Dialog, useDialog } from '@/components/dialog';
 import {
   cutLot, setLotStatus, deleteLot, cancelWorkOrder, finishWorkOrder, retrievePrint, setWorkOrderNo, forceCorrectReason,
   setBatchNo, setIssuedAt, forceCorrectTimes, setEndOperation,
-  recordNonconformity, recordWipNonconformity, endRecordForWorker,
+  recordNonconformity, recordWipNonconformity, endRecordForWorker, cancelNonconformity,
 } from '../actions';
 import { fixRecord } from '@/app/(work)/work/actions';
 import { num, chem } from '@/lib/fmt';
@@ -270,10 +270,16 @@ export function LotStatusForm({ lot, woId }: { lot: LotRow; woId: string }) {
 
   const [state, action, pending] = useActionState<FormState, FormData>(setLotStatus, {});
   const { open, setOpen } = useDialog(state);
+  /* 상태를 바꾸면 사유를 받는다 (전수 감사 F-02) */
+  const [status, setStatus] = useState(lot.status);
+  const [why, setWhy] = useState('');
+  const changed = status !== lot.status;
+  /* 출고한 로트는 상태를 바꾸지 않는다 - 지금 상태만 낸다 (F-02) */
+  const shipped = lot.status === 'SHIPPED';
 
   return (
     <>
-      <button onClick={() => setOpen(true)} className="qd-text-action">수정</button>
+      <button onClick={() => { setStatus(lot.status); setWhy(''); setOpen(true); }} className="qd-text-action">수정</button>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
@@ -293,29 +299,37 @@ export function LotStatusForm({ lot, woId }: { lot: LotRow; woId: string }) {
             */}
           <div className="has-tip">
             <label className="label" htmlFor={`${uid}-status`}>상태</label>
-            <select id={`${uid}-status`} name="status" defaultValue={lot.status} className="input">
+            <select id={`${uid}-status`} name="status" value={status} onChange={(e) => setStatus(e.target.value)}
+                    className="input">
               {/*
                 * 재단 · 포장 · 폐기 사이에서만 오간다 (0202 · 감사 3-2 · 4-10). 멸균 중 · 회수 · 승인 · 출고 완료인
                 * 로트를 «포장» 으로 되돌리면 멸균 목록에 다시 올랐다 - 그런 로트는 지금 상태와 폐기만 낸다.
                 */}
               {Object.entries(PL_STATUS_LABEL)
                 .filter(([c]) => c === lot.status
-                  || (PL_MANUAL_STATUS.includes(c)
+                  || (!shipped && PL_MANUAL_STATUS.includes(c)
                       && (c === 'DISPOSED' || PL_MANUAL_STATUS.includes(lot.status))))
                 .map(([c, l]) => (
                   <option key={c} value={c}>{l}</option>
                 ))}
             </select>
             <InfoTip label="상태">
-              멸균 중 · 멸균 회수는 멸균 위탁의 발송 · 회수로, 출고 완료는 출고로만 바뀝니다.
+              멸균 중 · 멸균 회수는 멸균 위탁의 발송 · 회수로, 출고 완료는 출고로만 바뀝니다. 출고한 로트는 상태를 바꾸지 않습니다.
             </InfoTip>
           </div>
+          {changed && (
+            <div>
+              <label className="label" htmlFor={`${uid}-reason`}>사유</label>
+              <input id={`${uid}-reason`} name="reason" value={why} onChange={(e) => setWhy(e.target.value)}
+                     className="input" placeholder="예: 포장 손상으로 폐기" />
+            </div>
+          )}
           <div>
             <label className="label" htmlFor={`${uid}-location`}>보관 위치</label>
             <input id={`${uid}-location`} name="location" defaultValue={lot.location ?? ''} className="input" />
           </div>
           <Msg state={state} />
-          <button type="submit" disabled={pending} className="btn-primary w-full">
+          <button type="submit" disabled={pending || (changed && !why.trim())} className="btn-primary w-full">
             {pending ? '저장하는 중' : '저장'}
           </button>
         </form>
@@ -976,10 +990,56 @@ const NC_REASONS = [
 
 export interface OpOpt { id: string; code: string; name: string; after_cutting: boolean }
 
-export function NonconformityForm({ lot, woId, today, ops }: {
+/** 이 로트에 적은 (취소하지 않은) 제품 부적합 기록 (0218) */
+export interface NcRec {
+  id: string; product_lot_id: string; outcome: 'REWORK' | 'CONCESSION' | 'SCRAP';
+  qty: number; reason_code: string; found_at: string;
+}
+
+/* 적은 부적합 한 줄과 그 취소 (0218 · 전수 감사 F-03). 취소는 되돌릴 수 없어 단추 옆에 늘 적어 둔다 */
+function NcCancelRow({ rec, woId }: { rec: NcRec; woId: string }) {
+  const uid = useId();
+  const [state, action, pending] = useActionState<FormState, FormData>(cancelNonconformity, {});
+  const [open, setOpen] = useState(false);
+  const [why, setWhy] = useState('');
+  const label = NC_OUTCOMES.find((o) => o.code === rec.outcome)?.label ?? rec.outcome;
+  return (
+    <li className="py-2">
+      <div className="flex items-center gap-3 text-sm">
+        <span className="font-semibold">{label}</span>
+        <span className="tnum">{num(rec.qty)}개</span>
+        <span className="text-muted">{rec.reason_code}</span>
+        <span className="tnum text-xs text-faint">{rec.found_at}</span>
+        <button type="button" onClick={() => setOpen((v) => !v)} className="qd-text-action ml-auto">
+          {open ? '닫기' : '취소'}
+        </button>
+      </div>
+      {open && (
+        <form action={action} className="mt-2 space-y-2">
+          <input type="hidden" name="id" value={rec.id} />
+          <input type="hidden" name="work_order_id" value={woId} />
+          <label className="label" htmlFor={`${uid}-why`}>취소 사유</label>
+          <input id={`${uid}-why`} name="reason" value={why} onChange={(e) => setWhy(e.target.value)}
+                 className="input" placeholder="예: 수량을 잘못 적음" />
+          <p className="text-xs text-muted">
+            취소는 되돌릴 수 없습니다.{rec.outcome === 'SCRAP' ? ' 불량으로 뺀 수량이 이 제조번호에 돌아갑니다.' : ''}
+          </p>
+          <Msg state={state} />
+          <button type="submit" disabled={pending || !why.trim()} className="btn-danger w-full">
+            {pending ? '취소하는 중' : '이 기록을 취소한다'}
+          </button>
+        </form>
+      )}
+    </li>
+  );
+}
+
+export function NonconformityForm({ lot, woId, today, ops, records = [] }: {
   lot: LotRow; woId: string; today: string;
   /** 이 배치의 공정. 재단 이후 것만 고를 수 있다 */
   ops: OpOpt[];
+  /** 이 로트에 이미 적은 부적합 (0218) - 잘못 적었으면 여기서 취소한다 */
+  records?: NcRec[];
 }) {
   /* 라벨과 입력을 잇는다 (4차 감사 G2). 같은 부품이 여러 번 그려져도 겹치지 않는다 */
   const uid = useId();
@@ -998,6 +1058,14 @@ export function NonconformityForm({ lot, woId, today, ops }: {
               title="제품 부적합 기록"
               note={<><span className="font-mono">{lot.lot_no}</span> · {lot.item_code} ·
                 {' '}출하 가능 <span className="tnum">{num(lot.qty_available)}</span>개</>}>
+        {records.length > 0 && (
+          <div className="mb-4">
+            <span className="label">적은 부적합</span>
+            <ul className="divide-y divide-line-soft border-t border-line-soft">
+              {records.map((r) => <NcCancelRow key={r.id} rec={r} woId={woId} />)}
+            </ul>
+          </div>
+        )}
         <form action={action} className="space-y-4">
           <input type="hidden" name="product_lot_id" value={lot.id} />
           <input type="hidden" name="work_order_id" value={woId} />
@@ -1089,7 +1157,7 @@ export function NonconformityForm({ lot, woId, today, ops }: {
 
           <p className="text-xs leading-relaxed text-muted">
             {outcome === 'SCRAP'
-              ? '불량으로 적은 수량만큼 이 제조번호의 출하 가능 수량이 줄어듭니다. 되돌릴 수 없습니다.'
+              ? '불량으로 적은 수량만큼 이 제조번호의 출하 가능 수량이 줄어듭니다. 잘못 적었으면 «적은 부적합»에서 취소합니다.'
               : '재작업과 특채는 제품으로 나가므로 출하 가능 수량이 줄지 않습니다.'}
             {' '}무엇이 부적합인지는 서면으로 정하고, 시스템은 그 결과를 적습니다.
           </p>

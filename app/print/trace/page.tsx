@@ -160,7 +160,7 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
       `select '제품' as what, n.qty, '개' as unit, n.outcome::text as outcome,
               n.reason_code || coalesce(' · ' || n.reason_detail, '') as reason,
               n.concession_doc_no as doc, n.found_at::text as on
-         from product_nonconformity n where n.product_lot_id = $1::uuid
+         from product_nonconformity n where n.product_lot_id = $1::uuid and n.cancelled_at is null   /* 0218 */
        union all
        select '반제품 · ' || o.name, w.sheets, '장', w.outcome::text,
               w.reason_code || coalesce(' · ' || w.reason_detail, ''), w.concession_doc_no, w.found_at::text
@@ -178,7 +178,9 @@ export default async function TraceReport({ searchParams }: { searchParams: Prom
         order by sh.shipped_at, sh.unit_from nulls last`, [id]);
 
     const orders = await db.val<string>(
-      `select string_agg(distinct o.customer_po_no || ' · ' || c.name, ' / ')
+      /* 취소한 주문도 어느 배치에 걸렸던 것인지 남기되 «(취소)» 를 붙인다 (감사 D-04) */
+      `select string_agg(distinct o.customer_po_no || ' · ' || c.name
+                || case when o.cancelled_at is not null or l.cancelled_at is not null then ' (취소)' else '' end, ' / ')
          from work_order_so_line w
          join sales_order_line l on l.id = w.sales_order_line_id
          join sales_order o on o.id = l.sales_order_id

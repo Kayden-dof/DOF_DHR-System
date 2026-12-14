@@ -533,9 +533,20 @@ export async function setLotStatus(_p: FormState, form: FormData): Promise<FormS
     if (want !== cur && !PL_MANUAL_STATUS.includes(want)) {
       return { error: '멸균 · 출하 승인 · 출고 상태는 그 화면에서만 바뀝니다' };
     }
+    /*
+     * 출고한 로트는 손으로 상태를 바꾸지 않는다 (전수 감사 F-02 · 사용자 2026-12-15 «권고대로 진행»).
+     * 고객에게 나간 것을 «폐기» 로 적으면 출고 기록과 어긋난다.
+     */
+    if (want !== cur && cur === 'SHIPPED') {
+      return { error: '출고한 로트는 상태를 바꿀 수 없습니다' };
+    }
+    /* 상태를 바꾸면 까닭을 감사추적에 남긴다 (F-02). 보관 위치만 고칠 때는 묻지 않는다 */
+    const why = String(form.get('reason') ?? '').trim();
+    if (want !== cur && !why) return { error: '상태를 바꾸는 사유를 적으십시오' };
     await withActor(me.id, (db) =>
       db.rows(`update product_lot set status=$2::pl_status, location=$3 where id=$1`,
-        [id, want, String(form.get('location') ?? '').trim() || null]));
+        [id, want, String(form.get('location') ?? '').trim() || null]),
+      { reason: want !== cur ? why : undefined });
     bump(woId);
     return { ok: true, message: '제품 로트를 갱신했습니다.' };
   } catch (e) {
@@ -649,6 +660,30 @@ export async function recordNonconformity(
     const label = outcome === 'REWORK' ? '재작업'
       : outcome === 'CONCESSION' ? '특채' : '불량';
     return { ok: true, message: `${label} ${qty}개를 기록했습니다.` };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
+/**
+ * 제품 부적합 기록 취소 (0218 · 전수 감사 F-03 · 사용자 2026-12-15 «권고대로 진행» = 취소만).
+ * 사유는 필수이고 감사추적에 남는다. 불량이면 뺀 수량이 로트에 돌아간다. 출고한 로트 ·
+ * 편철 표지를 인쇄한 배치는 DB 가 거부하고, 그 문장을 그대로 올린다.
+ */
+export async function cancelNonconformity(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const id = String(form.get('id') ?? '');
+    const woId = String(form.get('work_order_id') ?? '');
+    const why = String(form.get('reason') ?? '').trim();
+    if (!why) return { error: '부적합 기록을 취소하는 사유를 적으십시오' };
+    const n = await withActor(me.id, (db) =>
+      db.rows(`update product_nonconformity set cancelled_at = now(), cancel_reason = $2
+                where id = $1 and cancelled_at is null returning id`, [id, why]),
+      { reason: `부적합 취소 · ${why}` });
+    if (n.length === 0) return { error: '이미 취소한 부적합 기록입니다' };
+    bump(woId);
+    return { ok: true, message: '부적합 기록을 취소했습니다.' };
   } catch (e) {
     return { error: dbMessage(e) };
   }

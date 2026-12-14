@@ -42,6 +42,31 @@ const TONE: Record<Verdict, string> = {
   BR_ONLY: 'danger', FLOW: 'danger',
 };
 
+interface BoundRow {
+  id: string; kind: 'WS' | 'BR'; doc_no: string; revision: string; pages: number | null;
+  note: string | null; dm_label: string; has_form: boolean; dm_current: boolean;
+}
+
+function BoundTable({ rows }: { rows: BoundRow[] }) {
+  return (
+    <Table grow={5}>
+      <thead><tr><Th>문서</Th><Th>개정</Th><Th>딸린 판</Th><Th>쪽</Th><Th>근거</Th><Th>양식</Th></tr></thead>
+      <tbody>
+        {rows.map((x) => (
+          <tr key={x.id}>
+            <Td><span className="font-mono">{x.doc_no}</span></Td>
+            <Td>{x.revision}</Td>
+            <Td>{x.dm_label}</Td>
+            <Td right>{x.pages ?? ''}</Td>
+            <Td>{x.note ?? ''}</Td>
+            <Td nowrap>{x.has_form ? <Link href={`/print/br-form/${x.id}`} className="qd-text-action">빈 양식 보기</Link> : ''}</Td>
+          </tr>
+        ))}
+      </tbody>
+    </Table>
+  );
+}
+
 export default async function DocsCheckPage({ searchParams }: { searchParams: Search }) {
   const user = await requireUser();
   if (blocksScreen(user, '/settings/docs')) {
@@ -59,11 +84,13 @@ export default async function DocsCheckPage({ searchParams }: { searchParams: Se
     if (!product) return { products, product, docs: [], checks: [], reqs: [], bound: [] };
     return {
       products, product,
-      /* 제품표준서 판에 묶인 문서 (개정안 · 0137). 현행이 아니라 대조 표에는 들지 않는다 */
-      bound: await db.rows<{ id: string; kind: 'WS' | 'BR'; doc_no: string; revision: string; pages: number | null;
-                             note: string | null; dm_label: string; has_form: boolean }>(
+      /* 제품표준서 판에 묶인 문서 (0137). 그 판이 시행 중인 현행이면 «현행 문서», 아니면 «개정안» -
+         기록서 양식을 고르는 판정(br_form_in_scope)과 같은 판 기준 (dm_is_current 0196 · 감사 D-03).
+         대조 표(mfg_check)에는 들지 않는다 */
+      bound: await db.rows<BoundRow>(
         `select d.id, d.kind, d.doc_no, d.revision, d.pages, d.note,
-                coalesce(dm.product_code, i.code) || ' ' || dm.revision as dm_label, d.form is not null as has_form
+                coalesce(dm.product_code, i.code) || ' ' || dm.revision as dm_label, d.form is not null as has_form,
+                dm_is_current(dm.id) as dm_current
            from mfg_doc d join device_master dm on dm.id = d.device_master_id join item i on i.id = dm.item_id
           where d.product_code = $1
           order by dm.revision desc, d.kind desc, d.doc_no`, [product]),
@@ -96,6 +123,11 @@ export default async function DocsCheckPage({ searchParams }: { searchParams: Se
   const openReqs = d.reqs.filter((r) => r.status === 'OPEN' || r.status === 'SENT').length;
   const numDiff = d.checks.filter(isNumberDiff);
   const docNosOf = (op: string) => d.docs.filter((x) => x.op_code === op).map((x) => x.doc_no).join(', ');
+  /* 판에 묶인 문서 가운데 시행 중인 판(현행)과 아직 시행 전인 판(개정안)을 가른다 (감사 D-03) */
+  const curBound = d.bound.filter((x) => x.dm_current);
+  const nextBound = d.bound.filter((x) => !x.dm_current);
+  /* 대조 표가 어느 개정 문서 기준인지 (현행 판이 따로 있으면 밝힌다) */
+  const baseRevs = curBound.length ? [...new Set(d.docs.map((x) => x.revision))].join(' · ') : '';
 
   const stats: StatItem[] = d.product ? [
     { label: '대조 항목', value: d.checks.filter((c) => c.grp !== '흐름').length, unit: '줄' },
@@ -146,24 +178,16 @@ export default async function DocsCheckPage({ searchParams }: { searchParams: Se
             * 개정안 문서 (0137 · 사용자 2026-11-19 «개정안을 Rev.01 지시에만»). 그 판의 제품표준서로 낸
             * 지시만 이 양식으로 적고 찍는다. 지시가 나가기 전에도 모양을 볼 수 있게 빈 양식을 연다.
             */}
-          {d.bound.length > 0 && (
+          {curBound.length > 0 && (
+            <Panel title={`현행 문서 (${curBound[0].dm_label})`}
+                   info={`지금 시행 중인 판입니다. 새 작업 지시는 이 양식으로 적고 찍습니다.${baseRevs ? ` 아래 대조는 ${baseRevs} 문서 기준입니다.` : ''} 빈 양식 보기는 기록이 아니라 인쇄 대장에 남지 않습니다.`}>
+              <BoundTable rows={curBound} />
+            </Panel>
+          )}
+          {nextBound.length > 0 && (
             <Panel title="개정안 문서 (판에 묶임)"
                    info="이 판의 제품표준서로 낸 작업 지시만 이 양식을 씁니다. 다른 판의 지시는 아래 현행 양식 그대로입니다. 빈 양식 보기는 기록이 아니라 인쇄 대장에 남지 않습니다.">
-              <Table grow={5}>
-                <thead><tr><Th>문서</Th><Th>개정</Th><Th>딸린 판</Th><Th>쪽</Th><Th>근거</Th><Th>양식</Th></tr></thead>
-                <tbody>
-                  {d.bound.map((x) => (
-                    <tr key={x.id}>
-                      <Td><span className="font-mono">{x.doc_no}</span></Td>
-                      <Td>{x.revision}</Td>
-                      <Td>{x.dm_label}</Td>
-                      <Td right>{x.pages ?? ''}</Td>
-                      <Td>{x.note ?? ''}</Td>
-                      <Td nowrap>{x.has_form ? <Link href={`/print/br-form/${x.id}`} className="qd-text-action">빈 양식 보기</Link> : ''}</Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
+              <BoundTable rows={nextBound} />
             </Panel>
           )}
           {numDiff.length > 0 && (

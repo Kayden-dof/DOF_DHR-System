@@ -51,6 +51,7 @@ export default async function DocsCheckPrint({ params, searchParams }: {
   if (d.checks.length === 0) notFound();
 
   const allOps = [...new Map(d.checks.map((c) => [c.op_code, c.op_name])).entries()];
+  const revs = [...new Set(d.docs.map((x) => x.revision))].join(' · ');
   const all = d.checks.filter((c) => c.grp !== '흐름');
   /* 수치만 볼 때는 그 줄이 있는 공정만, 흐름 메모와 순서 표시 없이 */
   const body = onlyNum ? all.filter(isNumberDiff) : all;
@@ -68,6 +69,8 @@ export default async function DocsCheckPrint({ params, searchParams }: {
         <header className="mb-3 border-b-2 border-black pb-2">
           <h1 className="text-[18px] font-bold">
             {product} 작업표준서 · 제조기록서 {onlyNum ? '수치가 다른 항목' : '대조표'}
+            {/* 어느 개정 문서끼리 맞댄 것인지 밝힌다 - 새 판이 시행돼도 대조는 옛 판 문서일 수 있다 (감사 D-03) */}
+            {revs && <span className="ml-2 text-[13px] font-normal">({revs} 기준)</span>}
           </h1>
           <p className="mt-1 text-[11px]">
             {onlyNum ? (

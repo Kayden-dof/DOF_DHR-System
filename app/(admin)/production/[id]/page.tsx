@@ -16,7 +16,7 @@ import {
   CutForm, LotStatusForm, LotDeleteForm, CancelForm, WoNoForm, ForceReasonForm, FinishForm, RetrieveForm, EndForWorkerForm, DayPrintLink,
   EndOperationForm,
   BatchNoForm, IssuedAtForm, ForceTimesForm, FixRecordForm,
-  NonconformityForm, WipNonconformityForm, type OpOpt,
+  NonconformityForm, WipNonconformityForm, type OpOpt, type NcRec,
   type LotRow, type FinOpt,
 } from './batch-forms';
 
@@ -172,6 +172,12 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       /* 이 지시에 이은 배치 계획 (0137). 일정표는 계획이라 언제 열어도 된다 */
       plan: await db.one<{ id: string; label: string }>(
         `select id, label from batch_plan where work_order_id = $1`, [id]),
+      /* 로트마다 적은 (취소하지 않은) 제품 부적합 - «부적합» 창에서 취소한다 (0218 · 감사 F-03) */
+      ncs: await db.rows<NcRec>(
+        `select n.id, n.product_lot_id, n.outcome::text as outcome, n.qty, n.reason_code, n.found_at::text as found_at
+           from product_nonconformity n join product_lot pl on pl.id = n.product_lot_id
+          where pl.work_order_id = $1 and n.cancelled_at is null
+          order by n.found_at, n.registered_at`, [id]),
       lots: await db.rows<LotRow>(
         `select pl.id, pl.lot_no, i.code as item_code, i.name as item_name,
                 pl.qty_produced, pl.qty_sample, pl.qty_available,
@@ -260,9 +266,11 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
            select i.id, i.code, i.name, null, null, 1 from item i
             where i.id = research_item_id() and wo_is_research($2)
          ) x order by x.k, x.code`, [wo.device_master_id, id]),
-      /* 이 배치로 채우는 주문 줄 · 더 걸 수 있는 열린 줄 (0159) */
+      /* 이 배치로 채우는 주문 줄 · 더 걸 수 있는 열린 줄 (0159). 취소한 주문은 이음을 남기고 «(취소)» 로 (감사 D-04) */
       orderLinks: await db.rows<OrderLinkRow>(
-        `select w.id, o.customer_po_no || ' · ' || c.name || ' · ' || i.code || ' · 남음 ' || so_line_left(l.id) as label
+        `select w.id, o.customer_po_no || ' · ' || c.name || ' · ' || i.code
+                || case when o.cancelled_at is not null or l.cancelled_at is not null then ' (취소)'
+                        else ' · 남음 ' || so_line_left(l.id) end as label
            from work_order_so_line w
            join sales_order_line l on l.id = w.sales_order_line_id
            join sales_order o on o.id = l.sales_order_id
@@ -705,7 +713,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                       {/* 부적합은 기록이지 판정이 아니다. 서면 결과를 적는다 */}
                       {!readOnly && <>
                         <NonconformityForm lot={l} woId={wo.id}
-                                           today={d.today ?? ''} ops={d.ops} />
+                                           today={d.today ?? ''} ops={d.ops}
+                                           records={(d.ncs ?? []).filter((r) => r.product_lot_id === l.id)} />
                         <LotStatusForm lot={l} woId={wo.id} />
                         {active && !l.used && <LotDeleteForm lot={l} woId={wo.id} />}
                       </>}

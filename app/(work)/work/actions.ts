@@ -634,9 +634,10 @@ export interface DayGap {
   op: string;
   forms: { label: string; missing: string[]; lot?: { id: string; no: string } }[];
 }
+/* 조회가 실패하면 null - 빈 칸이 없다는 뜻(빈 배열)과 가른다 (전수 감사 F-08) */
 export async function dayGaps(
   woId: string, day: number,
-): Promise<DayGap[]> {
+): Promise<DayGap[] | null> {
   try {
     const me = await worker();
     return await withActor(me.id, async (db) => {
@@ -657,8 +658,10 @@ export async function dayGaps(
       }
       return out;
     });
-  } catch {
-    return [];
+  } catch (e) {
+    /* 전에는 빈 배열을 돌려 «빈 칸 없음» 처럼 보였다 (F-08). 문장은 서버 기록에 남긴다 */
+    console.error('dayGaps', woId, day, e);
+    return null;
   }
 }
 

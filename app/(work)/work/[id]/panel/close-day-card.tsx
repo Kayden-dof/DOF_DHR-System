@@ -33,7 +33,8 @@ export function CloseDayCard({ woId, day, batchNo, openOps, dayDate }: {
    * 기록서 빈 노란 칸 (UI/UX 검수 2026-11-11). 막지 않는다 - 마감 전에 알린다.
    * 마감하면 그 칸은 영영 빈 채로 종이에 나간다.
    */
-  const [gaps, setGaps] = useState<DayGap[]>([]);
+  /* null = 확인하지 못함 (조회 실패 · 전수 감사 F-08). 빈 배열이면 빈 칸 없음 */
+  const [gaps, setGaps] = useState<DayGap[] | null>([]);
   useEffect(() => {
     let alive = true;
     dayGaps(woId, day).then((g) => { if (alive) setGaps(g); });
@@ -73,7 +74,13 @@ export function CloseDayCard({ woId, day, batchNo, openOps, dayDate }: {
         </div>
       )}
 
-      {!blocked && gaps.length > 0 && (
+      {!blocked && gaps === null && (
+        <div className="mt-3 rounded-md border border-warn/40 bg-warn-bg px-3 py-3 text-sm leading-relaxed text-ink">
+          <b>제조기록서 빈 칸을 확인하지 못했습니다.</b> 기록서를 열어 빈 칸이 없는지 본 뒤 마감하십시오.
+        </div>
+      )}
+
+      {!blocked && gaps !== null && gaps.length > 0 && (
         <div className="mt-3 rounded-md border border-warn/40 bg-warn-bg px-3 py-3 text-sm leading-relaxed text-ink">
           <b>제조기록서에 아직 적지 않은 칸이 있습니다.</b>
           {/* 공정 · 양식마다 어느 칸인지 (사용자 2026-11-20 «어디가 작성이 안되었는지도 알려줬어야») */}
