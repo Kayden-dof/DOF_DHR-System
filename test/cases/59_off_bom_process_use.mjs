@@ -158,4 +158,96 @@ export default [
   },
 },
 
+{
+  id: 'OB-05', expect: '확인',
+  name: '[D-02] 마감 뒤에 같은 품목을 투입하면 앞서 뺀 공정 소모가 그만큼 되돌아가 재고는 한 번만 빠진다',
+  async run(t) {
+    const m = await master(t);
+    const s = await setup(t, m);
+    const wo = await workOrder(t, m, s);
+    const paper = await newMaterialLot(t, m, s.co2, { qty: 2 });   // 종이에 적은 로트
+    const before = Number(await stock(t, s));
+    await t.setActor(m.admin);
+    const pr = await record(t, m, wo, s.sc);
+    await t.rows(`select complete_process($1)`, [pr]);
+    t.eq(Number(await stock(t, s)), before - 0.75, '마감 때 공정 소모 0.75');
+    /* 공정 소모(0.75)보다 많이 투입해도 되돌리는 것은 뺀 만큼까지 */
+    await t.rows(`insert into material_issue (process_record_id, material_lot_id, qty, issued_by)
+                  values ($1, $2, 1, $3)`, [pr, paper, m.admin]);
+    t.eq(Number(await stock(t, s)), before - 1, `투입 1 뒤 재고는 1 만 빠진다 (지금 ${before} → ${await stock(t, s)})`);
+    const use = await t.val(
+      `select coalesce(-sum(sm.qty), 0)::text from stock_movement sm
+        where sm.process_record_id = $1 and sm.reason_code = '공정 소모'`, [pr]);
+    t.eq(Number(use), 0, '그 기록의 공정 소모 순량 0');
+    const back = await t.rows(
+      `select sm.qty::text, sm.work_order_id, sm.reason_detail from stock_movement sm
+        where sm.process_record_id = $1 and sm.qty > 0`, [pr]);
+    t.ok(back.length > 0 && back.every((r) => r.work_order_id === wo && /투입으로 갈음/.test(r.reason_detail ?? '')),
+      '되돌린 줄은 같은 지시 · «투입으로 갈음»');
+    t.eq(Number(await t.val(
+      `select coalesce(sum(qty), 0)::text from v_material_use where work_order_id = $1 and item_id = $2`,
+      [wo, s.co2])), 1, '지시가 쓴 양은 투입 1 하나');
+    /* 다시 마감해도, 한 번 더 투입해도 공정 소모가 다시 생기거나 더 되돌지 않는다 */
+    await t.rows(`select complete_process($1)`, [pr]);
+    await t.rows(`insert into material_issue (process_record_id, material_lot_id, qty, issued_by)
+                  values ($1, $2, 0.5, $3)`, [pr, paper, m.admin]);
+    await t.setActor(null);
+    t.eq(Number(await stock(t, s)), before - 1.5, '다시 마감 · 두 번째 투입 뒤 재고 = 투입 합 1.5 만 빠짐');
+  },
+},
+
+{
+  id: 'OB-06', expect: '확인',
+  name: '[D-02] 공정 소모가 바닥낸 바로 그 로트를 기록서대로 투입해도 막히지 않는다',
+  async run(t) {
+    const m = await master(t);
+    const s = await setup(t, m);
+    const box = await t.val(
+      `insert into item (code, name, type, purchase_uom, usage_uom, conversion, lot_tracked,
+                         product_codes, off_bom_qty, off_bom_basis, use_op_code)
+       values ('PM-918', '제품박스(시험)', 'PACK', 'EA', 'EA', 1, true,
+               '{TCO2}', 3, 'BATCH', 'WS-CO-02') returning id`);
+    try {
+      const only = await newMaterialLot(t, m, box, { qty: 3 });
+      const wo = await workOrder(t, m, s);
+      await t.setActor(m.admin);
+      const pr = await record(t, m, wo, s.sc);
+      await t.rows(`select complete_process($1)`, [pr]);
+      t.eq(Number(await t.val(`select qty_available::text from material_lot where id = $1`, [only])), 0,
+        '마감 때 공정 소모로 그 로트가 바닥났다');
+      await t.rows(`insert into material_issue (process_record_id, material_lot_id, qty, issued_by)
+                    values ($1, $2, 3, $3)`, [pr, only, m.admin]);
+      await t.setActor(null);
+      const lot = await t.rows(`select qty_available::text, status from material_lot where id = $1`, [only]);
+      t.eq(Number(lot[0].qty_available), 0, '투입 뒤에도 0 (두 번 빠지지 않았고 막히지도 않았다)');
+      t.eq(lot[0].status, 'CONSUMED', '다 쓴 로트');
+    } finally {
+      await t.setActor(null);
+      await t.rows(`update item set use_op_code = null where id = $1`, [box]);
+    }
+  },
+},
+
+{
+  id: 'OB-07', expect: '확인',
+  name: '[D-02] 투입을 넣었다가 다 반납한(순량 0) 품목은 마감 때 공정 소모로 빠진다',
+  async run(t) {
+    const m = await master(t);
+    const s = await setup(t, m);
+    const wo = await workOrder(t, m, s);
+    const lot = await newMaterialLot(t, m, s.co2, { qty: 1 });
+    const before = Number(await stock(t, s));
+    await t.setActor(m.admin);
+    const pr = await record(t, m, wo, s.sc);
+    const mi = await t.val(`insert into material_issue (process_record_id, material_lot_id, qty, issued_by)
+                             values ($1, $2, 0.75, $3) returning id`, [pr, lot, m.admin]);
+    await t.rows(`insert into stock_movement (material_lot_id, type, qty, work_order_id, material_issue_id,
+                                              reason_code, reason_detail, registered_by)
+                  values ($1, 'RETURN', 0.75, $2, $3, '계량오차', '잘못 넣음', $4)`, [lot, wo, mi, m.admin]);
+    await t.rows(`select complete_process($1)`, [pr]);
+    await t.setActor(null);
+    t.eq(Number(await stock(t, s)), before - 0.75, `되돌린 투입은 없는 것으로 보고 0.75 를 뺀다 (${before} → ${await stock(t, s)})`);
+  },
+},
+
 ];
