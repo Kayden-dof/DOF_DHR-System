@@ -439,6 +439,12 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
               작업 지시서 인쇄
             </Link>
           )}
+          {/* 지시서 · 빈 제조기록서 · 일정표를 한 번에 (사용자 2026-12-15 · /print/work-order/[id]/start) */}
+          {!readOnly && (
+            <Link href={`/print/work-order/${wo.id}/start`} className="btn-quiet">
+              착수 묶음 인쇄 (지시서 · 빈 기록서 · 일정표)
+            </Link>
+          )}
           {/*
             * 작업 지시서 첫 장은 회사 양식 F705-01 작업요청 및 지시서다 (사용자 2026-11-11).
             * 요청자가 종이에 적은 1 · 2 · 3 을 여기서 옮겨 적으면 그 장이 채워진다.

@@ -170,6 +170,17 @@ export default async function WorkOrderSheet({ params, searchParams }: {
   const view = viewParam((await searchParams).view);
   const { denied } = await printGate(!!view);
   if (denied) return <PrintDenied />;
+  return <WorkOrderDoc id={id} view={view} />;
+}
+
+/*
+ * 지시서 장을 그린다. 낱장 인쇄와 작업 착수 묶음(./start · 사용자 2026-12-15)이 같은 것을
+ * 쓴다. 묶음은 bare 로 부른다 - 인쇄 막대를 내지 않고 발행권을 묶음 단추에 올린다.
+ * 문지기(printGate)는 부르는 쪽이 세운다.
+ */
+export async function WorkOrderDoc({ id, view = false, bare = false }: {
+  id: string; view?: ReturnType<typeof viewParam>; bare?: boolean;
+}) {
   const user = await requireUser();
 
   const d = await withActor(user.id, async (db) => {
@@ -325,6 +336,7 @@ export default async function WorkOrderSheet({ params, searchParams }: {
       subtitle={<>배치 {wo.batch_no} · 지시서 {wo.wo_no}{rs}</>}
       back={`/production/${id}`}
       raw
+      bare={bare}
     >
       <PaperSheet meta={meta} page={1} caption={caption} strip={F705_EDGE}>
         <F705

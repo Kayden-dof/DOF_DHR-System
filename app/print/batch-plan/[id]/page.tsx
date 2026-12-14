@@ -31,8 +31,25 @@ export default async function BatchPlanPrint({ params }: { params: Promise<{ id:
   const user = await requireUser();
   if (blocksScreen(user, '/production/plan')) return <Denied what="이 인쇄물" need="생산관리자 또는 시스템관리자" />;
   const { id } = await params;
+  const r = await batchPlanSheets(user.id, id);
+  if (!r) notFound();
+  return (
+    <>
+      <PrintBar back={`/production/plan?id=${r.id}`} title={`${r.label} 배치 작업 일정표 · ${r.n}쪽 · 계획표라 대장에 남지 않습니다`} />
+      {r.sheets}
+    </>
+  );
+}
 
-  const d = await withActor(user.id, async (db) => {
+/*
+ * 일정표 장만 그린다 (사용자 2026-12-15 «작업지시서랑 같이 한번에»). 낱장 인쇄와 작업 착수 묶음
+ * (/print/work-order/[id]/start)이 같은 것을 쓴다 - 두 곳이 각자 그리면 갈라진다 (§10).
+ * 계획이 없거나 시간표가 서지 않으면 null.
+ */
+export async function batchPlanSheets(userId: string, id: string): Promise<{
+  id: string; label: string; n: number; sheets: React.ReactNode;
+} | null> {
+  const d = await withActor(userId, async (db) => {
     const p = await db.one<{
       id: string; label: string; dm: string; start_on: string; start_min: number; wo_no: string | null; note: string;
     }>(
@@ -45,11 +62,11 @@ export default async function BatchPlanPrint({ params }: { params: Promise<{ id:
       `select steps, basis from dmr_timeline where device_master_id = $1`, [p.dm]);
     return { p, tl, head: await loadDmHead(db, p.dm), cal: await loadCalendar(db) };
   });
-  if (!d || !d.head) notFound();
+  if (!d || !d.head) return null;
   const { p, head, cal } = d;
   const steps = (d.tl?.steps ?? []).map((x) => ({ ...x, a: x.a ?? [], m: x.m ?? '' }));
   const plan = planBatch(steps, p.start_on, p.start_min, cal);
-  if (!plan) notFound();
+  if (!plan) return null;
 
   const opName = (q: string) => head.ops.find((o) => o.seq === q)?.name ?? '';
   const procs = head.ops.map((o) => o.seq).filter((q) => plan.rows.some((r) => r.x.p === q));
@@ -228,10 +245,9 @@ export default async function BatchPlanPrint({ params }: { params: Promise<{ id:
   }
 
   const N = pages.length;
-  return (
-    <>
-      <PrintBar back={`/production/plan?id=${p.id}`} title={`${p.label} 배치 작업 일정표 · ${N}쪽 · 계획표라 대장에 남지 않습니다`} />
-      {pages.map((body, i) => (
+  return {
+    id: p.id, label: p.label, n: N,
+    sheets: pages.map((body, i) => (
         <div key={i} className="sheet sheet--form relative mx-auto mb-4 shadow-sm print:mb-0 print:shadow-none">
           <div className={b.pg} style={{ height: '100%' }}>
             {body}
@@ -241,7 +257,6 @@ export default async function BatchPlanPrint({ params }: { params: Promise<{ id:
             </div>
           </div>
         </div>
-      ))}
-    </>
-  );
+      )),
+  };
 }

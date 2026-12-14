@@ -182,8 +182,15 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
           * 방금 발행한 지시서로 가는 길 (UI/UX 검수 2026-11-11). 여는 것은
           * 미리보기이고, 인쇄 회차는 그 화면의 인쇄 단추가 남긴다.
           */}
+        {/*
+          * 착수 묶음 (사용자 2026-12-15 «작업지시서랑 같이 · 일정표도 같이 · 한번에»). 지시서 ·
+          * 빈 제조기록서 · 일정표를 한 문서로 연다. 지시서만 따로 뽑는 길도 남겨 둔다.
+          */}
         {state.ok && state.href && (
-          <Link href={state.href} className="btn-ghost">작업 지시서 인쇄</Link>
+          <>
+            <Link href={`${state.href}/start`} className="btn-ghost">지시서 · 빈 기록서 · 일정표 인쇄</Link>
+            <Link href={state.href} className="btn-quiet">지시서만</Link>
+          </>
         )}
       {/*
         * 결과는 화면 오른쪽 위에 띄운다. 여기 아래에 붙이면 뒤 내용이 밀린다
