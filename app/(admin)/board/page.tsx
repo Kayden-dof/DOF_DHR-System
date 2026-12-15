@@ -11,6 +11,7 @@ import { SubNav } from '../nav';
 import { boardNav } from '../sections';
 import { canOpen } from '@/lib/access';
 import { CONTRACTS_SQL, type CustomerContract } from '@/lib/customer-contract';
+import { CUSTOMER_MONTHLY_SQL, groupByCustomer, type CustomerMonthRow } from '@/lib/customer-monthly';
 import { InfoLine } from '@/components/info-tip';
 
 export const dynamic = 'force-dynamic';
@@ -199,6 +200,12 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
     contracts: canOrders ? await db.rows<CustomerContract>(CONTRACTS_SQL) : [],
 
     /*
+     * 거래처별 달별 주문 · 출고 (사용자 2026-12-15 «업체별 매출 금액 및 주문량에 대한 매월 데이터»).
+     * 거래처마다의 금액이라 계약처럼 수주를 여는 사람에게만 낸다. 셈은 lib/customer-monthly 한 곳 (시험 89)
+     */
+    customerMonths: canOrders ? await db.rows<CustomerMonthRow>(CUSTOMER_MONTHLY_SQL) : [],
+
+    /*
      * 달별 수입 · 지출 (사용자 2026-11-27 «출고기준으로 수입을 잡아야» · «생산에 따른 자재지출과 발주 입고에
      * 따른 자재 지출이 구분되어야»). 셈은 v_board_money 한 곳에서 (0178).
      */
@@ -235,6 +242,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   }));
 
   const today = d.today ?? '';
+  const customers = groupByCustomer(d.customerMonths);
   const weekFrom = d.weekFrom ?? '';
   const thisMonth = today.slice(0, 7);
 
@@ -367,7 +375,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
     <PageShell
       section="경영"
       title="경영 현황"
-      lede="출고할 수주 · 거래처 계약과 오늘 · 이번 주 · 달별, 수입 · 지출 순서로 놓았습니다."
+      lede="출고할 수주 · 거래처 계약과 오늘 · 이번 주 · 달별, 수입 · 지출 · 거래처별 순서로 놓았습니다."
       stats={<StatStrip items={stats} />}
       nav={<SubNav items={boardNav(hasRole(user, 'SYS_ADMIN', 'PROD_MGR', 'VIEWER'))} />}
     >
@@ -636,6 +644,78 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
         </div>
       </Panel>
       </div>
+
+      {/* 거래처별 달별 주문 · 출고 (사용자 2026-12-15). 수주를 못 여는 사람에게는 내지 않는다 */}
+      {canOrders && (
+      <div id="board-customers" className="scroll-mt-6">
+      <Panel title="거래처별 주문 · 출고" note="최근 12달 · 원 · VAT 별도"
+             action={<Link href="/shipping/orders" className="text-xs font-semibold text-brand hover:underline">수주</Link>}>
+        {customers.length === 0 ? (
+          <Empty hint="수주를 적거나 출고하면 거래처 · 달별로 나뉩니다">최근 12달 주문 · 출고가 없습니다</Empty>
+        ) : (
+          <div className="qd-table-scroll">
+            <table className="qd-table qd-table--hangul" data-grow="0">
+              <thead>
+                <tr>
+                  <th className="th">거래처</th>
+                  <th className="th">달</th>
+                  <th className="th text-right">주문 건</th>
+                  <th className="th text-right">주문 수량</th>
+                  <th className="th text-right">주문 금액</th>
+                  <th className="th text-right">출고 수량</th>
+                  <th className="th text-right">출고 금액</th>
+                </tr>
+              </thead>
+              {customers.map((g) => (
+                <tbody key={g.key}>
+                  {g.months.map((r, i) => (
+                    <tr key={r.month}>
+                      {i === 0 && (
+                        <td className="td align-top font-semibold" rowSpan={g.months.length + 1}>{g.name}</td>
+                      )}
+                      <td className="td tnum">{r.month.slice(0, 7)}</td>
+                      <td className="td tnum text-right">{r.orders || ''}</td>
+                      <td className="td tnum text-right">{r.order_qty ? num(r.order_qty) : ''}</td>
+                      <td className="td tnum text-right">
+                        {r.order_won ? won(String(r.order_won)) : ''}
+                        {r.order_unpriced > 0 && (
+                          <div className="text-xs text-warn">단가 없음 {num(r.order_unpriced)}개</div>
+                        )}
+                      </td>
+                      <td className="td tnum text-right">{r.shipped_qty ? num(r.shipped_qty) : ''}</td>
+                      <td className="td tnum text-right">
+                        {r.shipped_won ? won(String(r.shipped_won)) : ''}
+                        {r.shipped_unpriced > 0 && (
+                          <div className="text-xs text-warn">단가 없음 {num(r.shipped_unpriced)}개</div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="bg-canvas">
+                    <th className="td text-left text-xs font-semibold text-ink">12달 합계</th>
+                    <td className="td tnum text-right font-semibold">{g.total.orders || ''}</td>
+                    <td className="td tnum text-right font-semibold">{g.total.order_qty ? num(g.total.order_qty) : ''}</td>
+                    <td className="td tnum text-right font-semibold">{g.total.order_won ? won(String(g.total.order_won)) : ''}</td>
+                    <td className="td tnum text-right font-semibold">{g.total.shipped_qty ? num(g.total.shipped_qty) : ''}</td>
+                    <td className="td tnum text-right font-semibold">{g.total.shipped_won ? won(String(g.total.shipped_won)) : ''}</td>
+                  </tr>
+                </tbody>
+              ))}
+            </table>
+          </div>
+        )}
+        <div className="border-t border-line-soft bg-canvas px-4 py-3">
+          <dl className="grid gap-x-6 gap-y-1.5 text-xs leading-relaxed sm:grid-cols-2">
+            <Def term="주문">주문일의 달에 잡습니다. 취소한 주문서 · 줄은 뺍니다. 금액은 무상 수량을 뺀 주문 수량에 줄 단가를 곱한 값입니다.</Def>
+            <Def term="출고">출고일의 달에 잡습니다. 금액은 위 «수입 · 지출» 의 출고 금액과 같은 셈이라, 한 달의 거래처 합이 그 달 출고 금액입니다.</Def>
+          </dl>
+          <p className="mt-2.5 text-xs leading-relaxed text-faint">
+            단가가 비어 있는 줄은 금액에 들지 않고 «단가 없음» 으로 수량을 따로 적습니다. 입금이 아니라 주문 · 출고 기준입니다.
+          </p>
+        </div>
+      </Panel>
+      </div>
+      )}
 
       {/* ------------------------------------------------------------------
         * 제품코드별 자재 원가
