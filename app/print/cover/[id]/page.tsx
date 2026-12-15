@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { lotsForIdentity } from '@/lib/print-identity';
-import { requireUser } from '@/lib/session';
+import { requireUser, batchBack } from '@/lib/session';
 import { withActor } from '@/lib/db';
 import { openSteps } from '@/lib/batch-open';
 import { fmtDate, chem } from '@/lib/fmt';
@@ -237,7 +237,7 @@ export default async function CoverSheet({ params, searchParams }: {
       meta={meta}
       title="제조기록 편철 표지"
       subtitle={<>배치 {head.batch_no}{rnd ? ' · 연구용 샘플' : ''}</>}
-      back={`/production/${id}`}
+      back={batchBack(user, id)}
     >
       <table className="print-table">
         <tbody>

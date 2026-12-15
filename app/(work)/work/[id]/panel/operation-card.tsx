@@ -187,7 +187,7 @@ export function OperationCard({
           {rec && hasForm && (br.sheet ? (
             <FormOpeners br={br} first="제조기록서 보기" primary={false} view onOpen={() => setOpen(true)} />
           ) : (
-            <button type="button" disabled className="btn-ghost w-full">기록서를 읽는 중</button>
+            <SheetLoading br={br} cls="btn-ghost" />
           ))}
         </div>
       ) : showStart ? (
@@ -233,7 +233,7 @@ export function OperationCard({
           {br.sheet ? (
             <FormOpeners br={br} first="제조기록서 열기" primary onOpen={() => setOpen(true)} />
           ) : (
-            <button type="button" disabled className="btn-primary w-full">기록서를 읽는 중</button>
+            <SheetLoading br={br} cls="btn-primary" />
           )}
           <details className="rounded-md border border-line-soft px-3 py-2">
             <summary className="cursor-pointer py-1 text-sm font-semibold text-muted">
@@ -310,4 +310,24 @@ export function OperationCard({
       )}
     </section>
   );
+}
+
+/* ---------------------------------------------------------------------------
+   기록서를 읽는 동안 · 읽지 못했을 때 (전수 감사 L-02 · 사용자 2026-12-15)
+
+   전에는 «기록서를 읽는 중» 단추가 꺼진 채로 남았다. 읽기가 실패해도 오류를 보이지
+   않고 다시 읽을 길이 없어, 새로 고침 말고는 빠져나갈 수 없었다.
+--------------------------------------------------------------------------- */
+function SheetLoading({ br, cls }: {
+  br: { pending: boolean; error: string | null; load: () => void }; cls: string;
+}) {
+  if (br.error && !br.pending) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-danger" role="alert">기록서를 읽지 못했습니다 - {br.error}</p>
+        <button type="button" onClick={br.load} className={`${cls} w-full`}>기록서 다시 읽기</button>
+      </div>
+    );
+  }
+  return <button type="button" disabled className={`${cls} w-full`}>기록서를 읽는 중</button>;
 }

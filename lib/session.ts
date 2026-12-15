@@ -463,3 +463,20 @@ export function blocksScreen(user: SessionUser, path: string): boolean {
   if (a === 'away') redirect(homePath(user.seat));
   return a !== 'open';
 }
+
+/* ---------------------------------------------------------------------------
+   배치 인쇄물의 «돌아가기» (전수 감사 L-06 · 사용자 2026-12-15)
+
+   지시서 · 표지 · 라벨 요청서 · 일차 기록서는 «돌아가기» 를 관리 화면
+   (/production/번호) 으로 박아 두었다. 작업자는 그 화면을 열지 못해 문지기가
+   /work 목록으로 내보냈다 - 마감하고 기록서를 뽑은 뒤 보던 배치로 못 돌아갔다.
+
+   고른 역할(seat)로 관리 화면이 열리면 거기로, 아니면 현장 배치 화면으로 보낸다.
+   둘 다 아니면 돌아갈 자리를 두지 않는다(단추를 숨긴다). 판정은 blocksScreen 과
+   같은 표(screenAccess)로 하되, 여기서는 내보내지 않는다 - 묻기만 한다.
+--------------------------------------------------------------------------- */
+export function batchBack(user: SessionUser, woId: string): string | undefined {
+  if (screenAccess('/production', user.seat, user.screens) === 'open') return `/production/${woId}`;
+  if (screenAccess('/work', user.seat, user.screens) === 'open') return `/work/${woId}`;
+  return undefined;
+}

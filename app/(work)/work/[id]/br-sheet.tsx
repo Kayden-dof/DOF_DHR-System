@@ -97,10 +97,19 @@ export function useBrSheet(recordId: string | null) {
   const load = useCallback(() => {
     if (!recordId) return;
     start(async () => {
+      setError(null);
       const r = await guard(loadBrSheet(recordId));
-      /* 연결이 끊겨 못 읽은 것을 «양식 없음» 으로 읽지 않는다 (개선 2) */
-      if ('error' in r && r.error === NET_FAIL) { setError(r.error); return; }
-      if ('error' in r) { setSheet(null); setNoForm(true); } else { setNoForm(false); setSheet(r); }
+      /*
+       * 못 읽은 것을 «양식 없음» 으로 읽지 않는다 (개선 2 · 전수 감사 L-02). 전에는 연결이 끊긴
+       * 것만 갈라 오류로 두고 그 밖의 오류는 «양식 없음» 으로 읽어 기록서 단추가 사라졌다.
+       * 이제 서버가 양식이 없다고 밝힌 때(noForm)만 그렇게 읽고, 나머지는 오류로 두어
+       * 화면이 «다시 읽기» 를 보인다.
+       */
+      if ('error' in r) {
+        if ('noForm' in r && r.noForm) { setSheet(null); setNoForm(true); } else { setError(r.error); }
+        return;
+      }
+      setNoForm(false); setSheet(r);
     });
   }, [recordId]);
   useEffect(() => { setSheet(null); setNoForm(false); setError(null); load(); }, [load]);
@@ -618,8 +627,12 @@ export function SheetViewer({ recordId, ctx, onClose }: {
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-canvas">
       <p className="text-sm text-muted">
-        {br.noForm ? '이 공정에는 등록된 제조기록서 양식이 없습니다' : '기록서를 읽는 중'}
+        {br.noForm ? '이 공정에는 등록된 제조기록서 양식이 없습니다'
+          : br.error && !br.pending ? `기록서를 읽지 못했습니다 - ${br.error}` : '기록서를 읽는 중'}
       </p>
+      {br.error && !br.pending && !br.noForm && (
+        <button type="button" onClick={br.load} className="btn-primary">다시 읽기</button>
+      )}
       <button type="button" onClick={onClose} className="btn-ghost">닫기</button>
     </div>
   );

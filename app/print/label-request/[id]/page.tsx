@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { lotsForIdentity } from '@/lib/print-identity';
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/session';
+import { requireUser, batchBack } from '@/lib/session';
 import { withActor } from '@/lib/db';
 import { fmtDate } from '@/lib/fmt';
 import { logPrint, printGate, viewParam } from '@/lib/print';
@@ -92,7 +92,7 @@ export default async function LabelRequestSheet({ params, searchParams }: {
       meta={meta}
       title="라벨요청서"
       subtitle={<>배치 {head.batch_no}</>}
-      back={`/production/${id}`}
+      back={batchBack(user, id)}
     >
       <table className="print-table">
         <tbody>
