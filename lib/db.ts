@@ -90,18 +90,37 @@ export interface Db {
   val<T = unknown>(sql: string, params?: unknown[]): Promise<T | undefined>;
 }
 
+/*
+ * 숫자가 아닌 숫자(NaN · Infinity)는 DB 에 보내지 않는다 (전수 감사 F-06).
+ *
+ * 화면 칸은 Number(form.get(...)) 로 읽는 곳이 마흔 곳 가까이다. «abc» 는 NaN, «1e999» 는 Infinity 가 되고,
+ * numeric 칸은 둘 다 받아 «0 보다 커야» 같은 CHECK 도 지나간다(NaN 은 어떤 수보다 크다). 칸마다 고치면 새로 만든
+ * 칸에서 또 빠진다 - DB 로 가는 이 한 자리에서 막는다. 배열 값(ids · qtys)은 한 겹 안까지 본다.
+ * 화면에는 raise exception 과 같은 길(P0001)로 문장이 그대로 나간다.
+ */
+function finiteParams(params: unknown[]): unknown[] {
+  const bad = (v: unknown) => typeof v === 'number' && !Number.isFinite(v);
+  for (const v of params) {
+    if (bad(v) || (Array.isArray(v) && v.some(bad))) {
+      throw Object.assign(new Error('숫자로 적어야 하는 칸에 숫자가 아닌 값이 있습니다. 숫자로 적으십시오'),
+                          { code: 'P0001' });
+    }
+  }
+  return params;
+}
+
 function wrap(client: PoolClient): Db {
   return {
     async rows(sql, params = []) {
-      const r = await client.query(sql, params as never[]);
+      const r = await client.query(sql, finiteParams(params) as never[]);
       return r.rows;
     },
     async one(sql, params = []) {
-      const r = await client.query(sql, params as never[]);
+      const r = await client.query(sql, finiteParams(params) as never[]);
       return r.rows[0];
     },
     async val(sql, params = []) {
-      const r = await client.query(sql, params as never[]);
+      const r = await client.query(sql, finiteParams(params) as never[]);
       return r.rows[0] ? (Object.values(r.rows[0])[0] as never) : undefined;
     },
   };
@@ -200,6 +219,8 @@ const CONSTRAINT_LABEL: Record<string, string> = {
   sales_order_line_live_uk: '한 주문서에 같은 형명은 한 줄만 적습니다 (취소한 줄은 세지 않습니다)',
   sales_order_line_qty_check: '주문 수량은 1 이상이어야 합니다',
   customer_biz_no_uk: '같은 사업자등록번호의 거래처가 이미 있습니다',
+  /* 두 번 누른 시작 (0221) */
+  process_record_open_uk: '이 공정을 이미 시작했습니다. 열린 기록에 이어 적으십시오.',
 };
 
 const COLUMN_LABEL: Record<string, string> = {

@@ -402,17 +402,18 @@ export async function reauth(user: SessionUser, pin: string): Promise<Reauth> {
   const { withActor } = await import('./db');
   const { verifyPin } = await import('./auth');
 
-  const locked = await withActor(user.id, (db) =>
-    db.val<number>('select login_lock_seconds($1)', [user.login_code]));
-  if ((locked ?? 0) > 0) {
-    return { ok: false, error: `여러 번 틀렸습니다. ${Math.ceil((locked ?? 0) / 60)}분 뒤에 다시 하십시오` };
+  /* 잠겼나 보고 이번 시도를 적는 것을 한 번에 (0220 · 전수 감사 F-04) */
+  const t = await withActor(user.id, (db) =>
+    db.one<{ attempt_id: string | null; lock_seconds: number }>('select * from login_begin($1)', [user.login_code]));
+  if ((t?.lock_seconds ?? 0) > 0) {
+    return { ok: false, error: `여러 번 틀렸습니다. ${Math.ceil((t?.lock_seconds ?? 0) / 60)}분 뒤에 다시 하십시오` };
   }
 
   const hash = await withActor(user.id, (db) =>
     db.val<string>('select pin_hash from app_user where id = $1', [user.id]));
 
   if (!await verifyPin(pin, hash ?? null)) {
-    await withActor(user.id, (db) => db.rows('select login_fail($1)', [user.login_code]));
+    await withActor(user.id, (db) => db.val('select login_fail_end($1, $2)', [user.login_code, t?.attempt_id ?? null]));
     return { ok: false, error: '본인 비밀번호가 맞지 않습니다' };
   }
   await withActor(user.id, (db) => db.rows('select login_ok($1)', [user.login_code]));

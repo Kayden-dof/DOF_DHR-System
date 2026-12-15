@@ -18,10 +18,11 @@ export async function unlock(pin: string): Promise<LoginState> {
   const me = await requireUser();
   if (!pin) return { error: '비밀번호를 입력하십시오' };
 
-  const lock = await withActor(null, (db) =>
-    db.val<number>(`select login_lock_seconds($1)`, [me.login_code]));
-  if (lock && lock > 0) {
-    return { error: `비밀번호를 여러 번 틀렸습니다. ${Math.ceil(lock / 60)}분 뒤에 다시 시도하십시오.` };
+  /* 잠겼나 보고 이번 시도를 적는 것을 한 번에 (0220 · 전수 감사 F-04) */
+  const t = await withActor(null, (db) =>
+    db.one<{ attempt_id: string | null; lock_seconds: number }>(`select * from login_begin($1)`, [me.login_code]));
+  if (t && t.lock_seconds > 0) {
+    return { error: `비밀번호를 여러 번 틀렸습니다. ${Math.ceil(t.lock_seconds / 60)}분 뒤에 다시 시도하십시오.` };
   }
 
   const row = await withActor(null, (db) =>
@@ -29,9 +30,8 @@ export async function unlock(pin: string): Promise<LoginState> {
       `select pin_hash from app_user where id = $1 and is_active and can_login`, [me.id]));
 
   if (!row || !(await verifyPin(pin, row.pin_hash))) {
-    await withActor(null, (db) => db.rows(`select login_fail($1)`, [me.login_code]));
     const after = await withActor(null, (db) =>
-      db.val<number>(`select login_lock_seconds($1)`, [me.login_code]));
+      db.val<number>(`select login_fail_end($1, $2)`, [me.login_code, t?.attempt_id ?? null]));
     if (after && after > 0) {
       return { error: `비밀번호를 여러 번 틀렸습니다. ${Math.ceil(after / 60)}분 뒤에 다시 시도하십시오.` };
     }

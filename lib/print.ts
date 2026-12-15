@@ -1,5 +1,5 @@
-import { createHmac } from 'node:crypto';
-import { withActor } from './db';
+import { createHmac, randomBytes } from 'node:crypto';
+import { withActor, type Db } from './db';
 import { requireUser } from './session';
 import { isReadOnly } from './roles';
 import { getBrand } from './brand';
@@ -169,6 +169,8 @@ interface LogArgs {
   pages?: number;
   /** 제조기록서는 인쇄와 동시에 그 묶음이 잠긴다 (S04). */
   lockDay?: boolean;
+  /** 발행권의 표 (0222). 같은 표가 다시 오면 새로 적지 않고 그때 나간 회차를 돌려준다 */
+  ticketNonce?: string;
 
   /**
    * 열람 모드. 대장에 쓰지 않고 **이미 나간 회차**를 연다.
@@ -419,6 +421,8 @@ interface Ticket {
   lock?: boolean;
   /** 그 종이에 담긴 제품 로트와 수량 (0105) */
   lots?: { l: string; q: number }[];
+  /** 한 번만 쓰는 표 (0222 · 전수 감사 F-12). 종이 자료 지문(data_hash)에는 들어가지 않는다 */
+  n?: string;
   exp: number;
 }
 
@@ -455,6 +459,7 @@ function makeTicket(a: LogArgs, hash: string): string {
     ml: a.materialLotId ?? null, eq: a.equipmentId ?? null,
     lock: a.lockDay || undefined,
     lots: a.lots?.map((l) => ({ l: l.productLotId, q: l.qty })),
+    n: randomBytes(12).toString('base64url'),
     exp: Date.now() + TICKET_TTL_MS,
   });
 }
@@ -484,6 +489,7 @@ export async function issueTicket(ticket: string): Promise<PrintMeta | { expired
     materialLotId: t.ml, equipmentId: t.eq,
     pages: t.p, lockDay: t.lock,
     lots: t.lots?.map((l) => ({ productLotId: l.l, qty: l.q })),
+    ticketNonce: t.n,
   });
 }
 
@@ -582,14 +588,37 @@ export async function logPrint(a: LogArgs): Promise<PrintMeta> {
     };
   }
 
+  type Row = { id: string; seq: number; printed_at: Date; doc_no: string | null; printed_by_name?: string };
   const row = await withActor(a.actorId, async (db) => {
+    /*
+     * 같은 발행권이 다시 오면(두 번 누름 · 다시 보내기) 새로 적지 않고 그때 나간 회차를 그대로 돌려준다 (0222).
+     * 표마다 차례로 돌게 잠가서, 동시에 온 둘째는 첫째가 적은 줄을 본다. 표가 없는 옛 발행권은 전과 같다.
+     */
+    if (a.ticketNonce) {
+      await db.rows(`select pg_advisory_xact_lock(hashtextextended('print_ticket:' || $1, 0))`, [a.ticketNonce]);
+      const used = await db.one<Row>(
+        `select rp.id, rp.seq, rp.printed_at, rp.doc_no, u.full_name as printed_by_name
+           from print_ticket_use t
+           join record_print rp on rp.id = t.record_print_id
+           join app_user u on u.id = rp.printed_by
+          where t.nonce = $1`, [a.ticketNonce]);
+      if (used) return used;
+    }
+    const r = await printOnce(db);
+    if (r && a.ticketNonce) {
+      await db.rows(`insert into print_ticket_use (nonce, record_print_id) values ($1, $2)`, [a.ticketNonce, r.id]);
+    }
+    return r;
+  }, { readOnly, reason: '인쇄' });
+
+  async function printOnce(db: Db): Promise<Row | undefined> {
     if (a.lockDay) {
-      return db.one<{ id: string; seq: number; printed_at: Date; doc_no: string | null }>(
+      return db.one<Row>(
         `select id, seq, printed_at, null::text as doc_no
            from print_day_record($1,$2,$3,$4,$5)`,
         [a.workOrderId, a.dayNo, a.workerId, hash, a.pages ?? 1]);
     }
-    const r = await db.one<{ id: string; seq: number; printed_at: Date; doc_no: string | null }>(
+    const r = await db.one<Row>(
       `select id, seq, printed_at, doc_no from record_print_log(
          $1::print_kind, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [a.kind, hash, a.workOrderId ?? null, a.productLotId ?? null,
@@ -608,7 +637,7 @@ export async function logPrint(a: LogArgs): Promise<PrintMeta> {
         [r.id, a.lots.map((l) => l.productLotId), a.lots.map((l) => l.qty)]);
     }
     return r;
-  }, { readOnly, reason: '인쇄' });
+  }
 
   return {
     kind: a.kind,
@@ -616,7 +645,7 @@ export async function logPrint(a: LogArgs): Promise<PrintMeta> {
     seq: row?.seq ?? 1,
     dataHash: hash,
     printedAt: kstStamp(row?.printed_at ?? new Date()),
-    printedBy: a.actorName,
+    printedBy: row?.printed_by_name ?? a.actorName,
     pages: a.pages ?? 1,
     docNo: row?.doc_no ?? null,
     /* 종이 머리에 나가는 회사 표시. 설정에서 온다 (§2.0 · 0070) */

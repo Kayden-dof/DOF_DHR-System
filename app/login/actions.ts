@@ -66,10 +66,16 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
    * 잠금은 사번 단위로만 건다. 접속지로도 걸면 좋겠지만 제조소가 공인 IP 하나를
    * 공유하면 한 사람의 오타로 전원이 잠긴다. 그 위험이 더 크다.
    */
+  /*
+   * 잠겼나 보는 것과 이번 시도를 적는 것을 DB 가 한 번에 한다 (0220 · 전수 감사 F-04). 따로 하면 한꺼번에
+   * 보낸 시도가 모두 «안 잠김» 을 보고 지나가 다섯 번 제한을 넘는다. 맞으면 아래 login_ok 가 지운다.
+   */
+  let attempt: string | null = null;
   try {
-    const lock = await withActor(null, (db) =>
-      db.val<number>(`select login_lock_seconds($1)`, [code]));
-    if (lock && lock > 0) return { error: lockMessage(lock) };
+    const t = await withActor(null, (db) =>
+      db.one<{ attempt_id: string | null; lock_seconds: number }>(`select * from login_begin($1)`, [code]));
+    if (t && t.lock_seconds > 0) return { error: lockMessage(t.lock_seconds) };
+    attempt = t?.attempt_id ?? null;
   } catch (e) {
     // 잠금 조회가 실패했다고 로그인을 막지는 않는다. 현장이 서 버린다.
     console.error('[login] 시도 제한 조회 실패', e);
@@ -101,11 +107,10 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
 
   if (!ok || !row) {
     try {
-      await withActor(null, (db) => db.rows(`select login_fail($1)`, [code]));
       // 이번 실패로 잠겼으면 그 사실을 바로 알린다. 몇 번 남았는지는 알리지
       // 않는다 - 남은 횟수를 알려 주면 그 수만큼만 시도하고 기다리면 된다.
       const lock = await withActor(null, (db) =>
-        db.val<number>(`select login_lock_seconds($1)`, [code]));
+        db.val<number>(`select login_fail_end($1, $2)`, [code, attempt]));
       if (lock && lock > 0) return { error: lockMessage(lock) };
     } catch (e) {
       console.error('[login] 실패 기록 실패', e);
