@@ -230,7 +230,8 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
             출고할 주문이 없습니다.
           </Empty>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          /* 판은 위 선만 긋고 안쪽 여백이 없다 - 단추가 선에 붙지 않게 띄운다 (사용자 12-15) */
+          <div className="flex flex-wrap gap-2 pt-4">
             {d.customers.map((c) => (
               <Link key={c.id} href={`/shipping/ship?c=${c.id}`}
                     className={c.id === cId ? 'btn-primary' : 'btn-ghost'}>
