@@ -522,6 +522,69 @@ export async function addSolutionInput(_p: FormState, form: FormData): Promise<F
   return correctSolutionInput(form, 'add');
 }
 
+/*
+ * 원료 투입량을 맞는 수량으로 고치기 (사용자 2026-12-15 «원액 제조할 때 수치 잘못 넣은 거 수정»).
+ *
+ * 사람은 실제로 넣은 양만 적는다. 지금 순량(v_solution_input)과의 차이를 여기서 셈해 되돌리기
+ * (return_solution_input) 또는 더하기(add_solution_input) 한 줄을 적는다. 원래 줄은 고치지 않고
+ * 정정 줄이 더해진다 (0121) - 새 DB 함수는 없다. 순량을 읽고 줄을 적는 것이 한 트랜잭션이라 그
+ * 사이에 다른 정정이 끼어 차이가 어긋나지 않게 원액마다 트랜잭션 잠금을 건다. 0 으로 고치면 그 원료를
+ * 모두 되돌린다.
+ */
+export async function setSolutionInput(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const solId = String(form.get('solution_lot_id') ?? '').trim();
+    const rawId = String(form.get('set_lot_id') ?? '').trim();
+    const reason = String(form.get('reason') ?? '').trim();
+
+    if (!solId) return { error: '어느 원액인지 알 수 없습니다' };
+    if (!rawId) return { error: '고칠 원료 로트를 고르십시오' };
+    const target = num(form.get('qty'), '실제 투입량');
+    if (target < 0) return { error: '실제 투입량은 0 이상으로 적으십시오' };
+    if (!reason) return { error: '왜 고치는지 적으십시오' };
+
+    const r = await withActor(me.id, async (db) => {
+      await db.val(`select pg_advisory_xact_lock(hashtext('solution-input:' || $1))`, [solId]);
+      const cur = Number(await db.val<string>(
+        `select coalesce((select qty from v_solution_input
+                           where solution_lot_id = $1 and material_lot_id = $2), 0)::text`,
+        [solId, rawId]) ?? 0);
+      const diff = Math.round((target - cur) * 1e6) / 1e6;
+      if (diff === 0) {
+        throw new Error(`지금 투입량이 이미 ${cur} 입니다. 고칠 것이 없습니다`);
+      }
+      const why = `투입량 ${cur} → ${target} / ${reason}`;
+      await db.val(
+        diff < 0
+          ? `select return_solution_input($1::uuid, $2::uuid, $3::numeric, $4::text)`
+          : `select add_solution_input($1::uuid, $2::uuid, $3::numeric, $4::text)`,
+        [solId, rawId, Math.abs(diff), why]);
+      const lot = await db.one<{ lot_no: string; usage_uom: string }>(
+        `select ml.lot_no, i.usage_uom
+           from material_lot ml join item i on i.id = ml.item_id
+          where ml.id = $1`, [rawId]);
+      return { cur, diff, lot_no: lot?.lot_no ?? '', uom: lot?.usage_uom ?? '' };
+    }, { reason: `원액 원료 투입량 정정 · ${reason}` });
+
+    bump();
+    revalidatePath('/material/movement');
+    revalidatePath(`/trace/material/${solId}`);
+    revalidatePath(`/trace/material/${rawId}`);
+
+    return {
+      ok: true,
+      message: `원료 로트 ${r.lot_no} 투입량을 ${r.cur} → ${target} ${r.uom} 로 고쳤습니다 `
+        + (r.diff < 0
+          ? `(${Math.abs(r.diff)} ${r.uom} 되돌림, 원료 재고로 돌아감).`
+          : `(${r.diff} ${r.uom} 더함, 원료 재고에서 빠짐).`)
+        + ' 원래 줄은 그대로 남고 정정 줄이 더해졌습니다.',
+    };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
 export async function suggestMinStock(): Promise<FormState> {
   try {
     const me = await mgr();

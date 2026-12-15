@@ -76,8 +76,9 @@ interface ProductLotRow {
   handed: number; scrapped: number; receivers: string | null; research: boolean;
 }
 
-export default async function TraceDetail({ params }: {
+export default async function TraceDetail({ params, searchParams }: {
   params: Promise<{ kind: string; id: string }>;
+  searchParams: Promise<{ correct?: string }>;
 }) {
   const user = await requireUser();
   if (!hasRole(user, 'SYS_ADMIN', 'PROD_MGR', 'VIEWER', 'QP')) {
@@ -85,7 +86,9 @@ export default async function TraceDetail({ params }: {
   }
   const { kind, id } = await params;
 
-  if (kind === 'material') return <MaterialView me={user} id={id} />;
+  /* 재고 증감의 «투입량 정정» 링크는 ?correct=1 로 와서 원료 줄 바로잡기를 펼쳐 연다 */
+  const openCorrect = (await searchParams).correct === '1';
+  if (kind === 'material') return <MaterialView me={user} id={id} openCorrect={openCorrect} />;
   if (kind === 'product' || kind === 'batch') {
     return <BatchView me={user} kind={kind} id={id} />;
   }
@@ -96,7 +99,9 @@ export default async function TraceDetail({ params }: {
 
 type Me = { id: string; roles: RoleCode[] };
 
-async function MaterialView({ me, id }: { me: Me; id: string }) {
+async function MaterialView({ me, id, openCorrect = false }: {
+  me: Me; id: string; openCorrect?: boolean;
+}) {
   /* 원액의 원료 줄을 바로잡는 자리는 자재를 관리하는 사람에게만 낸다 (액션의 mgr 과 같다) */
   const canCorrect = me.roles.includes('SYS_ADMIN') || me.roles.includes('PROD_MGR');
 
@@ -249,7 +254,7 @@ async function MaterialView({ me, id }: { me: Me; id: string }) {
               )}
               {canCorrect && (
                 <SolutionCorrectForm solutionId={id} inputs={d.inputs} lots={d.rawLots}
-                                     used={d.products.length > 0} />
+                                     used={d.products.length > 0} open={openCorrect} />
               )}
             </Panel>
           </>

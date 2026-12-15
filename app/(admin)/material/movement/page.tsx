@@ -28,6 +28,8 @@ interface MoveRow {
   id: string; type: string; qty: string; reason_code: string; reason_detail: string | null;
   registered_at: Date; lot_no: string; item_code: string; item_name: string;
   usage_uom: string; batch_no: string | null; registered_by_name: string | null;
+  /** 원액을 가리키는 줄(원액 제조 · 원액 정정)이면 그 원액 로트 */
+  solution_lot_id: string | null;
 }
 
 export default async function MovementPage() {
@@ -102,7 +104,8 @@ export default async function MovementPage() {
       `select * from (
          select 'm-' || sm.id::text as id, sm.type::text as type, sm.qty, sm.reason_code, sm.reason_detail,
                 sm.registered_at, ml.lot_no, i.code as item_code, i.name as item_name,
-                i.usage_uom, wo.batch_no, u.full_name as registered_by_name
+                i.usage_uom, wo.batch_no, u.full_name as registered_by_name,
+                sm.solution_lot_id::text as solution_lot_id
            from stock_movement sm
            join material_lot ml on ml.id = sm.material_lot_id
            join item i on i.id = ml.item_id
@@ -110,7 +113,7 @@ export default async function MovementPage() {
            left join work_order wo on wo.id = sm.work_order_id
          union all
          select 'r-' || ml.id::text, 'RECEIVE', ml.qty_received, '입고', nullif(ml.coa_no, ''),
-                ml.received_at, ml.lot_no, i.code, i.name, i.usage_uom, null, u.full_name
+                ml.received_at, ml.lot_no, i.code, i.name, i.usage_uom, null, u.full_name, null
            from material_lot ml
            join item i on i.id = ml.item_id
            left join app_user u on u.id = ml.registered_by
@@ -151,6 +154,7 @@ export default async function MovementPage() {
                 <span className="tnum text-xs text-faint">제조 {fmtDate(l.made_on)} · 남은 {num(l.qty_available)} {l.usage_uom}</span>
                 <span className="ml-auto flex items-center gap-3">
                   <span className="text-xs text-muted">{l.entries > 0 ? `적은 칸 ${l.entries}` : '아직 적지 않음'}</span>
+                  <Link href={`/trace/material/${l.id}?correct=1#correct`} className="qd-text-action">투입량 정정</Link>
                   <Link href={`/material/solution/${l.id}`} className="qd-text-action">제조기록서</Link>
                 </span>
               </li>
@@ -201,6 +205,13 @@ export default async function MovementPage() {
                         {m.reason_code}
                         {m.reason_detail && (
                           <span className="text-muted"> · {m.reason_detail}</span>
+                        )}
+                        {/* 원액 원료 줄은 원액 화면의 원료 줄 바로잡기로 고친다 (사용자 2026-12-15) */}
+                        {m.solution_lot_id && (
+                          <Link href={`/trace/material/${m.solution_lot_id}?correct=1#correct`}
+                                className="qd-text-action ml-2 whitespace-nowrap">
+                            투입량 정정
+                          </Link>
                         )}
                       </td>
                       <td className="td font-mono text-muted">{m.batch_no ?? ''}</td>

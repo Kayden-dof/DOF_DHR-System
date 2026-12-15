@@ -3,7 +3,7 @@
 import { useActionState, useId } from 'react';
 import { Msg, Caution } from '@/components/ui';
 import type { FormState } from '@/lib/forms';
-import { returnSolutionInput, addSolutionInput } from './actions';
+import { returnSolutionInput, addSolutionInput, setSolutionInput } from './actions';
 import { num } from '@/lib/fmt';
 
 /* ---------------------------------------------------------------------------
@@ -11,6 +11,8 @@ import { num } from '@/lib/fmt';
 
    원료 줄은 고쳐 쓰지 않는다. 틀리게 적었으면 같은 원액을 가리키는 줄을 더한다.
 
+     맞는 수량으로 고치기   실제 투입량만 적으면 차이를 셈해 되돌리기 · 더하기 한 줄을 적는다
+                            (사용자 2026-12-15 «수치 잘못 넣은 거 수정»)
      되돌리기   잘못 고른 원료 · 많이 적은 수량. 원료 재고가 돌아온다
      더하기     실제로 썼는데 빠뜨린 원료. 원료 재고에서 빠지고 원액에 이어진다
 
@@ -21,6 +23,7 @@ import { num } from '@/lib/fmt';
    추적이 끊긴다. 그때는 일탈 대장에 그 원액 로트를 걸어 적게 한다.
 
    원액 추적 화면의 원료 표 아래에 접어 둔다. 펼치지 않아도 폼은 화면에 있다.
+   재고 증감 화면의 «투입량 정정» 링크(?correct=1)로 들어오면 펼친 채로 연다.
    생산관리자 · 시스템관리자에게만 그린다 - 액션도 같은 역할을 다시 묻는다.
 --------------------------------------------------------------------------- */
 
@@ -35,24 +38,28 @@ export interface RawLotOpt {
   id: string; lot_no: string; item_name: string; usage_uom: string; qty_available: string;
 }
 
-export default function SolutionCorrectForm({ solutionId, inputs, lots, used }: {
+export default function SolutionCorrectForm({ solutionId, inputs, lots, used, open = false }: {
   solutionId: string;
   inputs: SolutionInputOpt[];
   lots: RawLotOpt[];
   /** 이 원액이 공정에 투입된 적이 있는가 (material_issue) */
   used: boolean;
+  /** 펼친 채로 열기 (재고 증감의 «투입량 정정» 링크) */
+  open?: boolean;
 }) {
   const uid = useId();
   const [backState, backAction, backPending] =
     useActionState<FormState, FormData>(returnSolutionInput, {});
   const [addState, addAction, addPending] =
     useActionState<FormState, FormData>(addSolutionInput, {});
+  const [setState, setAction, setPending] =
+    useActionState<FormState, FormData>(setSolutionInput, {});
 
   return (
-    <details className="border-t border-line">
+    <details id="correct" open={open} className="border-t border-line">
       <summary className="cursor-pointer px-4 py-2 text-xs font-semibold text-muted hover:bg-canvas">
         원료 줄 바로잡기
-        <span className="ml-2 font-normal text-faint">잘못 고른 원료 · 빠뜨린 원료 · 제조일 오기</span>
+        <span className="ml-2 font-normal text-faint">투입량 오기 · 잘못 고른 원료 · 빠뜨린 원료 · 제조일 오기</span>
       </summary>
 
       <div className="space-y-4 px-4 pb-4 pt-2">
@@ -60,6 +67,46 @@ export default function SolutionCorrectForm({ solutionId, inputs, lots, used }: 
           원료 줄은 고쳐 쓰지 않습니다. 되돌리거나 더한 줄이 원래 줄 옆에 남고, 위 표는
           그 합을 보여 줍니다. 원액 단가는 만들 때 정한 값 그대로입니다.
         </Caution>
+
+        <form action={setAction} className="space-y-3 rounded-md border border-line p-3">
+          <input type="hidden" name="solution_lot_id" value={solutionId} />
+          <div>
+            <p className="text-sm font-semibold text-ink">맞는 수량으로 고치기</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+              투입량을 잘못 적었을 때. 실제로 넣은 양만 적으면 차이만큼 되돌리거나 더하는 줄을
+              적습니다. 0 을 적으면 그 원료를 모두 되돌립니다.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor={`${uid}-set_lot_id`}>원료 로트</label>
+              <select id={`${uid}-set_lot_id`} name="set_lot_id" required
+                      disabled={inputs.length === 0} defaultValue="" className="input">
+                <option value="">고르십시오</option>
+                {inputs.map((x) => (
+                  <option key={x.material_lot_id} value={x.material_lot_id}>
+                    {x.material_lot_no} · {x.item_name} (지금 {num(x.qty)} {x.usage_uom})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor={`${uid}-set-qty`}>실제 투입량</label>
+              <input id={`${uid}-set-qty`} name="qty" type="number" step="any" min="0" required
+                     className="input tnum" />
+            </div>
+            <div>
+              <label className="label" htmlFor={`${uid}-set-reason`}>사유</label>
+              <input id={`${uid}-set-reason`} name="reason" required autoComplete="off"
+                     placeholder="예: 160 g 을 1600 g 으로 잘못 적음" className="input" />
+            </div>
+          </div>
+          <Msg state={setState} />
+          <button type="submit" disabled={setPending || inputs.length === 0}
+                  className="btn-primary">
+            고치기
+          </button>
+        </form>
 
         <div className="grid gap-4 lg:grid-cols-2">
           <form action={backAction} className="space-y-3 rounded-md border border-line p-3">
