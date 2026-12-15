@@ -205,7 +205,7 @@ export function FloorPlan({ rooms, equipment, writable }: {
                   : '설비 점을 끌어 옮깁니다. 방이나 점을 누르면 아래에 내용이 나옵니다.'}
             </p>
             {armed && (
-              <button type="button" onClick={() => setArmed(null)} className="qd-text-action">취소</button>
+              <button type="button" onClick={() => setArmed(null)} className="qd-text-action">닫기</button>
             )}
           </div>
         )}
@@ -591,7 +591,7 @@ function RoomPanel({ room, equipment, writable, onPick, onGone }: {
                 <button type="submit" disabled={deleting} className="qd-text-action qd-text-action--danger">
                   {room.code} 지우기
                 </button>
-                <button type="button" onClick={() => setSure(false)} className="qd-text-action">취소</button>
+                <button type="button" onClick={() => setSure(false)} className="qd-text-action">닫기</button>
               </>
             ) : (
               <button type="button" onClick={() => setSure(true)} className="qd-text-action qd-text-action--danger">

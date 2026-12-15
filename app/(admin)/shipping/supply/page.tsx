@@ -44,7 +44,7 @@ export default async function SupplyPage({ searchParams }: { searchParams: Promi
 
       <Panel title={`${y}년 ${Number(mo)}월`} note={`${num(rows.length)}건 · ${num(total)}개`}>
         {rows.length === 0 ? (
-          <Empty>이 달에 출고한 제품이 없습니다.</Empty>
+          <Empty>이 달에 출고한 제품이 없습니다</Empty>
         ) : (
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul" data-grow="2">

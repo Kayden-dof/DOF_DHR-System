@@ -483,8 +483,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
       <div id="board-today" className="scroll-mt-6">
       <Panel title="오늘" note={fmtDate(today)}>
         {todayRows.length === 0 ? (
-          <Empty hint="재단에서 제조번호를 붙이면 그 제조일로 여기 올라옵니다.">
-            오늘 제조번호가 붙은 제품이 없습니다.
+          <Empty hint="재단에서 제조번호를 붙이면 그 제조일로 여기 올라옵니다">
+            오늘 제조번호가 붙은 제품이 없습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">
@@ -524,7 +524,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
                      label={(b) => fmtDate(b.bucket)}
                      total={week} won={won} pct={pct}
                      empty="이번 주 기록이 없습니다."
-                     hint="생산과 출고가 기록되면 날짜별로 나뉩니다." />
+                     hint="생산과 출고가 기록되면 날짜별로 나뉩니다" />
       </Panel>
       </div>
 
@@ -535,7 +535,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
                      label={(b) => b.bucket.slice(0, 7)}
                      won={won} pct={pct}
                      empty="기록이 없습니다."
-                     hint="생산과 출고가 기록되면 달별로 나뉩니다." />
+                     hint="생산과 출고가 기록되면 달별로 나뉩니다" />
 
         <div className="border-t border-line-soft bg-canvas px-4 py-3">
           <dl className="grid gap-x-6 gap-y-1.5 text-xs leading-relaxed sm:grid-cols-2">
@@ -569,7 +569,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
       <div id="board-money" className="scroll-mt-6">
       <Panel title="수입 · 지출" note="달별 · 원 · VAT 별도">
         {d.money.length === 0 ? (
-          <Empty hint="출고 · 생산 · 입고가 기록되면 달별로 나뉩니다.">기록이 없습니다.</Empty>
+          <Empty hint="출고 · 생산 · 입고가 기록되면 달별로 나뉩니다">기록이 없습니다</Empty>
         ) : (
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul">
@@ -646,8 +646,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
       <Panel title="제품코드별 자재 원가"
              info="배치 공통분은 면적으로 나눕니다">
         {d.itemCost.length === 0 ? (
-          <Empty hint="자재 로트에 매입 단가가 있고 그 자재가 공정에 투입되어야 값이 나옵니다.">
-            원가를 낼 자료가 없습니다.
+          <Empty hint="자재 로트에 매입 단가가 있고 그 자재가 공정에 투입되어야 값이 나옵니다">
+            원가를 낼 자료가 없습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">
@@ -709,7 +709,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
       {/* 재단 전 부적합 ── 단위가 달라 따로 둔다 --------------------------- */}
       {d.wipNc.length > 0 && (
         <Panel title="반제품 부적합"
-               note="단위가 장입니다. 제품 개수와 더하지 않습니다">
+               note="단위가 장입니다. 제품 개수와 더하지 않습니다.">
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul" data-grow="3">
               <thead>

@@ -61,7 +61,7 @@ export async function MySettings({ user }: { user: SessionUser }) {
 
       {/* 기기에 걸리는 것이라 계정과 상관없지만, 패드를 처음 맞출 때 찾는 자리가 여기다 */}
       <Panel title="앱으로 설치"
-             info="홈 화면이나 시작 메뉴의 아이콘으로 바로 열고, 주소창 없이 화면을 넓게 씁니다.">
+             info="홈 화면이나 시작 메뉴의 아이콘으로 바로 열고, 주소창 없이 화면을 넓게 씁니다">
         <InstallApp />
       </Panel>
     </div>

@@ -47,7 +47,7 @@ export default function ResearchLotPrice({ lot, readOnly = false }: { lot: Resea
           </div>
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
             <button type="submit" disabled={pending} className="btn-primary flex-1">
               {pending ? '적는 중' : '단가를 적는다'}
             </button>

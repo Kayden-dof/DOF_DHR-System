@@ -167,7 +167,9 @@ export default [
     const ui = src('app/(work)/work/[id]/br-sheet.tsx');
     t.ok(ui.includes('sheet.autoIssued && sheet.autoIssued.length > 0') && ui.includes('기록서에 적은 대로 투입했습니다'),
       '넣은 것을 기록서 위에 알린다');
-    t.ok(ui.includes('«자재 기록» 의 투입 줄에서 정정합니다'), '틀렸을 때 고치는 길을 함께 알린다');
+    /* 고치는 자리는 공정 화면의 «넣은 자재» 묶음 - 화면에 있는 이름으로 가리킨다 (전수 감사 U-09) */
+    t.ok(ui.includes('«넣은 자재» 에서 그 줄을 눌러 정정합니다'), '틀렸을 때 고치는 길을 함께 알린다');
+    t.ok(src('app/(work)/work/[id]/panel/operation-card.tsx').includes('>넣은 자재</h3>'), '그 묶음에 제목이 있다');
   },
 },
 

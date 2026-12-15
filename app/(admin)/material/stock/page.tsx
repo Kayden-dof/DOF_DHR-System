@@ -209,8 +209,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
 
       <Panel title="연구용 로트" info="연구용 샘플 배치만 씁니다 · 재고에서 빠지지 않습니다">
         {d.researchLots.length === 0 ? (
-          <Empty hint="연구용 샘플 배치에서 품목의 연구용 로트를 처음 고르면 여기 생깁니다.">
-            연구용 로트가 없습니다.
+          <Empty hint="연구용 샘플 배치에서 품목의 연구용 로트를 처음 고르면 여기 생깁니다">
+            연구용 로트가 없습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">
@@ -242,8 +242,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
 
       <Panel title="완제품" note="유효기한 순">
         {finished.length === 0 ? (
-          <Empty hint="재단에서 제조번호가 붙으면 잔여 수량이 여기 잡힙니다.">
-            출하 가능한 완제품이 없습니다.
+          <Empty hint="재단에서 제조번호가 붙으면 잔여 수량이 여기 잡힙니다">
+            출하 가능한 완제품이 없습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">

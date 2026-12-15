@@ -93,7 +93,7 @@ export function RecordFixForm({ woId, rec, dayChoices, onCancel, onDone }: {
         <button type="submit" disabled={pending || !changed || !why.trim()} className="btn-primary flex-1">
           {pending ? '고치는 중' : '고친다'}
         </button>
-        <button type="button" onClick={onCancel} className="btn-ghost flex-1">그만</button>
+        <button type="button" onClick={onCancel} className="btn-ghost flex-1">닫기</button>
       </div>
     </form>
   );

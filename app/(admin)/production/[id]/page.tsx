@@ -666,7 +666,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       >
         {d.lots.length === 0 ? (
           <Empty hint={cutHint}>
-            아직 제조번호가 붙지 않았습니다.
+            아직 제조번호가 붙지 않았습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">
@@ -788,8 +788,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         ) : undefined}
       >
         {d.days.length === 0 ? (
-          <Empty hint="현장 화면에서 작업자가 공정을 시작하면 일차가 생깁니다.">
-            아직 공정 기록이 없습니다.
+          <Empty hint="현장 화면에서 작업자가 공정을 시작하면 일차가 생깁니다">
+            아직 공정 기록이 없습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">
@@ -853,8 +853,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         }
       >
         {d.records.length === 0 ? (
-          <Empty hint="현장 화면에서 적은 공정이 일차별로 여기 모입니다.">
-            기록이 없습니다.
+          <Empty hint="현장 화면에서 적은 공정이 일차별로 여기 모입니다">
+            기록이 없습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">
@@ -981,7 +981,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       {d.prints.length > 0 && (
         <Panel
           title="인쇄 이력"
-          info="재출력한 회차가 있으면 앞 종이를 회수하고 그 사실을 남깁니다"
+          note="재출력한 회차가 있으면 앞 종이를 회수하고 그 사실을 남깁니다"
         >
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul" data-grow="0">

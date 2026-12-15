@@ -175,8 +175,8 @@ export default async function ProductionOverview() {
           <Panel title="수주별 생산 현황" note="출고 마감 이른 순 · 오늘부터 차례대로 만들 때"
                  action={canPlan && writable ? <Link href="/production/plan" className="text-xs font-semibold text-brand hover:underline">주문에서 계획</Link> : undefined}>
             {outlooks.length === 0 ? (
-              <Empty hint="수주가 들어오면 주문 줄마다 남은 배치와 출고 마감까지의 여유가 여기 나옵니다.">
-                만들 수주가 없습니다.
+              <Empty hint="수주가 들어오면 주문 줄마다 남은 배치와 출고 마감까지의 여유가 여기 나옵니다">
+                만들 수주가 없습니다
               </Empty>
             ) : (
               <ul className="-mb-px">

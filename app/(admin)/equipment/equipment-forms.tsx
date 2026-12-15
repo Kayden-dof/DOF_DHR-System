@@ -357,7 +357,7 @@ export function EquipCard({ e, ops, warnDays, writable = true }: {
             </button>
             <button type="button" onClick={() => setEdit(false)}
                     className="btn-ghost">
-              취소
+              닫기
             </button>
           </div>
         </form>
@@ -645,7 +645,7 @@ function DeleteHistory({ id }: { id: string }) {
           </span>
           <button type="submit" disabled={pending}
                   className="qd-text-action qd-text-action--danger">지운다</button>
-          <button type="button" onClick={() => setSure(false)} className="qd-text-action">취소</button>
+          <button type="button" onClick={() => setSure(false)} className="qd-text-action">닫기</button>
         </>
       ) : (
         <button type="button" onClick={() => setSure(true)}

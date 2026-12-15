@@ -171,14 +171,14 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
       />
 
       <Truncated shown={d.lots.length} cap={200}
-                 hint="찾는 로트가 없으면 상태로 거르거나 로트번호 · 품목 · 성적서 번호로 검색하십시오." />
+                 hint="찾는 로트가 없으면 상태로 거르거나 로트번호 · 품목 · 성적서 번호로 검색하십시오" />
 
       <Panel>
         {d.lots.length === 0 ? (
           <Empty hint={status || q || due
             ? '위에서 상태를 전체로 돌리거나 검색어를 지워 보십시오.'
             : '오른쪽 위 자재 입고 등록에서 성적서 번호와 함께 넣습니다.'}>
-            해당하는 자재 로트가 없습니다.
+            해당하는 자재 로트가 없습니다
           </Empty>
         ) : (
           <Table grow={2}>

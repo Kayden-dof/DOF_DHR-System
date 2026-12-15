@@ -120,7 +120,7 @@ export default async function SalesOrdersPage() {
 
       <Panel title="진행 중인 주문" note="출고 마감일 · 납품요청일이 이른 것부터">
         {open.length === 0 ? (
-          <Empty hint="위에서 거래처 · 고객 발주번호 · 형명 줄을 적어 등록합니다.">진행 중인 주문이 없습니다.</Empty>
+          <Empty hint="위에서 거래처 · 고객 발주번호 · 형명 줄을 적어 등록합니다">진행 중인 주문이 없습니다</Empty>
         ) : (
           <div className="space-y-4">
             {[...open].sort((a, b) => (a.ship_by ?? '9999').localeCompare(b.ship_by ?? '9999')
@@ -141,7 +141,7 @@ export default async function SalesOrdersPage() {
       <Panel title="거래처" info="계약 형명이 있는 거래처는 주문 줄 단가를 계약 단가로 채우고, 계약에 없는 형명을 알립니다"
              action={viewer ? undefined : <CustomerButton label="거래처 등록" models={d.models} />}>
         {d.customers.length === 0 ? (
-          <Empty hint="주문 등록에서 새 거래처를 고르거나 거래처 등록으로 넣습니다.">등록된 거래처가 없습니다.</Empty>
+          <Empty hint="주문 등록에서 새 거래처를 고르거나 거래처 등록으로 넣습니다">등록된 거래처가 없습니다</Empty>
         ) : (
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul" data-grow="6">

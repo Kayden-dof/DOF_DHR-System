@@ -162,8 +162,8 @@ export default async function BackupPage() {
         info="언제 누가 떴는지 남습니다. 파일 자체는 시스템에 담지 않습니다."
       >
         {d.logs.length === 0 ? (
-          <Empty hint="위의 내려받기를 누르면 여기 남습니다.">
-            아직 뜬 백업이 없습니다.
+          <Empty hint="위의 내려받기를 누르면 여기 남습니다">
+            아직 뜬 백업이 없습니다
           </Empty>
         ) : (
           <TableWrap>
@@ -207,8 +207,8 @@ export default async function BackupPage() {
         info="되돌린 사실은 복구가 덮지 않습니다. 이 표만은 그대로 쌓입니다."
       >
         {d.restores.length === 0 ? (
-          <Empty hint="위의 백업 파일 넣기로 되돌리면 여기 남습니다.">
-            되돌린 적이 없습니다.
+          <Empty hint="위의 백업 파일 넣기로 되돌리면 여기 남습니다">
+            되돌린 적이 없습니다
           </Empty>
         ) : (
           <TableWrap>

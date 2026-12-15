@@ -225,7 +225,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
       )}
       <Panel title="발주 업체" note="출고할 주문이 남은 거래처">
         {d.customers.length === 0 ? (
-          <Empty hint="수주에서 고객 주문을 먼저 적으면 여기 나옵니다."
+          <Empty hint="수주에서 고객 주문을 먼저 적으면 여기 나옵니다"
                  action={<Unblock fix={fixAt(user, '/shipping/orders')} todo="수주 보기" />}>
             출고할 주문이 없습니다.
           </Empty>
@@ -244,7 +244,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
       {cId && (
         <Panel title="주문 줄" info="고르면 그 형명의 출고 가능 로트가 아래에 나옵니다">
           {d.lines.length === 0 ? (
-            <Empty>이 거래처에 출고할 주문 줄이 없습니다.</Empty>
+            <Empty>이 거래처에 출고할 주문 줄이 없습니다</Empty>
           ) : (
             <div className="qd-table-scroll">
               <table className="qd-table qd-table--hangul" data-grow="2">
@@ -296,12 +296,12 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
                note="멸균 보고서가 적혔거나 생략한 로트 · 유효기한이 이른 것부터"
                info="검토 칸에 마우스를 올리면 주문과 실제 값이 보입니다">
           {d.lots.length === 0 ? (
-            <Empty hint="멸균 위탁에서 회수일과 멸균 보고서 번호를 적으면 여기 나옵니다."
+            <Empty hint="멸균 위탁에서 회수일과 멸균 보고서 번호를 적으면 여기 나옵니다"
                    action={<Unblock fix={fixAt(user, '/shipping/steril')} todo="멸균 위탁 보기" />}>
               이 형명으로 출고할 수 있는 로트가 없습니다.
             </Empty>
           ) : viewer ? (
-            <Empty>열람 계정은 출고를 기록하지 않습니다.</Empty>
+            <Empty>열람 계정은 출고를 기록하지 않습니다</Empty>
           ) : (
             <ShipList lots={d.lots} line={d.line} today={d.today ?? ''} />
           )}
@@ -310,7 +310,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
 
       {d.waiting.length > 0 && (
         <Panel title="멸균 보고서 대기"
-               info="멸균 위탁에서 회수일과 멸균 보고서 번호를 적으면 출고할 수 있습니다. 멸균 보고서가 있는 수량이 다 나간 로트도 여기 나옵니다. 보고서 없이 내보내는 로트(멸균 선량 샘플 등)는 «생략» 에 사유를 적습니다">
+               info="멸균 위탁에서 회수일과 멸균 보고서 번호를 적으면 출고할 수 있습니다. 멸균 보고서가 있는 수량이 다 나간 로트도 여기 나옵니다. 보고서 없이 내보내는 로트(멸균 선량 샘플 등)는 «생략» 에 사유를 적습니다.">
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul" data-grow="2">
               <thead>
@@ -401,8 +401,8 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
 
       <Panel title="출고 이력">
         {d.shipments.length === 0 ? (
-          <Empty hint="위에서 발주 업체 · 주문 줄 · 로트를 골라 출고하면 여기 남습니다.">
-            출고 기록이 없습니다.
+          <Empty hint="위에서 발주 업체 · 주문 줄 · 로트를 골라 출고하면 여기 남습니다">
+            출고 기록이 없습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">
@@ -454,9 +454,9 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
       </Panel>
 
       <Panel title="인계 이력" note="품질 · 연구개발에 넘긴 샘플"
-             info="요청 대장의 인계입니다. 출고 · 수입 · 공급내역에는 들지 않습니다. 적고 취소하는 것은 요청 화면에서 합니다">
+             info="요청 대장의 인계입니다. 출고 · 수입 · 공급내역에는 들지 않습니다. 적고 취소하는 것은 요청 화면에서 합니다.">
         {d.handovers.length === 0 ? (
-          <Empty hint="요청 화면의 «인계 더하기»로 적으면 여기 남습니다.">인계 기록이 없습니다.</Empty>
+          <Empty hint="요청 화면의 «인계 더하기»로 적으면 여기 남습니다">인계 기록이 없습니다</Empty>
         ) : (
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul" data-grow="5">

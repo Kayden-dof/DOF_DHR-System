@@ -71,7 +71,8 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
   const [poId, setPoId] = useState('');
 
   const pool = useMemo(() => items.filter((i) => i.type !== 'FIN'), [items]);
-  const item = pool.find((i) => i.id === itemId) ?? pool[0];
+  /* 고르지 않으면 비워 둔다 - 첫 줄이 말없이 들어가지 않게 (전수 감사 U-05). 후보가 하나면 골라 두고 그렇다고 적는다 */
+  const item = pool.find((i) => i.id === itemId) ?? (pool.length === 1 ? pool[0] : undefined);
   /* 로트 없이 쓰는 소모품 - 성적서 · 공급자 로트가 필수가 아니다 (0144) */
   const loose = item?.lot_tracked === false;
   const conv = Number(item?.conversion ?? 1);
@@ -84,11 +85,12 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
    * 품목의 기본 공급자 → 승인된 첫 공급자. 전에는 목록 첫 줄이었고 그것이
    * 정지된 공급자였다.
    */
+  const approved = suppliers.filter((s) => s.status === 'APPROVED');
   const pickedSupplier = supplierId
     || po?.supplier_id
     || item?.default_supplier_id
-    || suppliers.find((s) => s.status === 'APPROVED')?.id
-    || suppliers[0]?.id || '';
+    || (approved.length === 1 ? approved[0].id : '');
+  const onlySupplier = !supplierId && !po && !item?.default_supplier_id && approved.length === 1;
 
   /*
    * 발주를 고르면 그 발주의 값으로 채운다.
@@ -207,10 +209,12 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
           <label className="label" htmlFor={`${uid}-item_id`}>품목</label>
           <select id={`${uid}-item_id`} name="item_id" required value={item?.id ?? ''}
                   onChange={(e) => pickItem(e.target.value)} className="input">
+            {pool.length !== 1 && <option value="">선택하십시오</option>}
             {pool.map((i) => (
               <option key={i.id} value={i.id}>{i.code} · {i.name}</option>
             ))}
           </select>
+          {pool.length === 1 && <p className="mt-1 text-xs text-muted">고를 품목이 하나라 골라 두었습니다</p>}
         </div>
 
         <div>
@@ -218,12 +222,14 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
           <select id={`${uid}-supplier_id`} name="supplier_id" required
                   value={pickedSupplier}
                   onChange={(e) => setSupplierId(e.target.value)} className="input">
+            {!pickedSupplier && <option value="">선택하십시오</option>}
             {suppliers.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}{s.status === 'SUSPENDED' ? ' (정지)' : s.status !== 'APPROVED' ? ' (미승인)' : ''}
               </option>
             ))}
           </select>
+          {onlySupplier && <p className="mt-1 text-xs text-muted">승인된 공급자가 하나라 골라 두었습니다</p>}
         </div>
 
         <div>

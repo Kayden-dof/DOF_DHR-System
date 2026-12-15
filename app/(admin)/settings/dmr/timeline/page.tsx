@@ -42,9 +42,9 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
       nav={<SubNav items={settingsNav(user.seat, user.screens)} />}
     >
       {!d ? (
-        <Panel><Empty hint="제품표준서 화면에서 판을 고른 뒤 «공정 시간표» 로 들어옵니다.">고른 제품표준서가 없습니다</Empty></Panel>
+        <Panel><Empty hint="제품표준서 화면에서 판을 고른 뒤 «공정 시간표» 로 들어옵니다">고른 제품표준서가 없습니다</Empty></Panel>
       ) : d.head.ops.length === 0 ? (
-        <Panel><Empty hint="제품표준서에 공정을 먼저 넣습니다.">공정이 없는 판입니다</Empty></Panel>
+        <Panel><Empty hint="제품표준서에 공정을 먼저 넣습니다">공정이 없는 판입니다</Empty></Panel>
       ) : (
         <TimelineEditor dm={d.head.id} ops={d.head.ops} initial={d.tl?.steps ?? []} basis={d.tl?.basis ?? ''}
                         cal={d.cal} writable={writable} />

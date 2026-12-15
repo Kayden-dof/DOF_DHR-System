@@ -112,7 +112,7 @@ export function NewDeviceMaster({ items, fix, quiet, products = [], current }: {
                 className={quiet ? 'btn-ghost' : 'btn-primary'}
                 disabled={fin.length === 0}>제품표준서 개정 추가</button>
         {fin.length === 0 && (
-          <Unblock fix={fix} why="완제품 형명이 없어 대상 형명을 고를 수 없습니다."
+          <Unblock fix={fix} why="완제품 형명이 없어 대상 형명을 고를 수 없습니다"
                    todo="완제품 형명 만들기" />
         )}
       </div>
@@ -322,7 +322,7 @@ export function VerifyForm({
               <input type="hidden" name="id" value={id} />
               <span className="min-w-0 flex-1 text-xs leading-relaxed text-muted">
                 {all
-                  ? <>전부 대조했습니다. 확인자로 기록되고 이 개정이 <b className="text-ink">발효(ACTIVE)</b>되어,
+                  ? <>전부 대조했습니다. 확인자로 기록되고 이 개정이 <b className="text-ink">발효</b>되어,
                      시행일부터 작업 지시를 발행할 수 있습니다. 되돌릴 수 없습니다.</>
                   : '남은 항목을 모두 확인해야 확인할 수 있습니다.'}
               </span>
@@ -510,7 +510,7 @@ export function AddBomForm({ dm, op, items, fix }: {
         </button>
         {pool.length === 0 && (
           <Unblock fix={fix} align="start" className="mt-2"
-                   why="이 공정에 더 넣을 수 있는 자재 품목이 없습니다."
+                   why="이 공정에 더 넣을 수 있는 자재 품목이 없습니다"
                    todo="자재 품목 등록하기" />
         )}
       </div>
@@ -634,7 +634,7 @@ export function EditOperationForm({ dm, op, extra }: {
           {pending ? '고치는 중' : '고친다'}
         </button>
         <button type="button" onClick={() => setShow(false)}
-                className="btn-ghost">취소</button>
+                className="btn-ghost">닫기</button>
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-faint">
         공정 코드와 이름, 보통 일차는 작업 지시서에 인쇄됩니다. 제품 로트 단위로 바꾸면
@@ -689,7 +689,7 @@ export function EditBomForm({ dm, bom }: { dm: string; bom: BomRow }) {
         {pending ? '고치는 중' : '고친다'}
       </button>
       <button type="button" onClick={() => setShow(false)}
-              className="btn-ghost">취소</button>
+              className="btn-ghost">닫기</button>
       <div className="w-full"><Msg state={state} /></div>
     </form>
   );
@@ -736,7 +736,7 @@ export function EditTierForm({ dm, tier }: { dm: string; tier: Tier }) {
         {pending ? '중' : '고친다'}
       </button>
       <button type="button" onClick={() => setShow(false)}
-              className="qd-text-action">취소</button>
+              className="qd-text-action">닫기</button>
       <div className="w-full"><Msg state={state} /></div>
     </form>
   );
@@ -775,7 +775,7 @@ export function TierRangeForm({ dm, tier, uom }: { dm: string; tier: Tier; uom: 
         {pending ? '중' : '적기'}
       </button>
       <button type="button" onClick={() => setShow(false)}
-              className="qd-text-action">취소</button>
+              className="qd-text-action">닫기</button>
       <div className="w-full"><Msg state={state} /></div>
     </form>
   );
@@ -1509,7 +1509,7 @@ export function OperationSetForm({
             {copyPending ? '가져오는 중' : '가져오기'}
           </button>
           <button type="button" onClick={() => setMode(null)}
-                  className="btn-ghost">취소</button>
+                  className="btn-ghost">닫기</button>
         </div>
         <Msg state={copyState} />
       </form>
@@ -1556,7 +1556,7 @@ export function OperationSetForm({
           {bulkPending ? '넣는 중' : '공정 넣기'}
         </button>
         <button type="button" onClick={() => setMode(null)}
-                className="btn-ghost">취소</button>
+                className="btn-ghost">닫기</button>
       </div>
     </form>
   );

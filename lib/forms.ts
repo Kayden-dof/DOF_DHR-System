@@ -566,16 +566,28 @@ const VALUE_LABEL: Record<string, Record<string, string>> = {
   sample_basis: { SHEET_TIER: '장입 구간 기준', PER_UNIT: '제품 개수 기준' },
 };
 
+/** 제품표준서 개정의 상태 */
+export const DM_STATUS_LABEL: Record<string, string> = { DRAFT: '초안', ACTIVE: '발효', RETIRED: '폐지' };
+
 /* 표마다 status 의 뜻이 다르다. 표 이름과 함께 고른다 */
 const STATUS_LABEL_BY_TABLE: Record<string, Record<string, string>> = {
   work_order:   WO_STATUS_LABEL,
   product_lot:  PL_STATUS_LABEL,
   material_lot: MATERIAL_STATUS_LABEL,
   supplier:     { PENDING: '미승인', APPROVED: '승인', SUSPENDED: '정지' },
-  device_master: { DRAFT: '초안', ACTIVE: '발효', RETIRED: '폐지' },
+  device_master: DM_STATUS_LABEL,
   purchase_order: { ORDERED: '발주', RECEIVED: '입고', CANCELLED: '취소' },
   mfg_revision_request: REQ_STATUS_LABEL,
 };
+
+/**
+ * 화면에 내는 상태 이름 (전수 감사 U-03). 상태 이름표는 여기 한 곳에서 고른다 - 화면이 영문 코드를 그대로 내지 않게.
+ * 옮길 말이 없으면 코드를 그대로 돌려준다.
+ */
+export function statusLabel(table: keyof typeof STATUS_LABEL_BY_TABLE | string, code: string | null | undefined): string {
+  if (!code) return '';
+  return STATUS_LABEL_BY_TABLE[table]?.[code] ?? code;
+}
 
 /*
  * 같은 열 이름이 표마다 다른 목록을 쓰는 자리 (2026-11-26 감사추적 전수 점검).

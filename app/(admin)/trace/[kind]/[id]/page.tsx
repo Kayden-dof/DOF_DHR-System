@@ -4,6 +4,7 @@ import { requireUser, hasRole } from '@/lib/session';
 import { withUser } from '@/lib/db';
 import type { RoleCode } from '@/lib/roles';
 import { fmtDate, fmtDateTime, num, chem } from '@/lib/fmt';
+import { statusLabel } from '@/lib/forms';
 import Denied from '@/components/denied';
 import { Panel, Empty, Field } from '@/components/ui';
 import { PageShell } from '@/components/shell';
@@ -218,7 +219,7 @@ async function MaterialView({ me, id, openCorrect = false }: {
             <Panel title="원료" info="이 원액을 만드는 데 쓴 로트입니다">
               {d.inputs.length === 0 ? (
                 <Empty hint="원료 줄을 되돌려 순량이 0 이 되면 이 표에서 빠집니다. 줄 자체는 재고 증감에 남아 있습니다.">
-                  원료로 남은 로트가 없습니다.
+                  원료로 남은 로트가 없습니다
                 </Empty>
               ) : (
                 <div className="qd-table-scroll">
@@ -297,7 +298,7 @@ async function MaterialView({ me, id, openCorrect = false }: {
                     <tr key={b.id}>
                       <td className="td font-mono font-semibold">{b.batch_no}</td>
                       <td className="td tnum text-right">{b.sheet_count}</td>
-                      <td className="td ">{b.status}</td>
+                      <td className="td ">{statusLabel('work_order', b.status)}</td>
                       <td className="td text-right">
                         <Link href={`/trace/batch/${b.id}`} className="btn-ghost">
                           계보
@@ -322,12 +323,12 @@ async function MaterialView({ me, id, openCorrect = false }: {
              * 아래에 배치를 늘어놓으면 영향 범위를 보러 온 사람이 위의 말을 믿는다.
              */
             d.viaSolution.length > 0 ? (
-              <Empty hint="이 로트로 만든 원액이 어디에 들어갔는지는 아래 표에 있습니다.">
-                직접 투입된 기록이 없습니다.
+              <Empty hint="이 로트로 만든 원액이 어디에 들어갔는지는 아래 표에 있습니다">
+                직접 투입된 기록이 없습니다
               </Empty>
             ) : (
-              <Empty hint="현장 화면에서 이 로트를 투입 자재로 적으면 계보가 이어집니다.">
-                아직 공정에 투입되지 않았습니다.
+              <Empty hint="현장 화면에서 이 로트를 투입 자재로 적으면 계보가 이어집니다">
+                아직 공정에 투입되지 않았습니다
               </Empty>
             )
           ) : (
@@ -508,7 +509,7 @@ async function BatchView({ me, kind, id }: {
       nav={<SubNav items={TRACE_NAV} />}
     >
 
-      <Panel title="원재료" info="배치당 하나. 계보의 시작점입니다">
+      <Panel title="원재료" info="배치당 하나. 계보의 시작점입니다.">
         <div className="grid gap-x-6 gap-y-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="원재료 로트">
             <Link href={`/trace/material/${wo.raw_lot_id}`}
@@ -533,8 +534,8 @@ async function BatchView({ me, kind, id }: {
 
       <Panel title="생성된 제품 로트">
         {lots.length === 0 ? (
-          <Empty hint="현장 화면에서 재단 공정을 적으면 형명별로 제조번호가 나뉩니다.">
-            제조번호가 붙지 않았습니다.
+          <Empty hint="현장 화면에서 재단 공정을 적으면 형명별로 제조번호가 나뉩니다">
+            제조번호가 붙지 않았습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">
@@ -586,8 +587,8 @@ async function BatchView({ me, kind, id }: {
         */}
       <Panel title="공정 기록" note="누가 언제 무엇을 했는가">
         {d.work.length === 0 ? (
-          <Empty hint="현장 화면에서 이 배치의 공정을 시작하면 여기 쌓입니다.">
-            기록된 공정이 없습니다.
+          <Empty hint="현장 화면에서 이 배치의 공정을 시작하면 여기 쌓입니다">
+            기록된 공정이 없습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">
@@ -642,13 +643,13 @@ async function BatchView({ me, kind, id }: {
 
       <Panel title="배치 단위 투입 자재">
         {pre.length === 0 ? (
-          <Empty hint="재단 이전 공정에서 적은 자재가 여기 모입니다.">기록이 없습니다.</Empty>
+          <Empty hint="재단 이전 공정에서 적은 자재가 여기 모입니다">기록이 없습니다</Empty>
         ) : <GenTable rows={pre} />}
       </Panel>
 
       <Panel title="제품 로트 단위 투입 자재">
         {post.length === 0 ? (
-          <Empty hint="재단 이후 공정에서 적은 자재가 여기 모입니다.">기록이 없습니다.</Empty>
+          <Empty hint="재단 이후 공정에서 적은 자재가 여기 모입니다">기록이 없습니다</Empty>
         ) : (
           <GenTable rows={post} lots={lots} />
         )}

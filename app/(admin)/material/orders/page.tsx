@@ -135,8 +135,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
 
       <Panel>
         {d.orders.length === 0 ? (
-          <Empty hint="오른쪽 위 발주 등록에서 품목과 공급자를 골라 넣습니다.">
-            등록된 발주가 없습니다.
+          <Empty hint="오른쪽 위 발주 등록에서 품목과 공급자를 골라 넣습니다">
+            등록된 발주가 없습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">

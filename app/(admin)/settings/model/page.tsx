@@ -134,9 +134,9 @@ export default async function ModelSchemePage({
             </Panel>
 
             <Panel title={`${sc.prefix} 자리`}
-                   info="형명의 숫자를 앞에서부터 몇 자리씩 끊어 무엇으로 읽을지 정합니다.">
+                   info="형명의 숫자를 앞에서부터 몇 자리씩 끊어 무엇으로 읽을지 정합니다">
               {segs.length === 0 ? (
-                <Empty hint="아래에서 1번 자리부터 정하십시오.">아직 정해진 자리가 없습니다.</Empty>
+                <Empty hint="아래에서 1번 자리부터 정하십시오">아직 정해진 자리가 없습니다</Empty>
               ) : (
                 <TableWrap>
                   <table className="qd-table qd-table--hangul min-w-[40rem]" data-grow="6">

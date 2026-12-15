@@ -118,7 +118,7 @@ export default async function VerifyPage({
         <Panel title={`결과 ${hits.length}건`}>
           {hits.length === 0 ? (
             <Empty hint="식별자를 다시 확인하십시오. 앞 4자리만 넣어도 찾습니다.">
-              그 식별자로 뽑힌 인쇄물이 없습니다.
+              그 식별자로 뽑힌 인쇄물이 없습니다
             </Empty>
           ) : (
             <ul className="divide-y divide-line-soft">

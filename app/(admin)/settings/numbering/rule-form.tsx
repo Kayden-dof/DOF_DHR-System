@@ -340,7 +340,7 @@ export default function RuleForm({
           {pending ? '처리 중…' : current ? '규칙 교체' : '규칙 등록'}
         </button>
         <button type="button" onClick={onDone} className="btn-ghost">
-          취소
+          닫기
         </button>
       </div>
     </form>

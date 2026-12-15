@@ -442,7 +442,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
                 <span className="tnum">{num(u.qty)} {u.uom}</span>
               </span>
             ))}
-            . 재고에서 빠졌습니다. 양을 잘못 골랐으면 칸을 고쳐도 투입은 그대로이니 «자재 기록» 의 투입 줄에서 정정합니다.
+            . 재고에서 빠졌습니다. 양을 잘못 골랐으면 칸을 고쳐도 투입은 그대로이니 공정 화면 «넣은 자재» 에서 그 줄을 눌러 정정합니다.
           </p>
         )}
         {sheet.unissued && sheet.unissued.length > 0 && (
@@ -473,7 +473,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
                   <span className="tnum">{num(u.qty)} {u.uom}</span>
                 </button>
                 <span className="text-xs text-muted">
-                  기록서 «{u.text}» · 바로 재고에서 빠집니다. 틀리면 «자재 기록» 의 투입 줄에서 정정합니다.
+                  기록서 «{u.text}» · 바로 재고에서 빠집니다. 틀리면 공정 화면 «넣은 자재» 에서 그 줄을 눌러 정정합니다.
                 </span>
               </div>
             ))}
@@ -786,7 +786,7 @@ function LotPicker({ cell, ctx, busy, error, onSave, onNone, onClose }: {
         <p className="mt-2 rounded-md bg-surface-sub px-3 py-2 text-sm text-ink">
           이미 넣은 것:{' '}
           {already.map((x) => `${x.lot_no} ${num(x.qty)} ${x.usage_uom}`).join(' · ')}
-          <span className="block text-xs text-muted">고치려면 공정 화면의 투입 줄을 누르십시오. 여기서는 한 줄을 더합니다.</span>
+          <span className="block text-xs text-muted">고치려면 공정 화면 «넣은 자재» 의 그 줄을 누르십시오. 여기서는 한 줄을 더합니다.</span>
         </p>
       )}
 
@@ -879,7 +879,15 @@ function LotNoPicker({ cell, ctx, busy, error, onSave, onClose }: {
   const [text, setText] = useState(cell.v ?? '');
   return (
     <section className="max-h-[60vh] overflow-auto border-t-2 border-brand bg-surface px-4 py-4 shadow-lg">
-      <p className="text-sm text-muted">부여로트번호 · 로트 번호를 적습니다 (재고에서 빼지 않음)</p>
+      {/*
+        * 원액 관리번호 칸은 저장하면 투입까지 한다 (3551194 적으면 바로 투입). 전에는 이 칸에도 «재고에서 빼지 않음» 이
+        * 보였다 (전수 감사 U-09)
+        */}
+      <p className="text-sm text-muted">
+        {cell.sl
+          ? '원액 관리번호 · 기록서에 투입량까지 적혀 있으면 저장할 때 그 양만큼 재고에서 빠집니다'
+          : '부여로트번호 · 로트 번호를 적습니다 (재고에서 빼지 않음)'}
+      </p>
       <p className="text-base font-semibold text-ink">{cell.lb ?? '자재'}
         {cell.ic && <span className="ml-2 font-mono text-sm text-faint">{cell.ic}</span>}</p>
 

@@ -385,7 +385,8 @@ export default function WorkPanel({
 
         {locked && (
           <p className="mt-3 rounded-md border border-ok/30 bg-ok-bg px-3 py-2.5 text-sm leading-relaxed text-ink">
-            <b>{day}일차는 마감되었습니다.</b> 기록서를 인쇄했으므로 더 이상 수정할 수 없습니다.
+            {/* 잠금은 인쇄가 아니라 마감 때 걸린다 (전수 감사 U-12) */}
+            <b>{day}일차는 마감되어 고칠 수 없습니다.</b> 아직 기록서를 인쇄하지 않았다면 인쇄하십시오.
             누락된 것은 다음 일차에 정정 기록으로 남기십시오.
           </p>
         )}

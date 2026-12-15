@@ -279,6 +279,8 @@ export function OperationCard({
 
       {rec && rec.issues.length > 0 && (
         <div className="border-t border-line">
+          {/* 묶음 제목 - 안내 문구가 이 이름으로 이 자리를 가리킨다 (전수 감사 U-09) */}
+          <h3 className="px-4 pt-3 text-xs font-semibold text-muted">넣은 자재</h3>
           {/*
             * 투입한 줄. 잘못 적었으면 눌러서 고친다 (§1 지우지는 않는다).
             * 인쇄해서 잠긴 뒤에는 열리지 않는다 - 그때는 다음 일차에 정정

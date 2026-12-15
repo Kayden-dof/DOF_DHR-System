@@ -665,7 +665,7 @@ export function GenerateFinished({ schemes, fix }: {
         <label className="label" htmlFor={`${uid}-scheme`}>형명 체계</label>
         {schemes.length === 0 ? (
           <div className="rounded-md bg-warn-bg px-3 py-2.5">
-            <Unblock fix={fix} align="start" why="활성 형명 체계가 없어 형명을 만들 수 없습니다."
+            <Unblock fix={fix} align="start" why="활성 형명 체계가 없어 형명을 만들 수 없습니다"
                      todo="형명 체계 등록하기" />
           </div>
         ) : (

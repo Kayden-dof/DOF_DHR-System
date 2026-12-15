@@ -103,7 +103,7 @@ export function NewRequestForm({ today }: { today: string }) {
           <RequestFields value={null} today={today} />
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
             <button type="submit" disabled={pending} className="btn-primary flex-1">{pending ? '등록하는 중' : '요청을 등록한다'}</button>
           </div>
         </form>
@@ -133,7 +133,7 @@ export function EditRequestForm({ value, today, linked, printed }: {
           <RequestFields value={value} today={today} />
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
             <button type="submit" disabled={pending} className="btn-primary flex-1">{pending ? '고치는 중' : '요청을 고친다'}</button>
           </div>
         </form>
@@ -164,7 +164,7 @@ export function LinkForm({ id, options }: { id: string; options: WoOpt[] }) {
           </div>
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
             <button type="submit" disabled={pending || options.length === 0} className="btn-primary flex-1">
               {pending ? '잇는 중' : '배치를 잇는다'}
             </button>
@@ -193,7 +193,7 @@ export function UnlinkForm({ id, linkId, batchNo }: { id: string; linkId: string
           </div>
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
             <button type="submit" disabled={pending} className="btn-primary flex-1">{pending ? '푸는 중' : '이음을 푼다'}</button>
           </div>
         </form>
@@ -253,7 +253,7 @@ export function HandoverForm({ id, lots, today, receiver }: {
           <p className="qd-notice block" data-tone="warning" role="note">인계하면 그 로트의 남은 수량이 줄어듭니다.</p>
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
             <button type="submit" disabled={pending || lots.length === 0} className="btn-primary flex-1">
               {pending ? '적는 중' : '인계를 적는다'}
             </button>
@@ -282,7 +282,7 @@ export function CancelHandoverForm({ id, handoverId, label }: { id: string; hand
           </div>
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
             <button type="submit" disabled={pending} className="btn-primary flex-1">{pending ? '취소하는 중' : '인계를 취소한다'}</button>
           </div>
         </form>
@@ -313,7 +313,7 @@ export function CloseForm({ id, cancel = false }: { id: string; cancel?: boolean
           </p>
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
             <button type="submit" disabled={pending} className="btn-primary flex-1">
               {pending ? '닫는 중' : cancel ? '요청을 취소한다' : '요청을 닫는다'}
             </button>

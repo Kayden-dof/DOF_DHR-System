@@ -144,7 +144,7 @@ export default async function MovementPage() {
 
       <Panel title="원액 로트 · 제조기록서" info="로트마다 한 번 적습니다">
         {d.solutionLots.length === 0 ? (
-          <Empty hint="위 원액 제조로 로트를 세우면 여기 나옵니다.">원액 로트가 없습니다.</Empty>
+          <Empty hint="위 원액 제조로 로트를 세우면 여기 나옵니다">원액 로트가 없습니다</Empty>
         ) : (
           <ul className="divide-y divide-line-soft">
             {d.solutionLots.map((l) => (
@@ -165,8 +165,8 @@ export default async function MovementPage() {
 
       <Panel title="최근 기록">
         {d.moves.length === 0 ? (
-          <Empty hint="위에서 반납 · 폐기 · 조정 · 원액 제조를 적거나 자재를 입고하면 여기 남습니다.">
-            기록이 없습니다.
+          <Empty hint="위에서 반납 · 폐기 · 조정 · 원액 제조를 적거나 자재를 입고하면 여기 남습니다">
+            기록이 없습니다
           </Empty>
         ) : (
           <div className="qd-table-scroll">

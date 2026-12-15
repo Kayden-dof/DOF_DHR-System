@@ -153,7 +153,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
 
       <Panel title="요청 품목" note={`인계 ${num(handed)}개`}>
         {head.lines.length === 0 ? (
-          <Empty hint="요청 고치기에서 종이의 품목 줄을 옮겨 적습니다.">품목 줄이 없습니다.</Empty>
+          <Empty hint="요청 고치기에서 종이의 품목 줄을 옮겨 적습니다">품목 줄이 없습니다</Empty>
         ) : (
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul" data-grow="2">
@@ -190,7 +190,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
                </div>
              ) : null}>
         {d.links.length === 0 ? (
-          <Empty hint="형명 없는 요청은 연구용 배치로, 형명 있는 요청은 정식 배치로 냅니다.">이어진 배치가 없습니다.</Empty>
+          <Empty hint="형명 없는 요청은 연구용 배치로, 형명 있는 요청은 정식 배치로 냅니다">이어진 배치가 없습니다</Empty>
         ) : (
           <ul className="divide-y divide-line">
             {d.links.map((l) => (
@@ -215,10 +215,10 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         )}
       </Panel>
 
-      <Panel title="인계" info="받은 사람 · 인계일은 종이 그대로"
+      <Panel title="인계" note="받은 사람 · 인계일은 종이 그대로"
              action={open ? <HandoverForm id={head.id} lots={d.lots} today={d.today ?? ''} receiver={head.requester} /> : null}>
         {d.hands.length === 0 ? (
-          <Empty hint="만든 샘플을 넘기면 로트 · 수량 · 받은 사람을 적습니다.">인계가 없습니다.</Empty>
+          <Empty hint="만든 샘플을 넘기면 로트 · 수량 · 받은 사람을 적습니다">인계가 없습니다</Empty>
         ) : (
           <ul className="divide-y divide-line">
             {d.hands.map((h) => (

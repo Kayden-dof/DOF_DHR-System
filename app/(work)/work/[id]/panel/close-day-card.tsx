@@ -137,7 +137,7 @@ export function CloseDayCard({ woId, day, batchNo, openOps, dayDate }: {
             </button>
             <button type="button" onClick={() => setConfirm(false)}
                     className="btn-ghost flex-1">
-              취소
+              닫기
             </button>
           </div>
         </form>

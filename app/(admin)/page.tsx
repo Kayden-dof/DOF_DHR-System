@@ -380,8 +380,8 @@ export default async function Dashboard() {
           }
         >
           {d.batches.length === 0 ? (
-            <Empty hint="작업 지시를 발행하면 여기에 나타납니다.">
-              진행 중인 배치가 없습니다.
+            <Empty hint="작업 지시를 발행하면 여기에 나타납니다">
+              진행 중인 배치가 없습니다
             </Empty>
           ) : (
             <Table grow={2}>
@@ -490,8 +490,8 @@ export default async function Dashboard() {
           }
         >
           {d.pending.length === 0 ? (
-            <Empty hint="현장 화면에서 공정 기록이 시작되면 그 일차가 여기 모입니다.">
-              마감을 기다리는 일차가 없습니다.
+            <Empty hint="현장 화면에서 공정 기록이 시작되면 그 일차가 여기 모입니다">
+              마감을 기다리는 일차가 없습니다
             </Empty>
           ) : (
             <Table grow={0}>

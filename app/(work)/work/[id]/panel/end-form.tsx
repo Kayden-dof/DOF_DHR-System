@@ -126,7 +126,7 @@ export function EndForm({ woId, rec, op, missing, unused = [], flags = [], compa
             </button>
             <button type="button" onClick={() => (onCancel ? onCancel() : setConfirm(false))}
                     className="btn-ghost flex-1">
-              그만
+              닫기
             </button>
           </div>
         </div>

@@ -168,8 +168,8 @@ export default async function DocsCheckPage({ searchParams }: { searchParams: Se
 
       {!d.product ? (
         <Panel>
-          <Empty hint="작업표준서와 제조기록서를 대조한 자료를 넣으면 공정마다 여기에 나옵니다.">
-            등록된 문서가 없습니다.
+          <Empty hint="작업표준서와 제조기록서를 대조한 자료를 넣으면 공정마다 여기에 나옵니다">
+            등록된 문서가 없습니다
           </Empty>
         </Panel>
       ) : (
@@ -338,8 +338,8 @@ export default async function DocsCheckPage({ searchParams }: { searchParams: Se
 
           <Panel title="개정 제안" info="품질의 문서관리 절차에 넘길 제안입니다. 넘긴 뒤 반영 결과를 상태로 적습니다.">
             {d.reqs.length === 0 ? (
-              <Empty hint="대조표의 빨간 줄이나 공정 머리의 단추로 제안을 적습니다.">
-                적힌 개정 제안이 없습니다.
+              <Empty hint="대조표의 빨간 줄이나 공정 머리의 단추로 제안을 적습니다">
+                적힌 개정 제안이 없습니다
               </Empty>
             ) : (
               <Table grow={4}>

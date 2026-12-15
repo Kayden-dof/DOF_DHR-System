@@ -212,7 +212,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         {!d.order ? (
           <Empty hint="화면을 새로 고쳐도 같으면 시스템관리자에게 알리십시오. 아래 배치 계획은 그대로 쓸 수 있습니다.">주문에서 계획을 읽지 못했습니다</Empty>
         ) : orderLines.length === 0 && d.order.unplated.length === 0 ? (
-          <Empty hint="주문이 들어오고 그 형명이 드는 제품표준서 판이 시행 중이면 여기에 제안이 나옵니다.">계획을 올릴 주문 줄이 없습니다</Empty>
+          <Empty hint="주문이 들어오고 그 형명이 드는 제품표준서 판이 시행 중이면 여기에 제안이 나옵니다">계획을 올릴 주문 줄이 없습니다</Empty>
         ) : (
           <>
             {orderLines.length > 0 && (
@@ -309,7 +309,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             </div>
           )}
           {!plan ? (
-            <Empty hint="설정 > 제품표준서 > 공정 시간표에서 이 판의 시간표를 먼저 만듭니다.">이 판에는 공정 시간표가 없습니다</Empty>
+            <Empty hint="설정 > 제품표준서 > 공정 시간표에서 이 판의 시간표를 먼저 만듭니다">이 판에는 공정 시간표가 없습니다</Empty>
           ) : (
             <>
               <dl className="qd-grid-kpi px-4 pt-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
@@ -341,7 +341,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       )}
 
       {d.plans.length > 0 && (
-        <Panel title="달력" info="손작업이 있는 날에 공정 번호, 대기만 이어지는 날에 «대기». 회색 칸은 휴무일">
+        <Panel title="달력" info="손작업이 있는 날에 공정 번호, 대기만 이어지는 날에 «대기». 회색 칸은 휴무일.">
           <MonthGrid plans={d.plans} planOf={planOf} cal={d.cal} today={d.today} />
         </Panel>
       )}

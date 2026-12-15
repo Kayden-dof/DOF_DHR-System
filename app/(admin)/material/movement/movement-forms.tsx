@@ -161,7 +161,7 @@ export function MovementForm({ lots, orders, fix, lotless = [], receive }: {
         </button>
         {lots.length === 0 && (
           <Unblock fix={fix} align="start" className="mt-2"
-                   why="기록할 자재 로트가 없습니다." todo="자재 입고 등록하기" />
+                   why="기록할 자재 로트가 없습니다" todo="자재 입고 등록하기" />
         )}
       </div>
     </form>
@@ -199,7 +199,8 @@ export function SolutionLotForm({ items, lots, fix, fixed = false }: {
   const [state, action, pending] = useActionState<FormState, FormData>(makeSolutionLot, {});
   const [rows, setRows] = useState([0, 1, 2, 3]);
   const [itemId, setItemId] = useState('');
-  const item = items.find((i) => i.id === itemId) ?? items[0];
+  /* 고르지 않으면 비워 둔다 (전수 감사 U-05). 하나로 정해 둔 화면이나 후보가 하나면 그것 */
+  const item = items.find((i) => i.id === itemId) ?? (fixed || items.length === 1 ? items[0] : undefined);
   const none = items.length === 0;
 
   return (
@@ -221,10 +222,14 @@ export function SolutionLotForm({ items, lots, fix, fixed = false }: {
           ) : (
             <select id={`${uid}-item_id`} name="item_id" required value={item?.id ?? ''}
                     onChange={(e) => setItemId(e.target.value)} disabled={none} className="input">
+              {items.length !== 1 && <option value="">선택하십시오</option>}
               {items.map((i) => (
                 <option key={i.id} value={i.id}>{i.code} · {i.name}</option>
               ))}
             </select>
+          )}
+          {!fixed && items.length === 1 && (
+            <p className="mt-1 text-xs text-muted">고를 원액 품목이 하나라 골라 두었습니다</p>
           )}
           {item && (
             <p className="mt-1 text-xs leading-relaxed text-faint">
@@ -291,7 +296,7 @@ export function SolutionLotForm({ items, lots, fix, fixed = false }: {
         </button>
         {lots.length === 0 && (
           <Unblock fix={fix} align="start" className="mt-2"
-                   why="원료로 쓸 자재 로트가 없습니다." todo="자재 입고 등록하기" />
+                   why="원료로 쓸 자재 로트가 없습니다" todo="자재 입고 등록하기" />
         )}
       </div>
     </form>

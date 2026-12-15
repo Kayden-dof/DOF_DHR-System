@@ -145,7 +145,7 @@ export function PrepCard(
                 <li key={id} className="flex flex-wrap items-baseline gap-x-4 py-2">
                   <span className="min-w-0 flex-1 text-base text-ink">{n.name}</span>
                   <span className="tnum text-lg font-semibold text-ink">
-                    {n.known ? +n.qty.toFixed(6) : '—'} {n.uom}
+                    {n.known ? +n.qty.toFixed(6) : '-'} {n.uom}
                     {n.known && altSuffix(n.qty, n) && (
                       <span className="ml-1 text-sm font-normal text-muted">{altSuffix(n.qty, n).trim()}</span>
                     )}

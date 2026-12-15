@@ -101,7 +101,12 @@ export function CutForm({ woId, options, today, used, band, cutDate, fix, resear
   /* 셈은 현장 재단 · 수주 등록 폼과 한 벌 (lib/model-find.ts) */
   const found = findModel(find, pool);
   useEffect(() => { if (found) setItemId(found.id); }, [found]);
-  const picked = pool.find((o) => o.id === itemId) ?? ofBand[0] ?? others[0] ?? rs;
+  /*
+   * 고르지 않으면 비워 둔다 - 목록 첫 형명이 말없이 제조번호를 받지 않게 (전수 감사 U-05). 고를 것이 하나뿐이거나
+   * 이 배치 두께 구간의 형명이 하나뿐이면 그것을 골라 두고 그렇다고 적는다.
+   */
+  const lone = pool.length === 1 ? pool[0] : ofBand.length === 1 ? ofBand[0] : undefined;
+  const picked = pool.find((o) => o.id === itemId) ?? lone;
   const isResearch = !!rs && picked?.id === rs.id;
   const offBand = !!band && !!picked && !isResearch && picked.band !== band;
 
@@ -124,6 +129,7 @@ export function CutForm({ woId, options, today, used, band, cutDate, fix, resear
           <label className="label" htmlFor={`${uid}-item_id`}>형명</label>
           <select id={`${uid}-item_id`} name="item_id" required className="input"
                   value={picked?.id ?? ''} onChange={(e) => setItemId(e.target.value)}>
+            {!lone && <option value="">선택하십시오</option>}
             {ofBand.length > 0 ? (
               <>
                 <optgroup label={`이 배치의 두께 구간 ${band}`}>
@@ -148,6 +154,11 @@ export function CutForm({ woId, options, today, used, band, cutDate, fix, resear
               </optgroup>
             )}
           </select>
+          {lone && !itemId && !found && (
+            <p className="mt-1 text-xs text-muted">
+              {pool.length === 1 ? '고를 형명이 하나라 골라 두었습니다' : `두께 구간 ${band} 의 형명이 하나라 골라 두었습니다`}
+            </p>
+          )}
         </div>
         <div>
           <label className="label" htmlFor={`${uid}-qty_produced`}>생산 수량</label>
@@ -199,13 +210,17 @@ export function CutForm({ woId, options, today, used, band, cutDate, fix, resear
       </p>
 
       <Msg state={state} />
-      <div className="mt-3">
+      {/* 되돌릴 수 없는 단추 옆 안내 (전수 감사 U-10) */}
+      <p className="mt-3 text-xs leading-relaxed text-ink">
+        누르면 바로 제조번호가 붙습니다. 형명 · 생산 수량 · 제조일은 붙은 뒤 고칠 수 없습니다.
+      </p>
+      <div className="mt-2">
         <button type="submit" disabled={pending || pool.length === 0} className="btn-primary">
           제조번호 부여
         </button>
         {pool.length === 0 && (
           <Unblock fix={fix} align="start" className="mt-2"
-                   why="이 배치에 더 나눌 완제품 형명이 없습니다." todo="완제품 형명 만들기" />
+                   why="이 배치에 더 나눌 완제품 형명이 없습니다" todo="완제품 형명 만들기" />
         )}
       </div>
     </form>
@@ -368,9 +383,12 @@ export function WoNoForm({ id, current }: { id: string; current: string }) {
                placeholder="종이 작업요청 및 지시서 번호에 맞춤" className="input" />
       </div>
       <Msg state={state} />
+      <p className="text-xs leading-relaxed text-ink">
+        저장하면 바로 바뀌고 감사추적에 남습니다. 이미 인쇄한 종이에는 옛 번호가 남습니다.
+      </p>
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary">저장</button>
-        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">취소</button>
+        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
       </div>
     </form>
   );
@@ -404,9 +422,12 @@ export function BatchNoForm({ id, current }: { id: string; current: string }) {
                placeholder="종이 제조기록서 배치번호에 맞춤" className="input" />
       </div>
       <Msg state={state} />
+      <p className="text-xs leading-relaxed text-ink">
+        저장하면 바로 바뀌고 감사추적에 남습니다. 이미 인쇄한 종이에는 옛 번호가 남습니다.
+      </p>
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary">저장</button>
-        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">취소</button>
+        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
       </div>
     </form>
   );
@@ -454,7 +475,7 @@ export function IssuedAtForm({ id, current }: {
       <Msg state={state} />
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary">저장</button>
-        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">취소</button>
+        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
       </div>
     </form>
   );
@@ -514,7 +535,7 @@ export function ForceTimesForm({ recordId, woId, workDate, started, ended }: {
       <Msg state={state} />
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary">저장</button>
-        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">취소</button>
+        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
       </div>
     </form>
   );
@@ -585,7 +606,7 @@ export function FixRecordForm({ recordId, woId, dayNo, workDate, started, ended 
       <Msg state={state} />
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary">저장</button>
-        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">취소</button>
+        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
       </div>
     </form>
   );
@@ -628,7 +649,7 @@ export function ForceReasonForm({ recordId, woId, current }: {
       <Msg state={state} />
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary">정정</button>
-        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">취소</button>
+        <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
       </div>
     </form>
   );
@@ -651,7 +672,8 @@ export function CancelForm({ id, loaded = 0, lotNo, unit = '장', started = fals
   const [open, setOpen] = useState(false);
 
   if (!open) {
-    return <button onClick={() => setOpen(true)} className="btn-danger">취소</button>;
+    /* 여는 단추와 닫는 단추가 같은 «취소» 로 반대 뜻이었다 (전수 감사 U-06) */
+    return <button onClick={() => setOpen(true)} className="btn-danger">작업 지시 취소…</button>;
   }
 
   return (
@@ -682,10 +704,10 @@ export function CancelForm({ id, loaded = 0, lotNo, unit = '장', started = fals
       <Msg state={state} />
       <div className="mt-3 flex gap-2">
         <button type="submit" disabled={pending} className="btn-danger">
-          취소한다
+          이 작업 지시를 취소한다
         </button>
         <button type="button" onClick={() => setOpen(false)} className="btn-ghost">
-          취소
+          닫기
         </button>
       </div>
     </form>
@@ -755,7 +777,7 @@ export function FinishForm({ id, batchNo, remaining = [], pages = 0, lots = 0, p
 
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
             <button type="submit" disabled={pending} className="btn-primary flex-1">
               {pending ? '종료하는 중' : '배치를 종료한다'}
             </button>
@@ -801,7 +823,7 @@ export function EndOperationForm({ id, ops, current }: {
           </div>
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">그만</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
             <button type="submit" disabled={pending} className="btn-primary flex-1">
               {pending ? '바꾸는 중' : '끝 공정을 바꾼다'}
             </button>

@@ -233,11 +233,12 @@ export function dbMessage(e: unknown): string {
   const code = err?.code;
 
   if (code === 'P0001') {
-    // raise exception. 사양이 정한 문장이다. 손대지 않는다.
-    return err.message ?? '규칙에 의해 거부되었습니다';
+    // raise exception. 사양이 정한 문장이다. 머리의 규정 번호(«S04: ») 만 뗀다 (전수 감사 U-02)
+    return plain(err.message) || '규칙에 의해 거부되었습니다';
   }
   if (code === '42501') {
-    return `권한이 없어 거부되었습니다 (S03). ${err.message ?? ''}`.trim();
+    /* 뒤에 붙던 영문 DB 문구(permission denied for table …)는 화면에 내지 않는다 (전수 감사 U-02) */
+    return '권한이 없어 거부되었습니다';
   }
   if (code === '23505') {
     return CONSTRAINT_LABEL[err.constraint ?? ''] ?? '이미 등록된 값입니다';
@@ -252,13 +253,29 @@ export function dbMessage(e: unknown): string {
   if (code === '23514') {
     /* 트리거가 검사 위반 갈래로 낸 사양 문장(제약 이름 없음, «S02: …»)은 그대로 보인다.
        표의 검사가 막던 자리를 트리거로 옮긴 곳이다 (0144 · 0198 성적서 없는 입고) */
-    if (!err.constraint && err.message && /^S\d{2}:/.test(err.message)) return err.message;
+    if (!err.constraint && err.message && /^S\d{2}:/.test(err.message)) return plain(err.message);
     return CONSTRAINT_LABEL[err.constraint ?? ''] ?? '허용 범위를 벗어난 값입니다';
   }
   if (code === '22P02') {
     return '값의 형식이 올바르지 않습니다';
   }
-  return err?.message ?? '알 수 없는 오류가 발생했습니다';
+  if (code === '22003') return '숫자가 너무 큽니다';
+  if (code === '22007' || code === '22008') return '날짜 · 시각의 형식이 올바르지 않습니다';
+  if (code === '40001' || code === '40P01') return '다른 저장과 겹쳤습니다. 한 번 더 누르십시오.';
+  if (code === '57014') return '시간이 오래 걸려 멈췄습니다. 한 번 더 누르십시오.';
+  /*
+   * 한글 문장(응용이 던진 Error · 트리거가 낸 그 밖의 문장)은 그대로, 영문 DB · 연결 문구는 화면에 내지 않고
+   * 한글 한 줄과 오류 코드로 (전수 감사 U-02). 원문은 서버 기록에 남긴다.
+   */
+  const msg = plain(err?.message);
+  if (msg && /[가-힣]/.test(msg)) return msg;
+  console.error('dbMessage', code ?? '-', err?.message);
+  return code ? `처리하지 못했습니다 (오류 코드 ${code})` : '처리하지 못했습니다. 잠시 뒤 한 번 더 누르십시오.';
+}
+
+/** 사양 문장 머리의 규정 번호 «S04: » 를 뗀다. 번호는 감사추적 · DB 문장에 남는다 */
+function plain(m: string | undefined): string {
+  return (m ?? '').replace(/^S\d{2}:\s*/, '').trim();
 }
 
 /** 서버 액션의 공통 반환 형태. */

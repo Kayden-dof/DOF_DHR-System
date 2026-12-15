@@ -328,7 +328,7 @@ export function ShelfLifeForm({ items, today, fix, pick }: {
       </div>
       {fin.length === 0 && (
         <Unblock fix={fix} align="start" className="mt-2"
-                 why="사용기간을 붙일 완제품 형명이 없습니다." todo="완제품 형명 만들기" />
+                 why="사용기간을 붙일 완제품 형명이 없습니다" todo="완제품 형명 만들기" />
       )}
     </form>
   );

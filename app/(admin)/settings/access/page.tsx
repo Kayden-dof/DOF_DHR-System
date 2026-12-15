@@ -64,7 +64,7 @@ function Mark({ a }: { a: Access }) {
                   text-sm font-semibold ${TONE[a]}`}
     >
       <span className="sr-only">{ACCESS_LABEL[a]}</span>
-      <span aria-hidden>{a === 'open' ? '●' : a === 'blocked' ? '✕' : '–'}</span>
+      <span aria-hidden>{a === 'open' ? '●' : a === 'blocked' ? '✕' : '-'}</span>
     </span>
   );
 }
@@ -136,7 +136,7 @@ export default async function AccessPage({ searchParams }: {
     >
       <Panel
         title="권한 매트릭스"
-        info="한 계정에 역할이 둘이면 둘 중 열리는 쪽을 따릅니다."
+        info="한 계정에 역할이 둘이면 둘 중 열리는 쪽을 따릅니다"
       >
         {/*
           * 표 위에 뜻을 글로 적는다 (UI/UX 검수 2026-11-11 «권한 뜻이 title 에만»). 표시에

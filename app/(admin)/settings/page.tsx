@@ -333,7 +333,16 @@ export default async function SettingsHome() {
         * 사용자가 알려 줄 때까지 아무 장치도 없었다. IQ 는 사람이 돌리는
         * 것이므로 화면이 스스로도 말해야 한다.
         */}
-      {!d.drift.ok && (
+      {/*
+        * 상세(빠진 이름)와 «이 배포» 판은 개발자 · 시스템관리자만 본다. 다른 역할에는 할 일 한 줄만 (전수 감사 U-01 ·
+        * 사용자 12-15 «권고대로»). 개발 명령은 화면에 적지 않는다.
+        */}
+      {!d.drift.ok && !watches && (
+        <p className="qd-notice block" data-tone="danger" role="alert">
+          프로그램과 DB 판이 어긋나 일부 화면이 열리지 않을 수 있습니다. 시스템관리자에게 알리십시오.
+        </p>
+      )}
+      {!d.drift.ok && watches && (
         <div className="card border-danger/40 bg-danger-bg p-4">
           <div className="flex items-start gap-3">
             <Tag tone="danger">이관이 덜 올라갔습니다</Tag>
@@ -351,13 +360,20 @@ export default async function SettingsHome() {
                 ))}
               </ul>
               <p className="mt-2 text-xs text-muted">
-                이관을 올리십시오. <code>npm run deploy:db -- --prod</code>
+                DB 이관이 이 판까지 올라가야 합니다. 배포를 맡은 사람에게 알리십시오.
               </p>
             </div>
           </div>
         </div>
       )}
 
+      {!watches && (
+        <p className="text-xs text-muted">
+          프로그램 판 <b className="tnum text-ink">v{APP_VERSION}</b>
+          {d.drift.checked > 0 && d.drift.ok && <> · DB 판 일치</>}
+        </p>
+      )}
+      {watches && (
       <section className="card py-4">
         <h3 className="text-xs font-semibold text-ink">이 배포</h3>
         <dl className="mt-2 flex flex-wrap gap-x-10 gap-y-3 text-xs">
@@ -407,7 +423,8 @@ export default async function SettingsHome() {
                     <span className="text-muted"> 에서만 접속</span>
                   </span>
                 )
-                : <Tag tone="warn">어디서나 접속</Tag>}
+                /* 켜지 않기로 한 상태라 경고색을 쓰지 않는다 (전수 감사 U-01) */
+                : <Tag tone="quiet">어디서나 접속</Tag>}
             </dd>
           </div>
           {/*
@@ -507,6 +524,7 @@ export default async function SettingsHome() {
           </p>
         )}
       </section>
+      )}
 
       {/* ------------------------------------------------------------------
         * 문을 두드린 자리 (0109 · 사용자 지시 2026-09-11)

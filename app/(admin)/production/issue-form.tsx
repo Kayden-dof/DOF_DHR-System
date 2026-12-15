@@ -211,7 +211,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
                        todo={masters.length === 0 ? '제품표준서 등록하기' : '제품표준서 서면 확인하기'} />
             )}
             {rawLots.length === 0 && (
-              <Unblock fix={fixes?.material} why="사용할 수 있는 원재료 로트가 없습니다."
+              <Unblock fix={fixes?.material} why="사용할 수 있는 원재료 로트가 없습니다"
                        todo="원재료 입고 등록하기" />
             )}
           </div>
@@ -543,6 +543,10 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
 
       {/* 되돌릴 수 없는 고르기는 단추 옆에 안내한다 */}
       {rnd && <p className="qd-notice mt-3 block" data-tone="warning" role="note">{RND_NOTICE}</p>}
+      <p className="mt-3 text-xs leading-relaxed text-ink">
+        발행하면 지시서 번호 · 배치번호가 붙고 현장 화면에 바로 나옵니다.
+        잘못 발행했으면 배치 화면의 «작업 지시 취소…» 로 취소하고, 그 번호는 다시 쓰지 않습니다.
+      </p>
       <div className="mt-4 flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary">
           {pending ? '발행 중' : rnd ? '연구용 샘플로 발행' : '발행'}

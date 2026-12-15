@@ -130,7 +130,7 @@ export default function DownloadPanel({ stale, children }: {
             </button>
             <button onClick={() => { setOpen(false); setErr(''); setPin(''); setP1(''); setP2(''); }}
                     className="btn-ghost">
-              취소
+              닫기
             </button>
           </div>
         </div>

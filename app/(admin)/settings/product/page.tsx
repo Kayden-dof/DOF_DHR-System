@@ -3,6 +3,7 @@ import { requireUser, blocksScreen, canWrite } from '@/lib/session';
 import { canOpen } from '@/lib/access';
 import { withActor } from '@/lib/db';
 import { fmtDate, num } from '@/lib/fmt';
+import { statusLabel } from '@/lib/forms';
 import Denied from '@/components/denied';
 import { Empty, Panel, Tag } from '@/components/ui';
 import { PageShell } from '@/components/shell';
@@ -209,7 +210,7 @@ export default async function ProductSetupPage() {
           {
             href: dmr,
             title: '제품표준서',
-            fact: `${r.revision} · ${r.status}${
+            fact: `${r.revision} · ${statusLabel('device_master', r.status)}${
               r.effective_from ? ` · 발효 ${fmtDate(r.effective_from)}` : ''}${
               r.verified_at ? ' · 서면 대조 확인됨' : ''}${
               r.license_no ? ` · 허가 ${r.license_no}` : ''}`,
@@ -220,7 +221,7 @@ export default async function ProductSetupPage() {
              * 먼저 시키는 셈이 된다.
              */
             blocks: r.status !== 'ACTIVE'
-              ? `상태가 ${r.status} 입니다. 발효된 개정본으로만 발행할 수 있습니다`
+              ? `상태가 ${statusLabel('device_master', r.status)} 입니다. 발효된 개정본으로만 발행할 수 있습니다`
               : !r.verified_at
                 ? '서면 제품표준서와 대조 확인이 남았습니다. 확인해야 작업 지시를 발행할 수 있습니다'
                 : '발효일이 없거나 아직 오지 않았습니다',

@@ -98,7 +98,7 @@ export function LabelPrintRow({ woId, p }: { woId: string; p: LabelPrint }) {
             <input type="hidden" name="id" value={p.id} />
             <span className="text-xs text-muted">지우면 줄인 재고가 돌아갑니다</span>
             <button type="submit" disabled={pending} className="btn-danger">지우기</button>
-            <button type="button" onClick={() => setAsk(false)} className="btn-ghost">취소</button>
+            <button type="button" onClick={() => setAsk(false)} className="btn-ghost">닫기</button>
           </form>
         )}
       </span>

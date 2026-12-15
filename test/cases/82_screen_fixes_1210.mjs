@@ -33,8 +33,9 @@ export default [
     const db = src('lib/db.ts');
     const at = db.indexOf(`code === '23514'`);
     const body = db.slice(at, db.indexOf('}', db.indexOf(`'허용 범위를 벗어난 값입니다'`, at)));
-    t.ok(/!err\.constraint && err\.message && \/\^S\\d\{2\}:\/\.test\(err\.message\)\) return err\.message/.test(body),
-         '제약 이름 없는 S 문장은 그대로 돌려준다');
+    /* 문장은 살리고 머리의 규정 번호만 뗀다 (전수 감사 U-02) */
+    t.ok(/!err\.constraint && err\.message && \/\^S\\d\{2\}:\/\.test\(err\.message\)\) return plain\(err\.message\)/.test(body),
+         '제약 이름 없는 S 문장은 문장을 살려 돌려준다');
   },
 },
 

@@ -76,7 +76,7 @@ export default async function NeedsPage({ searchParams }: { searchParams: Promis
     >
       <Panel>
         {d.short.length === 0 ? (
-          <Empty hint="일정에서 주문으로 계획을 올리면 여기에 자재 소요가 나타납니다.">
+          <Empty hint="일정에서 주문으로 계획을 올리면 여기에 자재 소요가 나타납니다">
             앞으로 {days}일 안에 계획된 자재 소요가 없습니다.
           </Empty>
         ) : (

@@ -109,7 +109,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Sea
       <Panel>
         {d.rows.length === 0 ? (
           <Empty hint={purpose || stage || q ? '위에서 전체로 돌리거나 찾는 말을 지워 보십시오.' : '위의 요청 등록에서 시작합니다.'}>
-            요청이 없습니다.
+            요청이 없습니다
           </Empty>
         ) : (
           <Table grow={2}>

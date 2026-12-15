@@ -233,7 +233,7 @@ export default function TargetCard({
               onClick={() => setConfirming(false)}
               className="btn-ghost"
             >
-              취소
+              닫기
             </button>
           </div>
         </form>
@@ -346,7 +346,7 @@ function RetireRow({ id, action, pending }: {
       <button type="submit" disabled={pending} className="qd-text-action qd-text-action--danger">
         내린다
       </button>
-      <button type="button" onClick={() => setAsk(false)} className="qd-text-action">그만</button>
+      <button type="button" onClick={() => setAsk(false)} className="qd-text-action">닫기</button>
     </form>
   );
 }

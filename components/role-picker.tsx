@@ -121,7 +121,7 @@ export function RoleSwitch({
           : '역할 바꾸기'}
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="역할 바꾸기"
-              note="고른 역할의 첫 화면으로 갑니다.">
+              note="고른 역할의 첫 화면으로 갑니다">
         <div data-role-picker="" className="mt-4">
           <Choices roles={roles} current={current} />
         </div>

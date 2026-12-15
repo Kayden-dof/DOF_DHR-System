@@ -285,6 +285,7 @@ function FlagPanel({ u, isMe, sysAdmin }: { u: UserRow; isMe: boolean; sysAdmin:
   const [devState, devAction, a2] = useActionState<FormState, FormData>(setDeveloper, {});
   /* 한 번 더 묻는다 - 켜면 끌 수 없다 (0052 app_user_dev_sticky · UI/UX 검수 2026-11-11) */
   const [devAsk, setDevAsk] = useState(false);
+  const [delAsk, setDelAsk] = useState(false);
   const [delState, delAction, a3] = useActionState<FormState, FormData>(deleteUser, {});
   const [unlockState, unlockAction, a4] = useActionState<FormState, FormData>(unlockLogin, {});
 
@@ -355,7 +356,7 @@ function FlagPanel({ u, isMe, sysAdmin }: { u: UserRow; isMe: boolean; sysAdmin:
               <button type="submit" disabled={a2} className="qd-text-action qd-text-action--danger">
                 바꾼다
               </button>
-              <button type="button" onClick={() => setDevAsk(false)} className="qd-text-action">그만</button>
+              <button type="button" onClick={() => setDevAsk(false)} className="qd-text-action">닫기</button>
             </>
           ) : (
             <button type="button" onClick={() => setDevAsk(true)} className="qd-text-action">
@@ -366,20 +367,25 @@ function FlagPanel({ u, isMe, sysAdmin }: { u: UserRow; isMe: boolean; sysAdmin:
         )}
 
         {sysAdmin && !isMe && u.deletable && (
-        <form
-          action={delAction}
-          onSubmit={(e) => {
-            if (!window.confirm(`${u.login_code} ${u.full_name} 계정을 삭제합니다. 되돌릴 수 없습니다.`)) {
-              e.preventDefault();
-            }
-          }}
-          className="flex items-center gap-2"
-        >
+        /* 브라우저 확인 창 대신 다른 단추와 같은 줄 안 확인 (전수 감사 U-16) */
+        <form action={delAction} className="flex items-center gap-2">
           <input type="hidden" name="id" value={u.id} />
           <span className="flex-1 text-sm text-ink">남긴 기록 없음</span>
-          <button type="submit" disabled={a3} className="qd-text-action qd-text-action--danger">
-            삭제
-          </button>
+          {delAsk ? (
+            <>
+              <span className="text-xs text-warn">
+                {u.login_code} {u.full_name} 계정을 지웁니다. 되돌릴 수 없습니다.
+              </span>
+              <button type="submit" disabled={a3} className="qd-text-action qd-text-action--danger">
+                삭제한다
+              </button>
+              <button type="button" onClick={() => setDelAsk(false)} className="qd-text-action">닫기</button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setDelAsk(true)} className="qd-text-action qd-text-action--danger">
+              삭제
+            </button>
+          )}
         </form>
         )}
       </div>

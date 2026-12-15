@@ -177,8 +177,8 @@ export default async function MaterialOverview() {
 
       {nothing && !d.failed && (
         <Panel>
-          <Empty hint="수주가 들어오거나 재고가 최소 재고선 아래로 내려가면 여기에 나타납니다.">
-            발주할 자재도, 입고를 기다리는 발주도 없습니다.
+          <Empty hint="수주가 들어오거나 재고가 최소 재고선 아래로 내려가면 여기에 나타납니다">
+            발주할 자재도, 입고를 기다리는 발주도 없습니다
           </Empty>
         </Panel>
       )}
@@ -188,7 +188,7 @@ export default async function MaterialOverview() {
           <Panel title="발주가 필요한 자재" info="열린 수주 전부를 생산 차례대로 놓고 셉니다"
                  action={can('/material/needs') ? <Link href="/material/needs" className="text-xs font-semibold text-brand hover:underline">소요 · 부족</Link> : undefined}>
             {needs.length === 0 ? (
-              <Empty>재고선 아래인 품목이 없습니다.</Empty>
+              <Empty>재고선 아래인 품목이 없습니다</Empty>
             ) : (
               <div className="qd-table-scroll">
                 <table className="qd-table qd-table--hangul" data-grow="1">

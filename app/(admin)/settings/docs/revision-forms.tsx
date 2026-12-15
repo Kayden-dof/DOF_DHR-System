@@ -102,7 +102,7 @@ export function StatusForm({ id, status }: { id: string; status: ReqStatus }) {
     <>
       <button type="button" onClick={() => setOpen(true)} className="qd-text-action">상태</button>
       <Dialog open={open} onClose={() => setOpen(false)} title="제안 상태"
-              note="반영됨 · 반영 안 함으로 닫을 때는 개정 번호나 까닭을 적습니다.">
+              note="반영됨 · 반영 안 함으로 닫을 때는 개정 번호나 까닭을 적습니다">
         <form action={action} className="space-y-4">
           <input type="hidden" name="id" value={id} />
           <div>

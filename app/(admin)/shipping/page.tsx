@@ -157,7 +157,7 @@ export default async function ShippingOverview() {
     >
       {nothing && (
         <Panel>
-          <Empty hint="수주를 적거나 배치가 포장까지 끝나면 여기에 나타납니다.">출고할 수주도, 멸균 · 출고를 기다리는 로트도 없습니다.</Empty>
+          <Empty hint="수주를 적거나 배치가 포장까지 끝나면 여기에 나타납니다">출고할 수주도, 멸균 · 출고를 기다리는 로트도 없습니다</Empty>
         </Panel>
       )}
 
