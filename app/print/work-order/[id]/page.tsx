@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/session';
+import { requireUser, batchBack } from '@/lib/session';
 import { withActor } from '@/lib/db';
 import { fmtDate, chem } from '@/lib/fmt';
 import { logPrint, printGate, viewParam } from '@/lib/print';
@@ -334,7 +334,7 @@ export async function WorkOrderDoc({ id, view = false, bare = false }: {
       meta={meta}
       title="작업 지시서"
       subtitle={<>배치 {wo.batch_no} · 지시서 {wo.wo_no}{rs}</>}
-      back={`/production/${id}`}
+      back={batchBack(user, id)}
       raw
       bare={bare}
     >

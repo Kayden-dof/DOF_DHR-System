@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/session';
+import { requireUser, batchBack } from '@/lib/session';
 import { screenAccess } from '@/lib/access';
 import { withActor } from '@/lib/db';
 import { FormBody, PrintBundle } from '@/components/print-frame';
@@ -68,7 +68,7 @@ export default async function WorkOrderStartBundle({ params }: { params: Promise
 
   return (
     <PrintBundle
-      back={`/production/${id}`}
+      back={batchBack(user, id)}
       label="작업 착수 묶음"
       right={
         <>

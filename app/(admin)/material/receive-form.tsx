@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useActionState, useEffect, useMemo, useState, useId } from 'react';
 import type { FormState } from '@/lib/forms';
 import { Msg, Warnings } from '@/components/ui';
-import { InfoTip } from '@/components/info-tip';
+import { InfoTip, InfoLine } from '@/components/info-tip';
 import Toasts from '@/components/toast';
 import { Dialog, useDialog } from '@/components/dialog';
 import { receiveMaterial } from './actions';
@@ -296,10 +296,10 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
                  defaultValue={loose ? '' : today} className="input tnum" />
         </div>
         {loose && (
-          <p className="text-xs leading-relaxed text-muted sm:col-span-2 lg:col-span-4">
+          <InfoLine>
             로트 없이 쓰는 소모품입니다. 공급자 로트번호 · 성적서가 없으면 비워 두고 입고합니다.
             공정을 마감할 때 제품표준서 소요량만큼 이 재고에서 자동으로 차감됩니다.
-          </p>
+          </InfoLine>
         )}
         <div>
           <label className="label" htmlFor={`${uid}-qc_passed_on`}>합격판정일자 (필수)</label>

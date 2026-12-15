@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/session';
+import { requireUser, batchBack } from '@/lib/session';
 import { withActor } from '@/lib/db';
 import { fmtDate, fmtDateTime, chem } from '@/lib/fmt';
 import { logPrint, printGate, viewParam } from '@/lib/print';
@@ -693,7 +693,7 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
         meta={meta}
         title="제조기록서"
         subtitle={caption}
-        back={`/production/${id}`}
+        back={batchBack(user, id)}
       >
         {/* 확인해 볼 항목에서 열었을 때 - 그 항목과 표시한 칸 (화면에서만) */}
         {hlFlags.length > 0 && (
@@ -753,7 +753,7 @@ export async function DayRecordDoc({ id, dayNo, worker, bare = false, view = fal
       meta={meta}
       title="제조기록서"
       subtitle={<>배치 {head.batch_no}{rs} · {dayNo}일차 · {head.worker_name}</>}
-      back={`/production/${id}`}
+      back={batchBack(user, id)}
       after={<>
         {/*
           * 이어지는 장. 줄이 한 장에 안 담기면 여기서 장을 더 낸다.

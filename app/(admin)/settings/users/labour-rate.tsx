@@ -6,6 +6,7 @@ import { Msg, Empty } from '@/components/ui';
 import { Table, Th, Td } from '@/components/table';
 import { ROLE_LABEL, ROLE_ORDER, type RoleCode } from '@/lib/roles';
 import type { FormState } from '@/lib/forms';
+import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    공수 단가 (사용자 요청 2026-09-01 · 0076)
@@ -56,11 +57,11 @@ export function LabourRates({ rows, today, writable = true }: {
     <section className="card overflow-hidden">
       <div className="section-head">
         <h3 className="text-sm font-semibold text-ink">공수 단가</h3>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted">
+        <InfoLine className="mt-0.5">
           역할별 시간당 단가입니다. 기록의 시작 · 종료 시각으로 시간을 재어
           생산 원가에 얹습니다. <b className="text-ink">고쳐 쓰지 않습니다</b> -
           바꾸려면 새 줄을 넣고, 지난 단가는 그대로 남습니다.
-        </p>
+        </InfoLine>
       </div>
 
       {writable && (

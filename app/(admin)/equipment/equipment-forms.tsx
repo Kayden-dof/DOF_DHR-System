@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { fmtDate, chem } from '@/lib/fmt';
 import { saveEquipment, linkOperation, saveValidation, deleteValidation } from './actions';
 import { CHECK_CYCLES, cycleLabel, isNoExpiry, NO_EXPIRY } from '@/lib/equipment-check';
+import { InfoLine } from '@/components/info-tip';
 
 /** 구입 정보와 감가상각. 원가에만 쓰이고 기록에는 나가지 않는다 */
 export interface EquipBuy {
@@ -75,11 +76,11 @@ function BuyFields({ e }: { e?: EquipBuy }) {
     <>
       <div className="mt-4 border-t border-line-soft pt-3">
         <h4 className="text-xs font-semibold text-ink">구입과 감가상각</h4>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
+        <InfoLine className="mt-1">
           생산 단가에 설비 몫을 얹는 데 씁니다. 기록에는 나가지 않습니다.
           <b className="text-ink"> 취득원가 · 내용연수 · 기준 월 가동시간</b> 이 다
           있어야 시간당 상각비가 나옵니다. 비워 두면 얹지 않습니다.
-        </p>
+        </InfoLine>
 
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div>
@@ -572,11 +573,11 @@ function ValidationPanel({ e, writable = true }: { e: EquipRow; writable?: boole
             </div>
           </div>
           <Msg state={state} />
-          <p className="mt-2 text-xs leading-relaxed text-muted">
+          <InfoLine className="mt-2">
             최신 만료일이 상태가 됩니다. 최초 설치시 1회인 설비는 만료일을 9999-12-31 로
             적으면 기한 없음으로 읽습니다. 잘못 넣은 줄은 이력에서 지울 수 있고, 지운 줄은
             감사추적에 남습니다.
-          </p>
+          </InfoLine>
           <button type="submit" disabled={pending} className="btn-primary mt-3 w-full">
             {pending ? '등록하는 중' : '등록'}
           </button>

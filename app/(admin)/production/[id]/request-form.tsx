@@ -13,6 +13,7 @@ import { Msg } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
 import { saveWorkRequest } from './request-actions';
 import { linkWorkOrder } from '../../shipping/requests/actions';
+import { InfoLine } from '@/components/info-tip';
 
 export interface ReqValue {
   request_dept: string | null; requester: string | null;
@@ -60,13 +61,13 @@ export default function WorkRequestForm({ woId, woNo, value, productName }: {
           <input type="hidden" name="purpose" value={purpose} />
           <input type="hidden" name="urgent" value={urgent ? '1' : '0'} />
 
-          <p className="text-xs leading-relaxed text-muted">
+          <InfoLine>
             종이 작업요청 및 지시서에 요청자가 적은 것을 그대로 옮겨 적습니다. 작업 지시서 인쇄 첫 장에
             파란 글씨로 나갑니다. 서명 · 수신확인은 종이에 합니다. 고친 사실은 감사추적에 남습니다.
             {value?.request_no
               ? <> 요청부서 · 요청자 · 목적 · 품목 · 특이사항은 요청 {value.request_no} 에 적혀, 그 요청에 이어진 다른 지시서에도 같이 나갑니다.</>
               : <> 저장하면 요청 대장에 새 요청으로 올라가고 이 지시에 이어집니다.</>}
-          </p>
+          </InfoLine>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -183,9 +184,9 @@ export function LinkRequestForm({ woId, options }: { woId: string; options: { id
               <option value="">요청을 고르십시오</option>
               {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
+            <InfoLine className="mt-1">
               이으면 작업 지시서 첫 장에 그 요청이 나갑니다. 새 요청이면 «작업요청 옮겨 적기» 로 적습니다.
-            </p>
+            </InfoLine>
           </div>
           <Msg state={state} />
           <div className="flex gap-2">

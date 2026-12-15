@@ -12,6 +12,7 @@ import { ChangeNote } from '@/components/change-note';
 import { Panel, Empty, Tag, Field } from '@/components/ui';
 import WorkRequestForm, { LinkRequestForm, type ReqValue } from './request-form';
 import { OrderLinks, type OrderLinkRow } from './order-links';
+import { InfoLine } from '@/components/info-tip';
 import {
   CutForm, LotStatusForm, LotDeleteForm, CancelForm, WoNoForm, ForceReasonForm, FinishForm, RetrieveForm, EndForWorkerForm, DayPrintLink,
   EndOperationForm,
@@ -529,9 +530,9 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
               <h3 className="text-lg font-semibold text-ink">
                 확인해 볼 항목 <span className="tnum">{d.review.length}</span>
               </h3>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted">
+              <InfoLine className="mt-0.5">
                 산술로 어긋나는 것만 표시했습니다. 적합 여부는 전체를 보는 검토자가 판단합니다.
-              </p>
+              </InfoLine>
             </div>
           </header>
 
@@ -562,10 +563,10 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
             })}
           </ul>
 
-          <p className="border-t border-line-soft bg-surface-sub px-4 py-2.5 text-xs leading-relaxed text-muted">
+          <InfoLine>
             여기에 없는 항목이 곧 문제가 없다는 뜻은 아닙니다. 시스템은 계산으로
             판정되는 것만 표시합니다.
-          </p>
+          </InfoLine>
         </section>
       )}
 

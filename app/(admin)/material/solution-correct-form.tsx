@@ -5,6 +5,7 @@ import { Msg, Caution } from '@/components/ui';
 import type { FormState } from '@/lib/forms';
 import { returnSolutionInput, addSolutionInput, setSolutionInput } from './actions';
 import { num } from '@/lib/fmt';
+import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    원액의 원료 줄 바로잡기 (§2.1)
@@ -72,10 +73,10 @@ export default function SolutionCorrectForm({ solutionId, inputs, lots, used, op
           <input type="hidden" name="solution_lot_id" value={solutionId} />
           <div>
             <p className="text-sm font-semibold text-ink">맞는 수량으로 고치기</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+            <InfoLine className="mt-0.5">
               투입량을 잘못 적었을 때. 실제로 넣은 양만 적으면 차이만큼 되돌리거나 더하는 줄을
               적습니다. 0 을 적으면 그 원료를 모두 되돌립니다.
-            </p>
+            </InfoLine>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div>

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { InfoTip } from './info-tip';
 import StatDetail from './stat-detail';
 import { responsiveColumns } from '@/lib/design/responsive';
 
@@ -19,12 +20,18 @@ import { responsiveColumns } from '@/lib/design/responsive';
 --------------------------------------------------------------------------- */
 
 export function PageShell({
-  title, lede, action, nav, stats, children,
+  title, lede, sub, action, nav, stats, children,
 }: {
   /** 구역 이름. 상단 메뉴와 같은 말을 쓴다 */
   section?: string;
   title: string;
+  /** 화면 설명 줄글. 제목 옆 (i) 안에 든다 (사용자 2026-12-04 · 12-15 «설명은 i 마크 안에») */
   lede?: React.ReactNode;
+  /**
+   * 제목 아래 늘 보이는 짧은 한 줄. 이 화면이 무엇을 가리키는지(품목 · 판 · 배치) 같은 값,
+   * 또는 되돌릴 수 없다는 굵은 경고만. 설명은 lede 로
+   */
+  sub?: React.ReactNode;
   /** 이 화면에서 할 일. 하나만 둔다 */
   action?: React.ReactNode;
   /** 하위 메뉴 */
@@ -55,17 +62,17 @@ export function PageShell({
       <header className="qd-page-head">
         <div className="qd-page-head-row">
           <div className="qd-page-head-text">
-            <h1 className="qd-page-head-title">{title}</h1>
             {/*
-              * 설명은 늘 두 줄 자리를 차지한다. 한 줄짜리 화면과 두 줄짜리
-              * 화면을 오갈 때 아래가 통째로 뛰던 것을 막는다. 높이는 글자 크기와
-              * 줄 간격에서 그대로 셈한다.
+              * 설명 줄글은 제목 옆 (i) 안에 둔다 (사용자 2026-12-15 «주저리주저리 쓰인 설명 i 마크
+              * 만들어서 그 안에»). 12-04 에 판 · 칸 설명은 옮겼는데 화면 머리 설명이 남아 있었다.
+              * 전에는 설명이 두 줄 자리를 늘 차지해 화면을 오갈 때 아래가 뛰지 않게 했다 -
+              * 이제 머리 높이가 설명 길이와 무관하므로 그 자리도 필요 없다.
               */}
-            {lede && (
-              <p className="mt-2 max-w-2xl min-h-[calc(2*1.6*0.875rem)] text-sm leading-relaxed text-muted">
-                {lede}
-              </p>
-            )}
+            <div className="flex items-center gap-1.5">
+              <h1 className="qd-page-head-title">{title}</h1>
+              {lede && <InfoTip label={title}>{lede}</InfoTip>}
+            </div>
+            {sub && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{sub}</p>}
           </div>
           {/*
             * 주 동작 자리에 펼쳐지는 입력 폼이 오면 그 줄을 통째로 내준다. 단추일

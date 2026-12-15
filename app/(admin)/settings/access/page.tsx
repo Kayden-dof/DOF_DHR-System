@@ -13,6 +13,7 @@ import {
 import type { RoleCode } from '@/lib/roles';
 import Link from 'next/link';
 import AssignCell from './assign';
+import { InfoLine } from '@/components/info-tip';
 
 export const dynamic = 'force-dynamic';
 
@@ -274,12 +275,12 @@ export default async function AccessPage({ searchParams }: {
           ) : (
             <>
             {/* 세 단추의 뜻을 글로 둔다 (UI/UX 검수 2026-11-11). 전에는 단추의 title 에만 있었다 */}
-            <p className="px-4 pb-3 text-xs leading-relaxed text-muted">
+            <InfoLine>
               <b className="text-ink">열림</b> 이 사람에게 이 화면을 엽니다 ·{' '}
               <b className="text-ink">닫힘</b> 이 사람에게 이 화면을 닫습니다 ·{' '}
               <b className="text-ink">기본</b> 역할 기본값을 따릅니다 (괄호 안이 지금 기본값).
               바꾼 칸은 감사추적에 남습니다.
-            </p>
+            </InfoLine>
             <TableWrap>
               <table className="qd-table qd-table--hangul min-w-[34rem]">
                 <thead>
@@ -342,11 +343,11 @@ export default async function AccessPage({ searchParams }: {
         * 막고 있는지 여기 적어 두어, 이 화면을 고치는 사람이 그 도구를 함께
         * 돌리게 한다.
         */}
-      <p className="text-xs leading-relaxed text-faint">
+      <InfoLine>
         이 표는 화면의 판정을 옮겨 적은 것입니다. 둘이 갈라지면 표가 거짓말이
         되므로, <code className="text-muted">npm run access</code> 가 역할마다
         실제로 전 화면을 두드려 이 표와 대조하고 한 칸이라도 다르면 멈춥니다.
-      </p>
+      </InfoLine>
     </PageShell>
   );
 }

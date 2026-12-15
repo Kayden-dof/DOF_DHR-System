@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Tag } from '@/components/ui';
+import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    첫 설정 차례표 (M5-3 · §2.0)
@@ -86,14 +87,14 @@ export function SetupSteps({ steps, title = '첫 설정 차례' }: {
         ))}
       </ol>
 
-      <p className="mt-3 border-t border-line-soft pt-3 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-3">
         차례를 건너뛰어도 막지 않습니다. 다만 앞의 것이 없으면 뒤 화면에 고를 것이
         없습니다.
         <br />
         <b className="text-ink">여기에 표시가 없다고 설정이 끝난 것은 아닙니다.</b>{' '}
         시스템이 아는 것은 등록되었는지 하나뿐입니다. 넣은 값이 작업표준서 ·
         제품표준서와 같은지는 서면과 대조해 확인합니다.
-      </p>
+      </InfoLine>
     </section>
   );
 }

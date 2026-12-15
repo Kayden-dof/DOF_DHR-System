@@ -6,6 +6,7 @@ import type { RecipeInput } from '@/lib/solution-recipe';
 import { Msg } from '@/components/ui';
 import { num } from '@/lib/fmt';
 import { saveRecipe } from './actions';
+import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    원액 처방 · 한 배치 사용량 (0176 · 사용자 2026-11-27 «화면도 만들어 줘»)
@@ -41,10 +42,10 @@ export function RecipeEditor({ id, uom, batchUse, lines, inputs }: {
       <input type="hidden" name="id" value={id} />
       <div>
         <h3 className="text-sm font-semibold text-ink">원료 처방 · 한 배치 사용량</h3>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
+        <InfoLine className="mt-1">
           원료의 최소 재고선은 «1 {uom} 당 양 x 한 배치 사용량 x 4배치» 로 잡힙니다. 저장하면 최소 재고선을
           바로 다시 셉니다. 재고 화면에서 직접 정한 선은 그대로 둡니다.
-        </p>
+        </InfoLine>
       </div>
 
       <div className="w-48">

@@ -17,6 +17,7 @@ import { headers } from 'next/headers';
 import { allowState, clientIp, clientCountry, clientPlace } from '@/lib/net';
 import { getBrand } from '@/lib/brand';
 import { SetupSteps, type SetupStep } from './setup-steps';
+import { InfoLine } from '@/components/info-tip';
 
 export const dynamic = 'force-dynamic';
 
@@ -595,11 +596,11 @@ export default async function SettingsHome() {
             </table>
           </div>
 
-          <p className="mt-3 text-xs leading-relaxed text-muted">
+          <InfoLine className="mt-3">
             계정이 <b className="text-danger">붉게</b> 적힌 줄은 이 시스템에 로그인한
             상태의 기기가 지정 자리 밖에서 열었다는 뜻입니다. 나머지는 자격 없이
             문만 두드린 것으로, 누구인지는 알 수 없습니다.
-          </p>
+          </InfoLine>
         </section>
       )}
 

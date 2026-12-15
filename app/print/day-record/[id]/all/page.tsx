@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/session';
+import { requireUser, batchBack } from '@/lib/session';
 import { withActor } from '@/lib/db';
 import { PrintBar, PrintBundle } from '@/components/print-frame';
 import { printGate } from '@/lib/print';
@@ -79,7 +79,7 @@ export default async function DayRecordBundle({ params }: {
   if (locked.length === 0) {
     return (
       <>
-        <PrintBar back={`/production/${id}`} label="제조기록서 묶음" />
+        <PrintBar back={batchBack(user, id)} label="제조기록서 묶음" />
         <div className="mx-auto max-w-[210mm] px-2">
           <h1 className="mb-2 text-lg font-bold text-ink">제조기록서 묶음</h1>
           <p className="rounded-lg border border-warn/40 bg-warn-bg px-4 py-3 text-sm leading-relaxed text-ink">
@@ -93,7 +93,7 @@ export default async function DayRecordBundle({ params }: {
 
   return (
     <PrintBundle
-      back={`/production/${id}`}
+      back={batchBack(user, id)}
       label="제조기록서 묶음"
       right={
           <>

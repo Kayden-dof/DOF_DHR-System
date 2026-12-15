@@ -97,13 +97,8 @@ export default async function BackupPage() {
     <PageShell
       section="설정"
       title="백업"
-      lede={
-        <>
-          지금 담긴 것을 통째로 한 파일에 담아 내려받습니다.{' '}
-          <b className="text-ink">서버에 사본을 두지 않습니다</b>. 받은 파일을
-          사내 규정대로 보관하십시오.
-        </>
-      }
+      sub={<><b className="text-ink">서버에 사본을 두지 않습니다</b>. 받은 파일을 사내 규정대로 보관하십시오.</>}
+      lede="지금 담긴 것을 통째로 한 파일에 담아 내려받습니다."
       nav={<SubNav items={settingsNav(me.seat, me.screens)} />}
     >
       {/*

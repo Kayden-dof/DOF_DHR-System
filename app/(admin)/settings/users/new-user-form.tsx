@@ -6,7 +6,7 @@ import { PIN_MIN_LENGTH } from '@/lib/auth-const';
 import type { FormState } from '@/lib/forms';
 import { createUser } from './actions';
 import { Msg } from '@/components/ui';
-import { InfoTip } from '@/components/info-tip';
+import { InfoTip, InfoLine } from '@/components/info-tip';
 import { ROLE_LABEL, ROLE_NOTE, ROLE_ORDER, type RoleCode } from '@/lib/roles';
 
 export default function NewUserForm({ sysAdmin }: { sysAdmin: boolean }) {
@@ -105,10 +105,10 @@ export default function NewUserForm({ sysAdmin }: { sysAdmin: boolean }) {
       </div>
 
       {!canLogin && (
-        <p className="mt-3 rounded-md bg-canvas px-3 py-2 text-xs leading-relaxed text-muted">
+        <InfoLine className="mt-3">
           로그인을 사용하지 않는 계정입니다. 품질책임자가 여기 해당합니다 - 시스템을 쓰지 않고
           인쇄물에 이름만 나옵니다. 비밀번호는 저장하지 않습니다.
-        </p>
+        </InfoLine>
       )}
 
       <Msg state={state} />

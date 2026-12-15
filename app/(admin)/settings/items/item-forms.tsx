@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { FormState } from '@/lib/forms';
 import { ITEM_TYPES } from '@/lib/forms';
 import { Msg, Tag } from '@/components/ui';
-import { InfoTip } from '@/components/info-tip';
+import { InfoTip, InfoLine } from '@/components/info-tip';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
 import { Dialog, useDialog } from '@/components/dialog';
@@ -219,11 +219,11 @@ export function NewItemForm({ materialOnly = false }: { materialOnly?: boolean }
         </div>
       </div>
 
-      <p className="mt-3 rounded-md bg-canvas px-3 py-2 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-3">
         재고 · 불출 · 단가는 전부 <b className="text-ink">사용 단위</b> 기준으로 다룹니다.
         구매 단위는 입고 등록에서만 받아 환산 계수로 바꿉니다.
         예를 들어 20L 통으로 사서 L 단위로 쓴다면 구매 단위 통, 사용 단위 L, 환산 계수 20입니다.
-      </p>
+      </InfoLine>
 
       <Msg state={state} />
 
@@ -264,12 +264,12 @@ export function BulkItemForm() {
       <button onClick={() => setOpen(true)} className="btn">붙여넣기</button>
       <Dialog open={open} onClose={() => setOpen(false)} wide title="품목 붙여넣기">
         <form action={action}>
-          <p className="text-xs leading-relaxed text-muted">
+          <InfoLine>
             한 줄에 품목 하나입니다.{' '}
             <b className="text-ink">코드 | 품목명 | 유형 | 구매 단위 | 사용 단위 | 환산 계수</b>{' '}
             순이고, 뒤 세 칸은 비워도 됩니다 (EA · EA · 1).
             엑셀에서 붙여 넣어도 됩니다.
-          </p>
+          </InfoLine>
           {/*
             * 예시를 defaultValue 로 두지 않는다. 그대로 제출되면 이 회사의
             * 품목이 남의 제조소에 들어간다 (전수 감사 2026-09-07 이 공정
@@ -288,12 +288,12 @@ PM-002 | PE 파우치 | 포장재
 PM-005 | 파우치 라벨 (1차) | 포장재`}
             className="input mt-3 h-auto leading-relaxed"
           />
-          <p className="mt-2 text-xs leading-relaxed text-muted">
+          <InfoLine className="mt-2">
             유형은 <b className="text-ink">원재료 · 시약 · 공정 자재 · 포장재</b> 중
             하나입니다. <b className="text-ink">완제품은 여기서 넣지 않습니다</b> -
             형명은 형명 체계에서 규칙으로 만듭니다.
             한 줄이라도 어긋나면 아무것도 넣지 않습니다.
-          </p>
+          </InfoLine>
 
           <Msg state={state} />
 
@@ -431,9 +431,9 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
                   <Link href={`/settings/suppliers?shelf=${it.id}#shelf-life`} className="qd-text-action">
                     사용기간 이력으로 바꾸기
                   </Link>
-                  <p className="mt-1 text-xs leading-relaxed text-faint">
+                  <InfoLine className="mt-1">
                     안정성 시험 보고서 번호와 함께 이력으로 등록합니다. 이력이 있으면 그 값이 먼저 쓰입니다.
-                  </p>
+                  </InfoLine>
                 </div>
               ) : (
                 <div>
@@ -654,12 +654,12 @@ export function GenerateFinished({ schemes, fix }: {
       <Dialog open={open} onClose={() => setOpen(false)} wide title="완제품 형명 생성">
         <form action={action}>
       <h3 className="text-sm font-semibold text-ink">완제품 형명 생성</h3>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-1">
         형명 규칙은 <b className="text-ink">형명 체계</b>가 정합니다. 크기와 구간을 입력하고
         미리보기를 누르면 만들어질 형명이 격자로 펼쳐집니다. 만들지 않을 칸은 체크를
         끄십시오. 손으로 한 줄씩 등록하지 마십시오. 이미 있는 코드는 건드리지 않으므로
         반복 실행해도 안전합니다.
-      </p>
+      </InfoLine>
 
       <div className="mt-3">
         <label className="label" htmlFor={`${uid}-scheme`}>형명 체계</label>
@@ -787,10 +787,10 @@ export function GenerateFinished({ schemes, fix }: {
               </tbody>
             </table>
           </div>
-          <p className="mt-1 text-xs text-faint">
+          <InfoLine className="mt-1">
             칸에 마우스를 올리면 이름과 규격이 보입니다. 규격 문구는 종이에 나가는 것과
             같은 자리에서 나옵니다.
-          </p>
+          </InfoLine>
         </div>
       )}
 

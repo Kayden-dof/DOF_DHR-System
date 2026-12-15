@@ -430,11 +430,12 @@ export async function returnIssue(_p: FormState, form: FormData): Promise<FormSt
  */
 export async function loadBrSheet(
   recordId: string, docId?: string | null,
-): Promise<BrSheet | { error: string }> {
+): Promise<BrSheet | { error: string; noForm?: true }> {
   try {
     const me = await worker();
     const sheet = await withActor(me.id, (db) => brSheet(db, recordId, docId), { readOnly: false });
-    return sheet ?? { error: '이 공정에는 등록된 제조기록서 양식이 없습니다' };
+    /* 양식이 없는 것과 읽지 못한 것을 가른다 (전수 감사 L-02). 화면은 noForm 일 때만 «양식 없음» 으로 읽는다 */
+    return sheet ?? { error: '이 공정에는 등록된 제조기록서 양식이 없습니다', noForm: true };
   } catch (e) {
     return { error: dbMessage(e) };
   }

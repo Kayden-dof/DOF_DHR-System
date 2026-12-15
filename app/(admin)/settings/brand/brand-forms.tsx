@@ -3,7 +3,7 @@
 import { useActionState, useState, useId } from 'react';
 import { saveBrand, uploadLogo, clearLogo, uploadDarkLogo, clearDarkLogo } from './actions';
 import { Msg } from '@/components/ui';
-import { InfoTip } from '@/components/info-tip';
+import { InfoTip, InfoLine } from '@/components/info-tip';
 import type { FormState } from '@/lib/forms';
 import { brandSteps } from '@/lib/tone';
 
@@ -50,11 +50,11 @@ export function BrandForm({
           <input id={`${uid}-company_tagline`} name="company_tagline" defaultValue={companyTagline ?? ''} autoComplete="off"
                  maxLength={80} placeholder="REGENERATIVE HEALTHCARE PLATFORM"
                  className="input" />
-          <p className="mt-1 text-xs leading-relaxed text-faint">
+          <InfoLine className="mt-1">
             로그인 화면 로고 아래에 옵니다.{' '}
             <b className="text-ink">비워 두면 아무것도 나오지 않습니다.</b>{' '}
             로고 그림에 슬로건이 이미 들어 있으면 비워 두십시오 - 두 번 나옵니다.
-          </p>
+          </InfoLine>
         </div>
 
         <div className="has-tip">
@@ -91,10 +91,10 @@ export function BrandForm({
                        className="h-9 flex-1" style={{ background: s.value }} />
                 ))}
               </div>
-              <p className="mt-1.5 text-xs text-faint">
+              <InfoLine className="mt-1.5">
                 왼쪽이 밝은 면, 오른쪽이 어두운 면입니다. 어두운 쪽 셋은 현장
                 머리줄과 로그인 왼쪽 면에 깔립니다.
-              </p>
+              </InfoLine>
             </div>
           )}
         </div>
@@ -148,10 +148,10 @@ export function BrandForm({
             <input id={`${uid}-plant`} name="plant_address" defaultValue={plantAddress ?? ''}
                    autoComplete="off" maxLength={160}
                    placeholder="GMP 제조가 실제로 일어나는 자리" className="input" />
-            <p className="mt-1 text-xs leading-relaxed text-faint">
+            <InfoLine className="mt-1">
               <b className="text-ink">이 주소가 인쇄물 머리에 먼저 나갑니다.</b>{' '}
               본사와 같으면 본사 칸만 채우고 여기는 비워 두십시오.
-            </p>
+            </InfoLine>
           </div>
           <div className="sm:col-span-2 has-tip">
             <label className="label" htmlFor={`${uid}-address`}>본사 소재지</label>
@@ -211,18 +211,18 @@ export function BrandForm({
           <label className="label" htmlFor={`${uid}-retain`}>기록 보존 기간 (년)</label>
           <input id={`${uid}-retain`} name="record_retention_years" type="number" min="1" max="100"
                  defaultValue={recordRetentionYears ?? 5} className="input tnum" />
-          <p className="mt-1 text-xs leading-relaxed text-faint">
+          <InfoLine className="mt-1">
             <b className="text-ink">편철 표지에 인쇄됩니다.</b> 시스템은 이 값으로
             아무것도 막거나 지우지 않습니다 - 기간이 지나도 기록은 그대로 남습니다.
-          </p>
+          </InfoLine>
         </div>
         </div>
-        <p className="mt-1.5 text-xs leading-relaxed text-faint">
+        <InfoLine className="mt-1.5">
           적힌 것만 인쇄물 머리에 회사 이름 아래로 한 줄에 이어 나옵니다.
           제조소가 먼저이고, 본사는 제조소와 다를 때만 붙습니다.
           <b className="text-ink"> 비워 두면 아무것도 나오지 않습니다.</b>{' '}
           미리 인쇄된 양식이 이미 갖고 있으면 비워 두십시오.
-        </p>
+        </InfoLine>
       </div>
 
       <Msg state={state} />
@@ -339,7 +339,7 @@ function LogoSlot({ title, hint, has, name, version, upload, clear, empty, onDar
 
 export function LogoNote() {
   return (
-    <p className="border-t border-line-soft px-4 py-3 text-xs leading-relaxed text-faint">
+    <InfoLine>
       둘 다 <b className="text-ink">PNG</b>, 512 KB 이하.{' '}
       <b className="text-ink">가로 600px 이상</b>을 권합니다 - 종이에 찍히므로 화면에서
       멀쩡해도 인쇄에서 흐려집니다. 바탕이 비치는(투명) 그림이면 어느 자리에나
@@ -347,6 +347,6 @@ export function LogoNote() {
       <br />
       <b className="text-ink">둘레 여백은 잘라서 올리십시오.</b> 여백이 넓으면 그림이
       상자 안에서 작아져, 옆의 글자보다 작게 보입니다.
-    </p>
+    </InfoLine>
   );
 }

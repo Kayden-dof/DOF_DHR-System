@@ -34,7 +34,7 @@ import { fmtDate, num } from '@/lib/fmt';
 import { isNoExpiry } from '@/lib/equipment-check';
 import { loadBrSheet, saveBrEntry, setRecordEquipment, issueFromSheet, issueAsWritten } from '../actions';
 import { ChangeNote } from '@/components/change-note';
-import { InfoTip } from '@/components/info-tip';
+import { InfoTip, InfoLine } from '@/components/info-tip';
 import { guard, NET_FAIL, OfflineBanner, RetryContext, SaveBadge, SaveError, useFadeSaved, type SaveState } from './save-guard';
 
 const PX = 4 / 3; // 1pt = 4/3 px
@@ -97,10 +97,19 @@ export function useBrSheet(recordId: string | null) {
   const load = useCallback(() => {
     if (!recordId) return;
     start(async () => {
+      setError(null);
       const r = await guard(loadBrSheet(recordId));
-      /* 연결이 끊겨 못 읽은 것을 «양식 없음» 으로 읽지 않는다 (개선 2) */
-      if ('error' in r && r.error === NET_FAIL) { setError(r.error); return; }
-      if ('error' in r) { setSheet(null); setNoForm(true); } else { setNoForm(false); setSheet(r); }
+      /*
+       * 못 읽은 것을 «양식 없음» 으로 읽지 않는다 (개선 2 · 전수 감사 L-02). 전에는 연결이 끊긴
+       * 것만 갈라 오류로 두고 그 밖의 오류는 «양식 없음» 으로 읽어 기록서 단추가 사라졌다.
+       * 이제 서버가 양식이 없다고 밝힌 때(noForm)만 그렇게 읽고, 나머지는 오류로 두어
+       * 화면이 «다시 읽기» 를 보인다.
+       */
+      if ('error' in r) {
+        if ('noForm' in r && r.noForm) { setSheet(null); setNoForm(true); } else { setError(r.error); }
+        return;
+      }
+      setNoForm(false); setSheet(r);
     });
   }, [recordId]);
   useEffect(() => { setSheet(null); setNoForm(false); setError(null); load(); }, [load]);
@@ -503,10 +512,10 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
           <p className="mb-2 px-1 text-sm text-muted">{howTo}</p>
         )}
         {sheet.appendix && !ro && !api && (
-          <p className="mb-2 px-1 text-sm text-muted">
+          <InfoLine className="mb-2" touch>
             별첨은 해당할 때만 적습니다. 한 칸이라도 적으면 빈 칸을 함께 세고, 제조기록서 인쇄에 이 양식이
             붙습니다.
-          </p>
+          </InfoLine>
         )}
         {sheet.pages.map((pg, i) => (
           <div key={i} className="mx-auto mb-3 overflow-hidden rounded-md border border-line bg-white"
@@ -618,8 +627,12 @@ export function SheetViewer({ recordId, ctx, onClose }: {
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-canvas">
       <p className="text-sm text-muted">
-        {br.noForm ? '이 공정에는 등록된 제조기록서 양식이 없습니다' : '기록서를 읽는 중'}
+        {br.noForm ? '이 공정에는 등록된 제조기록서 양식이 없습니다'
+          : br.error && !br.pending ? `기록서를 읽지 못했습니다 - ${br.error}` : '기록서를 읽는 중'}
       </p>
+      {br.error && !br.pending && !br.noForm && (
+        <button type="button" onClick={br.load} className="btn-primary">다시 읽기</button>
+      )}
       <button type="button" onClick={onClose} className="btn-ghost">닫기</button>
     </div>
   );
@@ -689,10 +702,10 @@ function EquipPicker({ cell, refs, ctx, busy, error, onSave, onClose }: {
         </button>
       )}
       {all && (
-        <p className="mt-2 text-xs leading-relaxed text-muted">
+        <InfoLine className="mt-2" touch>
           «표준서 밖» 설비는 이 공정에 걸리지 않은 설비입니다. 고르면 그대로 기록되고, 제품표준서는
           바뀌지 않으며, 검토에서 짚습니다.
-        </p>
+        </InfoLine>
       )}
 
       <SaveError error={error} />
@@ -832,10 +845,10 @@ function LotPicker({ cell, ctx, busy, error, onSave, onNone, onClose }: {
         </button>
       )}
       {all && bomIds.size > 0 && (
-        <p className="mt-2 text-xs leading-relaxed text-muted">
+        <InfoLine className="mt-2" touch>
           «구성표 밖» 로트는 이 공정의 자재 구성표에 없는 품목입니다. 넣으면 그대로 기록되고, 제품표준서는
           바뀌지 않으며, 검토에서 짚습니다.
-        </p>
+        </InfoLine>
       )}
 
       {lot && (
@@ -1278,10 +1291,10 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
       )}
 
       {cell.bb !== undefined && (
-        <p className="mt-2 rounded-md bg-canvas px-3 py-2 text-sm leading-relaxed text-muted">
+        <InfoLine className="mt-2" touch>
           기준 생산량 칸입니다. 양식의 시약 허용범위는 <b className="tnum text-ink">{cell.bb} L</b> 기준이고,
           여기 적은 양에 맞춰 시약 결과 칸의 허용범위가 셈해집니다.
-        </p>
+        </InfoLine>
       )}
       {cell.bs && !needBasis && scaled && (
         <p className="mt-2 rounded-md bg-canvas px-3 py-2 text-sm leading-relaxed text-ink">

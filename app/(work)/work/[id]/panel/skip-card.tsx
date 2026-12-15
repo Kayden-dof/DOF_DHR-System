@@ -7,6 +7,7 @@ import { Msg, Tag } from '@/components/ui';
 import { PresetPicker } from '@/components/num-pad';
 import { skipLot, unskipLot } from '../../actions';
 import { type Op, type PlOpt, type Skip } from './shared';
+import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    제품 로트의 공정 건너뛰기 (0149 · 사용자 2026-11-20 «멸균 선량 샘플같은건 멸균을 따로
@@ -34,10 +35,10 @@ export function SkipCard({ woId, op, productLots, skips, recordedLotIds }: {
     <div className="space-y-3 border-b border-line-soft py-4">
       <div>
         <p className="text-sm font-semibold text-ink">{chem(op.name)} 건너뛰기</p>
-        <p className="mt-0.5 text-sm leading-relaxed text-muted">
+        <InfoLine className="mt-0.5" touch>
           멸균 선량 샘플처럼 {chem(op.name)}을 거치지 않는 제품 로트는 건너뜁니다.
           건너뛴 로트에는 {chem(op.name)} 제조기록이 생기지 않습니다.
-        </p>
+        </InfoLine>
       </div>
 
       {skips.map((s) => (

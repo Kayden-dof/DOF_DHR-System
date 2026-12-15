@@ -5,6 +5,7 @@ import { chem } from '@/lib/fmt';
 import { altSuffix } from '@/lib/units';
 import { prepStock, prepShort } from '@/lib/prep-stock';
 import { type LotOpt, type Op, type PlOpt, type Rec, type Skip } from './shared';
+import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    오늘 할 것 · 챙길 것 (사용자 요청 2026-09-11)
@@ -162,10 +163,10 @@ export function PrepCard(
               );
             })}
           </ul>
-          <p className="mt-1.5 text-xs leading-relaxed text-faint">
+          <InfoLine className="mt-1.5" touch>
             제품표준서와 장입 {sheets}{unit} 으로 계산한 예정값입니다.
             실제로 넣은 양은 공정마다 그대로 적으십시오.
-          </p>
+          </InfoLine>
         </>
       )}
     </section>

@@ -1,5 +1,6 @@
 import type { OperationRow } from './dmr-forms';
 import { chem } from '@/lib/fmt';
+import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    제조 공정도
@@ -146,7 +147,7 @@ export default function FlowDiagram({
         *
         * 갈림이 없는 품목이면 이 문장 자체가 뜻이 없으므로 쓰지 않는다 (§12).
         */}
-      <p className="mt-1 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-1">
         {cutIndex >= 0 && batchAfterCut ? (
           <>
             <b className="text-ink">{operations[cutIndex].name}</b>에서 형명별로 나뉩니다.
@@ -165,7 +166,7 @@ export default function FlowDiagram({
           <>갈라지는 공정이 없습니다. 모든 기록이 <b className="text-ink">배치</b>에
           붙고, 제품 로트는 배치마다 하나입니다.</>
         )}
-      </p>
+      </InfoLine>
     </div>
   );
 }

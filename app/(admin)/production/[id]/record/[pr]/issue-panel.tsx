@@ -5,6 +5,7 @@ import { Msg } from '@/components/ui';
 import type { FormState } from '@/lib/forms';
 import { addForcedIssue } from '../../../record-actions';
 import { num } from '@/lib/fmt';
+import { InfoLine } from '@/components/info-tip';
 
 /** research: 연구용 시약 로트 (0198) - id 는 «rs:품목 id», 재고에서 빠지지 않아 잔여가 없다 */
 export type IssueLot = { id: string; item: string; lot_no: string; left: string; uom: string; outside: boolean; research?: boolean };
@@ -24,9 +25,9 @@ export default function IssuePanel({ recordId, woId, lots, unissued = [] }: {
     <section className="card space-y-3 py-4">
       <div>
         <h2 className="text-base font-semibold text-ink">투입 더하기 (관리자 정정)</h2>
-        <p className="mt-0.5 text-sm text-muted">
+        <InfoLine className="mt-0.5">
           종이 기록서에는 쓴 자재가 적혀 있는데 투입이 없어 재고가 그대로일 때 더합니다.
-        </p>
+        </InfoLine>
       </div>
       {unissued.length > 0 && (
         <div className="qd-notice block" data-tone="warning" role="note">

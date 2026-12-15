@@ -5,7 +5,7 @@ import { useActionState, useEffect, useState, useId } from 'react';
 import { MOVEMENT_TYPES, MOVEMENT_REASONS, type FormState } from '@/lib/forms';
 import { todayKST } from '@/lib/kst';
 import { Msg } from '@/components/ui';
-import { InfoTip } from '@/components/info-tip';
+import { InfoTip, InfoLine } from '@/components/info-tip';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
 import { moveStock, makeSolutionLot } from '../actions';
@@ -280,9 +280,9 @@ export function SolutionLotForm({ items, lots, fix, fixed = false }: {
         원료 줄 추가
       </button>
 
-      <p className="mt-3 rounded-md bg-canvas px-3 py-2 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-3">
         원액 로트가 서고 원료가 그 로트로 차감됩니다. 로트번호는 채번 규칙이 만듭니다.
-      </p>
+      </InfoLine>
 
       <Msg state={state} />
       {state.ok && state.href && !fixed && (
