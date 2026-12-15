@@ -139,7 +139,9 @@ export default [
     t.ok(has('app/print/release-request/[id]/page.tsx', 'join v_lot_outflow o'), '출하 승인 요청서');
     t.ok(has('app/print/trace/page.tsx', 'from v_equipment_use u', '불량 ${num(scrapped)}'), '추적 인쇄 - 설비 · 불량');
     t.ok(has('app/print/equipment-log/[id]/page.tsx', 'from v_equipment_use ve', 've.times'), '설비 일지');
-    t.ok(has('app/(admin)/equipment/page.tsx', 'from v_equipment_use u'), '설비 화면 사용 횟수');
+    /* 설비마다 다시 세지 않고 한 번 묶어 잇는다 (전수 감사 C-01) - 값은 시험 PF-03 이 견준다 */
+    t.ok(has('app/(admin)/equipment/page.tsx', 'from v_equipment_use group by equipment_id', 'coalesce(eu.uses, 0) as uses'),
+      '설비 화면 사용 횟수');
     t.ok(has('app/(admin)/page.tsx', "pr.ended_at is null and wo.status <> 'CANCELLED'", 'wo_is_research(wo.id) as research')
       && !src('app/(admin)/page.tsx').includes('lots_shippable'), '현황 - 취소 배치 거름 · 연구용 · 안 쓰는 셈 지움');
     t.ok(has('lib/production-db.ts', "where wo.status <> 'CANCELLED'"), '미마감 일차');

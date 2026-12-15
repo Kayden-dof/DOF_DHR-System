@@ -64,8 +64,24 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
   const writable = canWrite(user);
 
   const d = await withUser(user, async (db) => ({
+    /*
+     * 설비별 가동시간 · 사용 횟수는 한 번씩만 세어 잇는다 (전수 감사 C-01). 전에는 설비 줄마다 시각 뷰를 세 번 다시
+     * 셌다 - 운영 2.3초, 기록이 늘수록 설비 수에 곱해졌다. 값은 같다 (시험 EQ-PERF-01).
+     */
     equipment: await db.rows<EquipRow>(
-      `select e.id, e.code, e.name, e.note, e.is_active,
+      `with h as materialized (select equipment_id, month, hours from v_equipment_hours),
+            hh as (
+              select equipment_id,
+                     round(sum(hours) filter (
+                       where month = date_trunc('month', timezone('Asia/Seoul', now()))::date), 1) as rec_month_hours,
+                     round(avg(hours) filter (
+                       where month >= (date_trunc('month', timezone('Asia/Seoul', now())) - interval '3 months')::date
+                         and month < date_trunc('month', timezone('Asia/Seoul', now()))::date), 1) as rec_avg_hours
+                from h group by equipment_id),
+            pe as (select equipment_id, count(*)::int as used from v_process_equipment group by equipment_id),
+            eu as (select equipment_id, count(distinct process_record_id)::int as uses
+                     from v_equipment_use group by equipment_id)
+       select e.id, e.code, e.name, e.note, e.is_active,
               e.check_cycle, e.check_items,
               /* 구입과 감가상각 (0076). 원가에만 쓰이고 기록에는 나가지 않는다 */
               e.purchased_on::text as purchased_on,
@@ -74,13 +90,7 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
               e.vendor_email, e.vendor_site, e.vendor_address,
               equipment_hourly_cost(e.code) as hourly_cost,
               /* 제조기록서 시각 줄에서 센 가동시간 (0179) */
-              (select round(sum(h.hours), 1) from v_equipment_hours h
-                where h.equipment_id = e.id
-                  and h.month = date_trunc('month', timezone('Asia/Seoul', now()))::date) as rec_month_hours,
-              (select round(avg(h.hours), 1) from v_equipment_hours h
-                where h.equipment_id = e.id
-                  and h.month >= (date_trunc('month', timezone('Asia/Seoul', now())) - interval '3 months')::date
-                  and h.month < date_trunc('month', timezone('Asia/Seoul', now()))::date) as rec_avg_hours,
+              hh.rec_month_hours, hh.rec_avg_hours,
               v.performed_on::text as performed_on,
               v.valid_until::text as valid_until,
               v.report_no,
@@ -91,12 +101,10 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
                   from operation_equipment oe
                   join dmr_operation o on o.id = oe.operation_id
                  where oe.equipment_id = e.id and oe.is_active), '[]'::json) as ops,
-              (select count(*)::int from v_process_equipment ve
-                where ve.equipment_id = e.id) as used,
+              coalesce(pe.used, 0) as used,
               /* 사용 횟수 - 공정 기록의 설비와 시각 칸에서 고른 설비를 함께 센다 (v_equipment_use 0206 · 연결 감사 2-5).
                  위 used 는 코드가 찍힌 기록 수라 코드 바꾸기를 막는 데만 쓴다 */
-              (select count(distinct u.process_record_id)::int from v_equipment_use u
-                where u.equipment_id = e.id) as uses,
+              coalesce(eu.uses, 0) as uses,
               coalesce((
                 select json_agg(json_build_object(
                   'id', ev.id, 'performed_on', ev.performed_on, 'valid_until', ev.valid_until,
@@ -107,6 +115,9 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
                   join app_user u on u.id = ev.registered_by
                  where ev.equipment_id = e.id), '[]'::json) as history
          from equipment e
+         left join hh on hh.equipment_id = e.id
+         left join pe on pe.equipment_id = e.id
+         left join eu on eu.equipment_id = e.id
          /*
           * 머리줄의 만료는 **공정 밸리데이션**을 말한다 (F4 · 2026-09-11).
           * 교정이 갈라졌으므로 섞어 세면 저울 교정 하나가 초임계 장비의
@@ -226,7 +237,7 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
       {d.ops.length === 0 && (
         <div className="card border-warn/30 bg-warn-bg px-4 py-3">
           <Unblock fix={fixAt(user, '/settings/dmr')} align="start"
-                   why="제품표준서에 공정이 없어 설비를 공정에 걸 수 없습니다."
+                   why="제품표준서에 공정이 없어 설비를 공정에 걸 수 없습니다"
                    todo="제품표준서에 공정 넣기" />
         </div>
       )}
@@ -251,14 +262,14 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
           <Empty hint={writable
             ? '오른쪽 위 설비 등록에서 넣습니다. 등록한 설비를 공정에 걸면 현장 화면에 타일로 나옵니다.'
             : '등록한 설비를 공정에 걸면 현장 화면에 타일로 나옵니다.'}>
-            등록된 설비가 없습니다.
+            등록된 설비가 없습니다
           </Empty>
         </div>
       ) : (
         <div className="space-y-4">
           {shown.length === 0 && (
             <div className="card">
-              <Empty hint="위 거르개에서 전체를 누르면 모든 설비가 보입니다."
+              <Empty hint="위 거르개에서 전체를 누르면 모든 설비가 보입니다"
                      action={<Link href={link()} className="btn-ghost">전체 보기</Link>}>
                 이 갈래에 든 설비가 없습니다.
               </Empty>
