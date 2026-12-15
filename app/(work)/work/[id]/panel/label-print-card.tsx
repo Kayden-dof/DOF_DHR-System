@@ -98,6 +98,8 @@ export function LabelPrintRow({ woId, p }: { woId: string; p: LabelPrint }) {
             <input type="hidden" name="work_order_id" value={woId} />
             <input type="hidden" name="id" value={p.id} />
             <span className="text-xs text-muted">지우면 줄인 재고가 돌아갑니다</span>
+            <input name="reason" required aria-label="지우는 사유" placeholder="사유 (예: 잘못 적음)"
+                   className="input h-10 w-44 py-0 text-sm" />
             <button type="submit" disabled={pending} className="btn-danger">지우기</button>
             <button type="button" onClick={() => setAsk(false)} className="btn-ghost">닫기</button>
           </form>

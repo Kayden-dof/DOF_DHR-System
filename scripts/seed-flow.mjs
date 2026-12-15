@@ -1207,7 +1207,8 @@ say(`뜻하지 않은 검토 표시 0건${knownN > 0
    뜨게 한다 (0049). 실 운영 전에 비우라는 말을 사람이 기억하는 데 맡기지
    않는다.
 
-   표시는 응용이 지우지 못한다. scripts/reset-db.mjs 가 자료와 함께 비운다.
+   표시는 응용이 지우지 못한다. 시스템관리자의 «시연 자료 비우기»(purge_demo_data · 0217)가 자료와 함께 비운다
+   (전에 쓰던 scripts/reset-db.mjs 는 bb31062 에서 지웠다).
 --------------------------------------------------------------------------- */
 await client.query(
   `insert into demo_marker (id, note, audit_before) values (true, $1, $2)

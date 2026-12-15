@@ -233,9 +233,11 @@ export function CancelOrder({ id, poNo }: { id: string; poNo: string }) {
     );
   }
   return (
-    <form action={action} className="inline-flex items-center gap-1.5">
+    <form action={action} className="inline-flex flex-wrap items-center gap-1.5">
       <input type="hidden" name="id" value={id} />
       <span className="text-xs text-muted">{poNo} 취소?</span>
+      <input name="reason" required aria-label={`${poNo} 취소 사유`} placeholder="사유"
+             className="input w-40" />
       <button type="submit" disabled={pending} className="qd-text-action qd-text-action--danger">예</button>
       <button type="button" onClick={() => setAsk(false)} className="qd-text-action">
         아니오

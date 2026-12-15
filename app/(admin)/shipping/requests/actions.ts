@@ -110,9 +110,12 @@ export async function unlinkWorkOrder(_p: FormState, form: FormData): Promise<Fo
     const link = String(form.get('link_id') ?? '');
     const why = txt(form.get('reason'));
     if (!why) return { error: '이음을 푸는 사유를 적으십시오' };
-    await withActor(me.id, (db) =>
-      db.rows(`update request_ledger_wo set unlinked_at = now(), unlink_reason = $2 where id = $1 and request_id = $3`,
+    /* 0행이면 «풀었습니다» 라고 하지 않는다 (전수 감사 F-07) */
+    const done = await withActor(me.id, (db) =>
+      db.rows(`update request_ledger_wo set unlinked_at = now(), unlink_reason = $2
+                where id = $1 and request_id = $3 and unlinked_at is null returning id`,
         [link, why, id]), { reason: why });
+    if (!done.length) return { error: '바꿀 것이 없습니다. 이미 푼 이음입니다' };
     bump(id);
     return { ok: true, message: '이음을 풀었습니다. 그 작업 지시서 첫 장에서 이 요청이 빠집니다.' };
   } catch (e) {
@@ -150,9 +153,12 @@ export async function cancelHandover(_p: FormState, form: FormData): Promise<For
     const h = String(form.get('handover_id') ?? '');
     const why = txt(form.get('reason'));
     if (!why) return { error: '인계를 취소하는 사유를 적으십시오' };
-    await withActor(me.id, (db) =>
-      db.rows(`update request_handover set cancelled_at = now(), cancel_reason = $2 where id = $1 and request_id = $3`,
+    /* 0행이면 «취소했습니다» 라고 하지 않는다 (전수 감사 F-07) */
+    const done = await withActor(me.id, (db) =>
+      db.rows(`update request_handover set cancelled_at = now(), cancel_reason = $2
+                where id = $1 and request_id = $3 and cancelled_at is null returning id`,
         [h, why, id]), { reason: why });
+    if (!done.length) return { error: '바꿀 것이 없습니다. 이미 취소한 인계입니다' };
     bump(id);
     revalidatePath('/material/stock');
     return { ok: true, message: '인계를 취소했습니다. 그 로트의 남은 수량이 돌아왔습니다.' };

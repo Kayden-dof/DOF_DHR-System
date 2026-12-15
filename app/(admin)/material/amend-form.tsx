@@ -159,6 +159,7 @@ export default function AmendLotForm({ lot }: { lot: AmendLot }) {
  * 부르는 쪽이 이 단추를 내지 않는다.
  */
 export function DeleteLotForm({ lot }: { lot: { id: string; lot_no: string; item_name: string } }) {
+  const uid = useId();
   const [state, action, pending] = useActionState<FormState, FormData>(deleteMaterialLot, {});
   const { open, setOpen } = useDialog(state);
 
@@ -176,12 +177,14 @@ export function DeleteLotForm({ lot }: { lot: { id: string; lot_no: string; item
             되돌릴 수 없고, 지운 내용은 감사추적에 남습니다.
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
-            라벨을 인쇄한 로트는 인쇄 대장이 가리키고 있어 지워지지 않습니다.
+            라벨을 인쇄한 로트는 인쇄 대장이 가리키고 있어 지워지지 않습니다
           </p>
+          <label className="label mt-3" htmlFor={`${uid}-r`}>사유</label>
+          <textarea id={`${uid}-r`} name="reason" required rows={2} className="input" />
           <Msg state={state} />
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={() => setOpen(false)} className="btn-ghost">
-              그만두기
+              닫기
             </button>
             <button type="submit" disabled={pending} className="btn-danger">
               {pending ? '지우는 중' : '지우기'}

@@ -111,7 +111,7 @@ export default function DemoBanner({
               </button>
               <button type="button" onClick={() => setOpen(false)}
                       className="btn-quiet">
-                그만두기
+                닫기
               </button>
               <Msg state={state} />
             </div>

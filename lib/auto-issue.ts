@@ -11,6 +11,7 @@
    어긋나면 넣지 않고 알림과 단추가 그대로 남는다. 넣다가 DB 가 막아도 그 줄만 되돌리고(savepoint)
    칸 적기는 남긴다. 넣는 길은 단추(issueAsWritten)와 같은 insert 다.
    넣은 뒤 양 칸을 고쳐도 투입은 따라가지 않는다 - «자재 기록» 의 투입 줄에서 정정한다.
+   같은 로트 줄이 여럿이면 합쳐 한 줄로 넣는다 (전수 감사 F-10).
 
    트랜잭션 안(withActor)에서 불러야 한다. 시험이 바로 부르도록 값 import 가 없는 모듈로 둔다.
 --------------------------------------------------------------------------- */
@@ -23,7 +24,20 @@ type Issued = NonNullable<BrSheet['autoIssued']>[number];
 export async function autoIssueWritten(
   db: Db, actorId: string, recordId: string, unissued: Written[] | null | undefined,
 ): Promise<Issued[]> {
-  const want = (unissued ?? []).filter((u) => (u.qty ?? 0) > 0);
+  /*
+   * 같은 로트 줄은 먼저 합친다 (전수 감사 F-10). 한 기록서 두 칸에 같은 관리번호를 적으면 줄이 둘 오는데, 따로
+   * 넣으면 잔량을 줄마다 따로 견주어 합이 넘쳐도 첫 줄은 들어가 반쪽 투입이 남는다. 합친 양으로 한 번 견준다.
+   */
+  const merged = new Map<string, Written>();
+  for (const u of unissued ?? []) {
+    if (!((u.qty ?? 0) > 0)) continue;
+    const had = merged.get(u.lot_id);
+    merged.set(u.lot_id, had
+      ? { ...had, qty: Math.round(((had.qty ?? 0) + (u.qty ?? 0)) * 1e6) / 1e6,
+          text: [had.text, u.text].filter(Boolean).join(' · ') }
+      : u);
+  }
+  const want = [...merged.values()];
   if (!want.length) return [];
   const ok = await db.rows<{ id: string; left: string }>(
     `select ml.id::text as id, ml.qty_available::text as left

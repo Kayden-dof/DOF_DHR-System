@@ -173,4 +173,24 @@ export default [
   },
 },
 
+{
+  id: 'WA-05', expect: '통과',
+  name: '한 저장에 같은 원액 로트 줄이 둘이면 합쳐 한 줄로 넣고, 합이 잔량을 넘으면 하나도 넣지 않는다 (전수 감사 F-10)',
+  async run(t) {
+    const m = await master(t);
+    const w = await written(t, m);
+    const [one] = await unissued(t, w.pr);
+    const out = await autoAs(t, m.worker, w.pr, [one, { ...one, text: '0.8 L (2회째)' }]);
+    t.eq(out.map((x) => [x.lot_no, x.qty]), [[w.lotNo, 1.6]], '한 줄 · 0.8 + 0.8');
+    t.eq(await t.val(`select count(*)::int from material_issue where process_record_id = $1`, [w.pr]), 1, '투입 줄 하나');
+    t.eq(await left(t, w.lot), 1.8, '3.4 - 1.6');
+
+    const big = await written(t, m);
+    const [b] = await unissued(t, big.pr);
+    const none = await autoAs(t, m.worker, big.pr, [{ ...b, qty: 2 }, { ...b, qty: 2 }]);
+    t.eq(none, [], '2 + 2 > 3.4 - 한 줄만 들어가 반쪽이 되지 않는다');
+    t.eq(await left(t, big.lot), 3.4, '재고 그대로');
+  },
+},
+
 ];

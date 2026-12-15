@@ -146,9 +146,12 @@ export async function deleteMaterialLot(_p: FormState, form: FormData): Promise<
   try {
     const me = await mgr();
     const id = String(form.get('id') ?? '');
+    /* 왜 지우는지 사람이 적는다 - 감사추적에 남는다 (전수 감사 F-09) */
+    const why = String(form.get('reason') ?? '').trim();
+    if (!why) return { error: '왜 지우는지 적으십시오' };
     const lotNo = await withActor(me.id, (db) =>
       db.val<string>(`delete from material_lot where id = $1 returning lot_no`, [id]),
-      { reason: '자재 로트 지우기' });
+      { reason: `자재 로트 지우기 · ${why}` });
     if (!lotNo) return { error: '로트를 찾을 수 없습니다' };
     bump();
     return { ok: true, message: `${lotNo} 을(를) 지웠습니다. 지운 내용은 감사추적에 남았습니다.` };
@@ -300,9 +303,13 @@ export async function createOrder(_p: FormState, form: FormData): Promise<FormSt
 export async function cancelOrder(_p: FormState, form: FormData): Promise<FormState> {
   try {
     const me = await mgr();
-    await withActor(me.id, (db) =>
-      db.rows(`update purchase_order set status='CANCELLED' where id=$1`,
-              [String(form.get('id') ?? '')]));
+    /* 왜 취소하는지 사람이 적는다 (전수 감사 F-09). 0행이면 «했습니다» 라고 하지 않는다 (F-07) */
+    const why = String(form.get('reason') ?? '').trim();
+    if (!why) return { error: '왜 취소하는지 적으십시오' };
+    const done = await withActor(me.id, (db) =>
+      db.rows(`update purchase_order set status='CANCELLED' where id=$1 and status <> 'CANCELLED' returning id`,
+              [String(form.get('id') ?? '')]), { reason: `발주 취소 · ${why}` });
+    if (!done.length) return { error: '바꿀 것이 없습니다. 이미 취소한 발주입니다' };
     bump();
     return { ok: true, message: '발주를 취소했습니다. 기록은 남습니다.' };
   } catch (e) {

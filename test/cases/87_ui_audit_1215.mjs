@@ -77,7 +77,7 @@ export default [
     const bad = [];
     for (const p of tsxFiles()) {
       const s = readFileSync(p, 'utf8');
-      if (/onClick=\{[^}]*\}[^>]*>\s*그만\s*</.test(s)) bad.push(`${p} «그만»`);
+      if (/onClick=\{[^}]*\}[^>]*>\s*그만(두기)?\s*</.test(s)) bad.push(`${p} «그만»`);
       if (/window\.confirm\(/.test(s)) bad.push(`${p} window.confirm`);
     }
     if (bad.length) throw new Error(bad.join(' · '));

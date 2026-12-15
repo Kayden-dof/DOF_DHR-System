@@ -713,6 +713,9 @@ export async function deleteLabelPrint(_p: FormState, form: FormData): Promise<F
     const me = await worker();
     const wo = String(form.get('work_order_id') ?? '');
     const id = String(form.get('id') ?? '');
+    /* 왜 지우는지 사람이 적는다 (전수 감사 F-09) */
+    const why = String(form.get('reason') ?? '').trim();
+    if (!why) return { error: '왜 지우는지 적으십시오' };
     const n = await withActor(me.id, async (db) => {
       const row = await db.one<{ recorded_by: string }>(
         `select lp.recorded_by from label_print lp join process_record pr on pr.id = lp.process_record_id
@@ -720,7 +723,7 @@ export async function deleteLabelPrint(_p: FormState, form: FormData): Promise<F
       if (!row) throw new Error('라벨 출력 기록을 찾을 수 없습니다');
       if (row.recorded_by !== me.id && !isAdmin(me.roles)) throw new Error('적은 사람이나 관리자만 지울 수 있습니다');
       return (await db.rows(`delete from label_print where id = $1 returning id`, [id])).length;
-    }, { reason: '라벨 출력 기록 지움 (잘못 적음)' });
+    }, { reason: `라벨 출력 기록 지움 · ${why}` });
     bump(wo);
     return n ? { ok: true, message: '라벨 출력 기록을 지웠습니다. 줄였던 재고는 돌아갔습니다.' } : { error: '이미 지워졌습니다' };
   } catch (e) {

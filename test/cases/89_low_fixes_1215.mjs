@@ -5,8 +5,16 @@
  *   OR-01    같은 사람 · 일차의 두 번 누른 시작 (F-05 · 0221)
  *   PT-01~02 발행권은 한 번만 (F-12 · 0222)
  *   SD-01    서명 일자는 작업일부터 그 기록서에 적힌 끝난 날까지 사유 없이 (F-13 · 0223)
+ *   NF-01    NaN · Infinity 는 DB 로 가는 한 자리에서 막는다 (F-06)
+ *   ZR-01    0행을 바꾸면 «했습니다» 라고 하지 않는다 (F-07)
+ *   RS-01    지우기 · 취소 넷에 사람이 적는 사유 (F-09)
+ *   SV-01    출고 · 주문 바꾸기는 쓰기 전에 형명 일괄 검토를 지나야 한다 (F-14)
+ *   SA-01    서버 동작은 오류를 dbMessage 로 한글 문장으로 돌린다 (F-14)
+ *   (F-10 은 60_auto_written_issue WA-05)
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { masterData as master, newWorkOrder } from '../fixtures.mjs';
 
 const src = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
@@ -194,6 +202,120 @@ export default [
     await t.rejects(() => sign('p0t0r3c5', d2), { message: '사유를 적으십시오' });
     await t.rejects(() => sign('p0t0r4c5', d6), { message: '사유를 적으십시오' });
     await t.resolves(() => sign('p0t0r5c5', d2, '종이를 다음 날 마감'));   // 사유가 있으면 그 밖도
+  },
+},
+
+{
+  id: 'NF-01', expect: '확인',
+  name: 'DB 로 가는 세 길(rows · one · val)이 모두 숫자가 아닌 숫자를 거른다 - numeric 칸은 NaN 을 받는다 (F-06)',
+  async run(t) {
+    const s = src('lib/db.ts');
+    t.eq((s.match(/client\.query\(sql, finiteParams\(params\) as never\[\]\)/g) ?? []).length, 3, '세 길 모두');
+    t.ok(/typeof v === 'number' && !Number\.isFinite\(v\)/.test(s) && s.includes('Array.isArray(v) && v.some(bad)'), '수 · 배열 한 겹');
+    t.ok(s.includes("{ code: 'P0001' }") && s.includes('숫자로 적으십시오'), '화면에 문장이 그대로');
+    /* 막는 까닭: DB 는 받아 들인다 */
+    t.eq(await t.val(`select ('NaN'::numeric > 0)::text`), 'true', 'NaN 은 0 보다 크다 - CHECK (qty > 0) 를 지난다');
+  },
+},
+
+{
+  id: 'ZR-01', expect: '확인',
+  name: '발주 취소 · 배치 종료 · 요청 이음 풀기 · 인계 취소는 바뀐 줄을 받아 0행이면 «바꿀 것이 없습니다» (F-07)',
+  async run(t) {
+    const cases = [
+      ['app/(admin)/material/actions.ts', "where id=$1 and status <> 'CANCELLED' returning id", '이미 취소한 발주입니다'],
+      ['app/(admin)/production/actions.ts', "where id=$1 and status <> 'CANCELLED' returning id`, [id]);", '취소한 작업 지시는 종료하지 않습니다'],
+      ['app/(admin)/shipping/requests/actions.ts', 'and unlinked_at is null returning id', '이미 푼 이음입니다'],
+      ['app/(admin)/shipping/requests/actions.ts', 'and cancelled_at is null returning id', '이미 취소한 인계입니다'],
+    ];
+    for (const [f, sql, msg] of cases) {
+      const s = src(f);
+      t.ok(s.includes(sql) && s.includes(`바꿀 것이 없습니다. ${msg}`), `${f} ${msg}`);
+    }
+  },
+},
+
+{
+  id: 'RS-01', expect: '확인',
+  name: '자재 로트 지우기 · 발주 취소 · 밸리데이션 이력 지우기 · 라벨 출력 기록 지우기는 사유 칸이 필수이고 감사추적 사유에 붙는다 (F-09)',
+  async run(t) {
+    const acts = [
+      ['app/(admin)/material/actions.ts', '자재 로트 지우기 · ${why}'],
+      ['app/(admin)/material/actions.ts', '발주 취소 · ${why}'],
+      ['app/(admin)/equipment/actions.ts', '설비 밸리데이션 이력 지우기 · ${why}'],
+      ['app/(work)/work/actions.ts', '라벨 출력 기록 지움 · ${why}'],
+    ];
+    for (const [f, reason] of acts) {
+      const s = src(f);
+      const at = s.indexOf(reason);
+      const head = s.slice(Math.max(0, at - 900), at);
+      t.ok(at > 0 && head.includes("String(form.get('reason') ?? '').trim()") && head.includes('if (!why) return { error:'),
+        `${f} ${reason.split(' · ')[0]}`);
+    }
+    const forms = [
+      'app/(admin)/material/amend-form.tsx', 'app/(admin)/material/orders/order-forms.tsx',
+      'app/(admin)/equipment/equipment-forms.tsx', 'app/(work)/work/[id]/panel/label-print-card.tsx',
+    ];
+    for (const f of forms) t.ok(/name="reason" required/.test(src(f)), `${f} 사유 칸`);
+  },
+},
+
+{
+  id: 'SV-01', expect: '확인',
+  name: '출고 · 출고의 주문 바꾸기는 형명 일괄 검토를 쓰기보다 먼저 돌리고, 한 줄이라도 다르면 막는다 · 멸균은 보고서나 사유 있는 생략 (F-14)',
+  async run(t) {
+    const s = src('app/(admin)/shipping/actions.ts');
+    const gate = 'const bad = (await shipReview(db, lot, line)).find((r) => r.ok === false);\n      if (bad) throw new Error(specMessage(bad));';
+    const shipAt = s.indexOf('export async function ship(');
+    const relinkAt = s.indexOf('export async function relinkShipment(');
+    t.ok(shipAt > 0 && relinkAt > 0, '두 동작');
+    const ship = s.slice(shipAt, s.indexOf('\nexport ', shipAt + 10));
+    const relink = s.slice(relinkAt, s.indexOf('\nexport ', relinkAt + 10));
+    t.ok(ship.includes(gate) && ship.indexOf(gate) < ship.indexOf('insert into shipment'), '출고: 검토 뒤에 적는다');
+    t.ok(relink.includes(gate) && relink.indexOf(gate) < relink.indexOf('update shipment set sales_order_line_id'), '주문 바꾸기: 검토 뒤에 바꾼다');
+    const r = src('lib/ship-review.ts');
+    t.ok(r.includes("lot.report || !lot.skip") && r.includes('ok: !!lot.report') && r.includes("label: '멸균 보고서 생략', expected: null, actual: lot.skip, ok: true"),
+      '멸균: 보고서가 있거나 사유 있는 생략이면 맞음');
+    t.ok(r.includes('from ship_spec_check($1, $2)') && r.includes('brReview(sets, lot.lot_no, lot.idx, lot.code)'), 'DB 검사 셋 + 재단 기록서 줄');
+  },
+},
+
+{
+  id: 'SA-01', expect: '확인',
+  name: '서버 동작(use server)은 오류를 dbMessage 로 돌린다 - 아니면 같은 파일 도우미로 넘기거나, 따로 다루는 몇 곳만 (F-14)',
+  async run(t) {
+    const root = fileURLToPath(new URL('../../app/', import.meta.url));
+    const files = [];
+    (function walk(d) {
+      for (const n of readdirSync(d)) {
+        const p = path.join(d, n);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/actions?\.ts$/.test(n)) files.push(p);
+      }
+    })(root);
+    /* 로그인 셋은 오류를 문장으로 따로 고르고(로그인 실패를 알리지 않음), dayGaps 는 null 로 «확인하지 못했습니다» (F-08),
+       로그아웃은 세션을 지우고 옮겨 갈 뿐이다 */
+    const own = new Set(['login', 'pickRole', 'unlock', 'dayGaps', 'logout']);
+    let seen = 0;
+    const bad = [];
+    for (const f of files) {
+      const s = readFileSync(f, 'utf8');
+      if (!/^['"]use server['"]/m.test(s)) continue;
+      const re = /export async function (\w+)\(/g;
+      const at = [];
+      let m;
+      while ((m = re.exec(s))) at.push([m.index, m[1]]);
+      for (let i = 0; i < at.length; i += 1) {
+        const body = s.slice(at[i][0], i + 1 < at.length ? at[i + 1][0] : s.length);
+        seen += 1;
+        if (body.includes('dbMessage(') || own.has(at[i][1])) continue;
+        const to = /^[^{]*\{\s*return (\w+)\(/.exec(body)?.[1];
+        if (to && new RegExp(`function ${to}\\(`).test(s)) continue;
+        bad.push(`${path.relative(root, f)} ${at[i][1]}`);
+      }
+    }
+    t.ok(seen > 100, `서버 동작 ${seen}개를 보았다`);
+    t.eq(bad, [], 'dbMessage 없는 동작');
   },
 },
 

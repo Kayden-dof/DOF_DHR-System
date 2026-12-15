@@ -556,7 +556,7 @@ function DeleteOperationForm({ dm, op }: { dm: string; op: OperationRow }) {
           <Msg state={state} />
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={() => setOpen(false)} className="btn-ghost">
-              그만두기
+              닫기
             </button>
             <button type="submit" disabled={pending} className="btn-danger">
               {pending ? '지우는 중' : '지우기'}

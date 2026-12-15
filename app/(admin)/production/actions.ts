@@ -398,7 +398,9 @@ export async function finishWorkOrder(_p: FormState, form: FormData): Promise<Fo
     const me = await mgr();
     const id = String(form.get('id') ?? '');
     const packed = await withActor(me.id, async (db) => {
-      await db.rows(`update work_order set status='DONE' where id=$1 and status <> 'CANCELLED'`, [id]);
+      /* 0행(취소한 지시)이면 «종료했습니다» 라고 하지 않는다 (전수 감사 F-07) */
+      const done = await db.rows(`update work_order set status='DONE' where id=$1 and status <> 'CANCELLED' returning id`, [id]);
+      if (!done.length) throw Object.assign(new Error('바꿀 것이 없습니다. 취소한 작업 지시는 종료하지 않습니다'), { code: 'P0001' });
       /*
        * 생산이 끝났으니 아직 «재단 완료» 인 제품 로트는 «포장 완료» 로 (사용자 2026-11-25 «생산이 종료되었는데
        * 안나오네?»). 멸균 위탁은 포장 완료부터 받는데, 그 상태는 제품 로트 «수정» 에서 손으로만 바뀌어

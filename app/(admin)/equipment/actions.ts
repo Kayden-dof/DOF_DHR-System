@@ -155,9 +155,12 @@ export async function deleteValidation(_p: FormState, form: FormData): Promise<F
   try {
     const me = await admin();
     const id = String(form.get('id') ?? '');
+    /* 왜 지우는지 사람이 적는다 (전수 감사 F-09) */
+    const why = String(form.get('reason') ?? '').trim();
+    if (!why) return { error: '왜 지우는지 적으십시오' };
     const n = await withActor(me.id, (db) =>
       db.val<string>(`delete from equipment_validation where id = $1 returning report_no`, [id]),
-      { reason: '설비 밸리데이션 이력 지우기' });
+      { reason: `설비 밸리데이션 이력 지우기 · ${why}` });
     revalidatePath('/equipment');
     revalidatePath('/equipment/plan');
     return n ? { ok: true, message: '이력 한 줄을 지웠습니다.' } : { error: '이미 지워진 줄입니다' };
