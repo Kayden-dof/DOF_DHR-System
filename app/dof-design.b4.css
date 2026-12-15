@@ -86,6 +86,10 @@
   .qd-rail-iconbtn, .qd-rail-tip { border-radius: 0; }
   *::-webkit-scrollbar-thumb { border-radius: 0; }
 
+  /* 표 칸에 배지 둘 이상(상태 + 연구용 샘플)을 쌓을 때 폭을 넓은 쪽에 맞춘다 (사용자 12-16) */
+  .qd-tag-stack { display: inline-grid; gap: 4px; justify-items: stretch; }
+  .qd-tag-stack > .qd-tag { justify-content: center; }
+
   /* 차림표에서 고른 항목: 면 대신 왼쪽 먹선 */
   .qd-nav-item.is-active {
     background: var(--qd-surface);

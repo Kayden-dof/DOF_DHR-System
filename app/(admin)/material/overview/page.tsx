@@ -235,7 +235,7 @@ export default async function MaterialOverview() {
                               {n.reasons.includes('MIN') && <Tag tone="quiet">재고선 아래</Tag>}
                             </span>
                           </td>
-                          <td className="td text-right">
+                          <td className="td whitespace-nowrap text-right">
                             {n.solution ? (
                               can('/material/movement') ? <Link href="/material/movement" className="qd-text-action">원액 제조</Link> : null
                             ) : f ? (
@@ -256,10 +256,12 @@ export default async function MaterialOverview() {
 
       {d.pos.length > 0 && (
         <div id="material-pos" className="scroll-mt-6">
+          {/* 아래 두 표는 늘어나는 열을 첫 열(번호)이 아니라 품목으로 - 번호 열이 남는 폭을 다 먹어
+              세 표의 품목 자리가 들쭉날쭉했다 (사용자 12-16 «표 열 너비 정리해줘. 중구난방») */}
           <Panel title="입고 기다리는 발주" note="입고 예정일이 이른 것부터"
                  action={can('/material/orders') ? <Link href="/material/orders" className="text-xs font-semibold text-brand hover:underline">발주</Link> : undefined}>
             <div className="qd-table-scroll">
-              <table className="qd-table qd-table--hangul">
+              <table className="qd-table qd-table--hangul" data-grow="2">
                 <thead>
                   <tr>
                     <th className="th">발주</th>
@@ -305,7 +307,7 @@ export default async function MaterialOverview() {
         <Panel title="최근 입고" note="지난 7일"
                action={can('/material') ? <Link href="/material" className="text-xs font-semibold text-brand hover:underline">자재 로트</Link> : undefined}>
           <div className="qd-table-scroll">
-            <table className="qd-table qd-table--hangul">
+            <table className="qd-table qd-table--hangul" data-grow="2">
               <thead>
                 <tr>
                   <th className="th">로트</th>
