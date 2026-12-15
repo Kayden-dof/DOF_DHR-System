@@ -90,6 +90,15 @@
   .qd-tag-stack { display: inline-grid; gap: 4px; justify-items: stretch; }
   .qd-tag-stack > .qd-tag { justify-content: center; }
 
+  /* 같은 화면에 쌓인 표들이 같은 열 격자를 쓸 때 (자재 개요 · 사용자 12-16 «너비 맘에 안들어»).
+     열 폭은 화면 코드의 colgroup(%) 이 정한다. 몫 규칙(width 1% · 한 줄 고정)을 풀고, 좁은 화면에서는 가로로 굴린다 */
+  .qd-table.qd-table--grid { table-layout: fixed; min-width: 880px; }
+  .qd-table.qd-table--grid > :is(thead, tbody, tfoot) > tr > :is(th, td) { width: auto; }
+  /* 꺾이는 것은 첫 열(품목)뿐. 숫자 · 날짜 · 번호는 한 줄로 */
+  .qd-table.qd-table--grid > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
+    --qd-cell-wrap: normal; white-space: normal; overflow-wrap: anywhere;
+  }
+
   /* 차림표에서 고른 항목: 면 대신 왼쪽 먹선 */
   .qd-nav-item.is-active {
     background: var(--qd-surface);
