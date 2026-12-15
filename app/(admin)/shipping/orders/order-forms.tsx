@@ -4,7 +4,7 @@ import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import type { FormState } from '@/lib/forms';
 import { Msg, Tag } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
-import { InfoTip } from '@/components/info-tip';
+import { InfoTip, InfoLine } from '@/components/info-tip';
 import { findModel } from '@/lib/model-find';
 import { createOrder, updateOrder, cancelOrder, cancelLine, saveCustomer, estimateOrder, type ShipByEstimate, type OrderEstimate, type StockCheck } from './actions';
 import type { StockRow } from '@/lib/order-plan-db';
@@ -428,9 +428,9 @@ export function NewOrderForm({ customers, models, today }: {
       {picked && <ContractNote c={picked} today={today} />}
       <h3 className="mb-2 mt-5 text-sm font-semibold text-ink">형명 줄</h3>
       <LinesEditor models={models} start={1} rate={picked?.price_per_cm2 ?? null} contract={picked?.prices ?? NO_CONTRACT} />
-      <p className="mt-2 text-xs text-muted">
+      <InfoLine className="mt-2">
         단가는 VAT 별도입니다. 거래처에 계약 형명이 있으면 계약 단가로, 없으면 cm² 당 단가 x 형명 면적으로 채웁니다.
-      </p>
+      </InfoLine>
       <ShipByNote est={ship.est?.shipBy ?? null} />
       <StockNote stock={ship.est?.stock ?? null} />
       <Msg state={state} />

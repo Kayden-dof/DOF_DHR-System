@@ -107,3 +107,24 @@ export function InfoTip({ label, children, className = '' }: {
     </>
   );
 }
+
+/* ---------------------------------------------------------------------------
+   칸 · 판에 딸리지 않은 설명 줄글 (사용자 2026-12-15 «주저리주저리 쓰인 설명 i 마크 만들어서 그 안에»)
+
+   이름표나 판 이름 옆에 붙일 자리가 없는 설명(양식 아래 · 표 위 한 단락)은 이것으로
+   접는다. (i) 와 짧은 이름 «설명» 만 한 줄로 남고, 누르거나 올리면 본문이 뜬다.
+   현장 패드(touch)는 누름 자리를 키운다.
+
+   접지 않는 것은 12-04 와 같다: 되돌릴 수 없음 · 종이에 찍힘 같은 경고, 셈한 값,
+   «채웠습니다» 안내, 단추 바로 앞 안내, 확인 창 본문, 빈 상태 · 오류.
+--------------------------------------------------------------------------- */
+export function InfoLine({ label = '설명', touch = false, className = '', children }: {
+  label?: string; touch?: boolean; className?: string; children: React.ReactNode;
+}) {
+  return (
+    <div className={`flex items-center gap-1 text-xs text-faint ${className}`.trim()}>
+      <InfoTip label={label} className={touch ? 'size-9' : ''}>{children}</InfoTip>
+      <span aria-hidden>{label}</span>
+    </div>
+  );
+}

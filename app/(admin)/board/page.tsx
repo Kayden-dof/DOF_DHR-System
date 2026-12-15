@@ -11,6 +11,7 @@ import { SubNav } from '../nav';
 import { boardNav } from '../sections';
 import { canOpen } from '@/lib/access';
 import { CONTRACTS_SQL, type CustomerContract } from '@/lib/customer-contract';
+import { InfoLine } from '@/components/info-tip';
 
 export const dynamic = 'force-dynamic';
 
@@ -556,11 +557,11 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
               그 기간에 입고한 자재의 매입 금액입니다. 쓴 금액이 아니라 들인 금액입니다.
             </Def>
           </dl>
-          <p className="mt-2.5 text-xs leading-relaxed text-faint">
+          <InfoLine className="mt-2.5">
             발생 수량은 재작업 · 특채 · 불량의 합입니다. 한 개체는 셋 중 하나로만
             끝나므로 재작업이나 특채로 살아난 만큼 불량은 줄어듭니다.
             시스템이 무엇을 불량으로 볼지 정하지 않습니다. 서면으로 정해진 결과를 셀 뿐입니다.
-          </p>
+          </InfoLine>
         </div>
       </Panel>
       </div>
@@ -629,9 +630,9 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
             <Def term="생산 공수 · 설비">같은 제품의 공수 · 설비 몫입니다. 단가가 적힌 만큼만 셉니다.</Def>
             <Def term="자재 입고">그 달 발주로 들어온 자재의 매입 금액입니다. 제품이 되기 전 재고도 들어 있습니다.</Def>
           </dl>
-          <p className="mt-2.5 text-xs leading-relaxed text-faint">
+          <InfoLine className="mt-2.5">
             원가에는 멸균 위탁비가 들어 있지 않습니다. 출고 금액에서 자재 입고를 뺀 값은 이익이 아니라 그 달 돈의 들고 남입니다.
-          </p>
+          </InfoLine>
         </div>
       </Panel>
       </div>
@@ -697,12 +698,12 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
               제품 로트가 갈린 뒤 이 형명에만 들어간 자재입니다. 포장재와 라벨이 여기 옵니다.
             </Def>
           </dl>
-          <p className="mt-2.5 text-xs leading-relaxed text-faint">
+          <InfoLine className="mt-2.5">
             <b className="text-ink">자재 원가입니다. 제조원가가 아닙니다.</b>{' '}
             인건비 · 전기 · 멸균 위탁비가 들어 있지 않습니다. 가죽 한 장에서 조각을
             떼고 남는 자투리의 면적은 기록되지 않아, 그 몫이 나온 조각들에 비례해
             얹혀 있습니다.
-          </p>
+          </InfoLine>
         </div>
       </Panel>
 

@@ -196,7 +196,7 @@ async function MaterialView({ me, id, openCorrect = false }: {
       <PageShell
         section="조회"
         title={lot.lot_no}
-        lede={<>{lot.item_name} · {lot.item_code}</>}
+        sub={<>{lot.item_name} · {lot.item_code}</>}
         nav={<SubNav items={TRACE_NAV} />}
       >
 
@@ -502,10 +502,10 @@ async function BatchView({ me, kind, id }: {
     <PageShell
       section="조회"
       title={focusLotNo ?? wo.batch_no}
-      lede={focusLotNo
-        ? <>배치 <b className="font-mono text-ink">{wo.batch_no}</b> 에서 나왔습니다.
-            계보는 배치를 거쳐 원재료까지 닿습니다.</>
+      sub={focusLotNo
+        ? <>배치 <b className="font-mono text-ink">{wo.batch_no}</b> 에서 나왔습니다.</>
         : <>{wo.item_name} · {wo.dmr_revision}</>}
+      lede={focusLotNo ? '계보는 배치를 거쳐 원재료까지 닿습니다.' : undefined}
       nav={<SubNav items={TRACE_NAV} />}
     >
 

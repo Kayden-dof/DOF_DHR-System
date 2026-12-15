@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    배치 찍어 열기 (사용자 요청 2026-09-11)
@@ -71,12 +72,12 @@ export default function ScanBox() {
       <button type="submit" className="btn-primary mt-2 w-full">
         열기
       </button>
-      <p className="mt-1.5 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-1.5" touch>
         작업지시서 · 제조기록서 · 편철 표지 <b className="text-ink">아무 것이나</b> 됩니다.
         종이 아래쪽 바코드 하나입니다.
         <br />
         스캐너가 안 되면 종이 맨 위의 <b className="text-ink">배치번호</b>를 치십시오.
-      </p>
+      </InfoLine>
     </form>
   );
 }

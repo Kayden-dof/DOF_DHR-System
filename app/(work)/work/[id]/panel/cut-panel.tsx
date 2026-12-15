@@ -8,6 +8,7 @@ import { Msg } from '@/components/ui';
 import { todayKST } from '@/lib/kst';
 import { cutAtField } from '../../actions';
 import { type FinOpt, type PlOpt, type SampleTier } from './shared';
+import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    재단 결과 (현장)
@@ -173,9 +174,9 @@ export function CutPanel({
               <label className="label" htmlFor={`${uid}-size_note`}>크기 · 개수 메모</label>
               <input id={`${uid}-size_note`} name="size_note" required autoComplete="off"
                      placeholder="예: 3x3 2개, 4x6 1개" className="input text-base" />
-              <p className="mt-1 text-xs leading-relaxed text-muted">
+              <InfoLine className="mt-1" touch>
                 형명이 없는 크기를 이 로트 하나에 적습니다. 허가 형명과 같은 크기는 그 형명으로 적으십시오.
-              </p>
+              </InfoLine>
             </div>
           )}
 

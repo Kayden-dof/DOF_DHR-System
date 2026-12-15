@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import type { FormState } from '@/lib/forms';
 import { Msg, Tag } from '@/components/ui';
-import { InfoTip } from '@/components/info-tip';
+import { InfoTip, InfoLine } from '@/components/info-tip';
 import { Dialog, useDialog } from '@/components/dialog';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
@@ -217,13 +217,13 @@ export function NewDeviceMaster({ items, fix, quiet, products = [], current }: {
                placeholder="서면 제품표준서에 적힌 개정 사유를 그대로 옮깁니다" />
       </div>
 
-      <p className="mt-3 rounded-md bg-canvas px-3 py-2 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-3">
         서면 제품표준서가 정본입니다. 여기에는 개정 표기와 공정 · 자재 구성표,
         그리고 서면에 적힌 개정 사유만 옮겨 기재합니다. 서면 원본은 담지 않고 개정번호로 가리킵니다.
         <br />
         <b className="text-ink">대표 형명</b>은 채번과 소요량 계산이 매이는 자리입니다.
         제품 하나에 형명이 여럿이어도 제품표준서는 제품 코드로 관리합니다.
-      </p>
+      </InfoLine>
       <Msg state={state} />
       <div className="mt-4 flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary">추가</button>
@@ -442,14 +442,14 @@ export function AddOperationForm({ dm, nextSeq }: { dm: string; nextSeq: number 
           재작업 수량을 적는다
         </label>
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-2">
         제품 로트 단위 공정은 기록이 <b className="text-ink">제품 로트</b>에 붙고, 그 앞은
         <b className="text-ink"> 배치</b>에 붙습니다. <b className="text-ink">갈라지는 공정
         자체는 배치 단위</b>입니다 - 자르는 일은 아직 배치 하나로 일어납니다.
         형명이 갈리는 공정을 표시하면 현장이 그 공정에서 형명별 수량을 적습니다. 표시하지
         않으면 제품 로트 단위 공정 바로 앞 공정이 갈림입니다.
         보통 일차는 참고값이며 실제 기록 일차를 제약하지 않습니다.
-      </p>
+      </InfoLine>
       <Msg state={state} />
       <div className="mt-3">
         <button type="submit" disabled={pending} className="btn-ghost">공정 추가</button>
@@ -1252,10 +1252,10 @@ export function SamplePlanForm({ id, tiers, basis }: {
       </form>
 
       {tiers.length === 0 && (
-        <p className="mt-2 text-xs leading-relaxed text-muted">
+        <InfoLine className="mt-2">
           등록된 구간이 없으면 현장에 아무것도 안내하지 않습니다.
           잘못된 수를 안내하는 것보다 안내하지 않는 편이 낫습니다.
-        </p>
+        </InfoLine>
       )}
     </div>
   );
@@ -1406,13 +1406,13 @@ export function BomSetForm({ dm, opCodes }: { dm: string; opCodes: string[] }) {
     <form action={action} className="border-t border-line bg-canvas px-4 py-3">
       <input type="hidden" name="device_master_id" value={dm} />
       <p className="text-sm font-semibold text-ink">자재 구성표 붙여넣기</p>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-1">
         한 줄에 자재 하나입니다.{' '}
         <b className="text-ink">공정코드 | 품목코드 | 기준 | 값</b> 순이고,
         기준은 <b className="text-ink">구간</b>(장입 장수) 또는{' '}
         <b className="text-ink">개당</b>(제품 개수)입니다.
         엑셀에서 붙여 넣어도 됩니다.
-      </p>
+      </InfoLine>
       <textarea
         name="bom"
         required
@@ -1425,13 +1425,13 @@ ${opCodes[1] ?? '공정코드-02'} | 포장재코드 | 개당 | 1
 ${opCodes[2] ?? '공정코드-03'} | 포장재코드 | 구간 |`}
         className="input mt-3 h-auto leading-relaxed"
       />
-      <p className="mt-2 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-2">
         구간은 <b className="text-ink">시작-끝:수량</b>을 쉼표로 잇습니다.
         끝을 비우면(<b className="text-ink">21-:3</b>) 상한이 없습니다.
         네 번째 칸을 통째로 비우면 자재만 걸리고 소요량은 뒤에 채웁니다 -
         작업지시서는 소요량이 없는 줄을 빼고 인쇄합니다.
         한 줄이라도 어긋나면 아무것도 넣지 않습니다.
-      </p>
+      </InfoLine>
       {opCodes.length > 0 && (
         <p className="mt-2 text-xs leading-relaxed text-faint">
           이 제품표준서의 공정 코드 · {opCodes.join(' · ')}
@@ -1467,10 +1467,10 @@ export function OperationSetForm({
     return (
       <div className="border-t border-line bg-canvas px-4 py-3">
         <p className="text-sm font-semibold text-ink">공정이 없습니다. 흐름부터 입력하십시오.</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
+        <InfoLine className="mt-1">
           공정 흐름을 한 번에 적거나, 이미 만들어 둔 제품표준서에서 가져옵니다.
           가져오면 자재 구성표와 설비 연결까지 함께 옵니다.
-        </p>
+        </InfoLine>
         <div className="mt-3 flex flex-wrap gap-2">
           <button onClick={() => setMode('flow')} className="btn-primary">
             공정 흐름 적기
@@ -1490,11 +1490,11 @@ export function OperationSetForm({
       <form action={copyAction} className="border-t border-line bg-canvas px-4 py-3">
         <input type="hidden" name="device_master_id" value={dm} />
         <p className="text-sm font-semibold text-ink">다른 제품표준서에서 가져오기</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
+        <InfoLine className="mt-1">
           공정 · 자재 구성표 · 장입 구간 · 설비 연결이 함께 옵니다.
           <b className="text-ink"> 대조 확인은 오지 않습니다</b> - 가져온 표준서는
           서면과 다시 대조해야 합니다.
-        </p>
+        </InfoLine>
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <div className="w-72">
             <label className="label" htmlFor={`${uid}-source_id`}>가져올 표준서</label>
@@ -1520,12 +1520,12 @@ export function OperationSetForm({
     <form action={bulkAction} className="border-t border-line bg-canvas px-4 py-3">
       <input type="hidden" name="device_master_id" value={dm} />
       <p className="text-sm font-semibold text-ink">공정 흐름 적기</p>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-1">
         한 줄에 공정 하나입니다. <b className="text-ink">공정코드 | 공정명</b> 이고,
         제품 로트 단위 공정이면 뒤에 <b className="text-ink">| 로트단위</b> 를
         붙입니다.
         적은 차례가 곧 공정 순서입니다. 엑셀에서 붙여 넣어도 됩니다.
-      </p>
+      </InfoLine>
       {/*
         * 예시를 defaultValue 로 두면 **그대로 제출된다.** 다른 제조소가 이
         * 회사의 공정을 자기 제품표준서로 등록하게 된다 (전수 감사
@@ -1543,13 +1543,13 @@ export function OperationSetForm({
 공정코드-04 | 그 뒤 공정 | 로트단위 | 3`}
         className="input mt-3 h-auto leading-relaxed"
       />
-      <p className="mt-2 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-2">
         칸은 <b className="text-ink">공정 코드 | 공정명 | 로트단위 | 보통 일차</b> 순입니다.
         뒤 두 칸은 비워도 됩니다. 제품 로트 단위 공정은 기록이
         <b className="text-ink"> 제품 로트</b>에 붙고 그 이전은
         <b className="text-ink"> 배치</b>에 붙습니다. 갈라지는 공정 자체는 배치 단위입니다.
         보통 일차는 참고값입니다. 한 줄이라도 어긋나면 아무것도 넣지 않습니다.
-      </p>
+      </InfoLine>
       <Msg state={bulkState} />
       <div className="mt-3 flex gap-2">
         <button type="submit" disabled={bulkPending} className="btn-primary">
@@ -1676,11 +1676,11 @@ export function NewProduct({
             </div>
           </div>
         )}
-        <p className="mt-2 text-xs leading-relaxed text-faint">
+        <InfoLine className="mt-2">
           형명은 규격입니다. 제품 하나에 규격이 여럿이고, 실제로 어느 규격이 나오는지는
           제조번호가 붙을 때 정해집니다. 나머지 규격은 등록 후 <b className="text-ink">완제품 형명
           생성</b>으로 한꺼번에 만듭니다.
-        </p>
+        </InfoLine>
       </div>
 
       <Msg state={state} />

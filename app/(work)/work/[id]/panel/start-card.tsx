@@ -8,6 +8,7 @@ import { todayKST } from '@/lib/kst';
 import { isNoExpiry } from '@/lib/equipment-check';
 import { startRecord } from '../../actions';
 import { ROTATION_TILE_MAX, useNowLocal, type Op, type PersonOpt, type PlOpt } from './shared';
+import { InfoLine } from '@/components/info-tip';
 
 /* -------------------------------------------------------------------------- */
 
@@ -131,10 +132,10 @@ export function StartCard({ woId, day, dayDate, suggestDate, op, people, product
         * 여기서는 걸린 설비가 하나면 미리 고른 것을 그대로 보낸다 - 누를 것이 없다.
         */}
       {op.has_form && op.equipment.length > 0 && (
-        <p className="text-sm text-muted">
+        <InfoLine touch>
           설비는 시작하면 뜨는 제조기록서의 <b className="text-ink">기기번호 칸</b>에서 고릅니다.
           {op.equipment.length === 1 && <> 이 공정에 걸린 설비 <b className="font-mono text-ink">{op.equipment[0].code}</b> 를 미리 골라 둡니다.</>}
-        </p>
+        </InfoLine>
       )}
       {!op.has_form && op.equipment.length > 0 && (
         <div>

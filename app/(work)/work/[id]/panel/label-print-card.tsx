@@ -7,6 +7,7 @@ import { Msg } from '@/components/ui';
 import NumPad from '@/components/num-pad';
 import { recordLabelPrint, deleteLabelPrint } from '../../actions';
 import { type LabelItem, type LabelPrint, type Rec } from './shared';
+import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    라벨 출력 수량 (0186 · 사용자 2026-11-30 «매번 라벨 프린트 수량을 적을수 있도록»)
@@ -31,10 +32,10 @@ export function LabelPrintCard({ woId, rec, items }: { woId: string; rec: Rec; i
     <div className="space-y-4 p-4">
       <div>
         <h3 className="text-base font-semibold text-ink">라벨 출력 수량</h3>
-        <p className="mt-0.5 text-sm leading-relaxed text-muted">
+        <InfoLine className="mt-0.5" touch>
           출력할 때마다 장수를 적습니다. 리본 재고가 이 장수만큼 줄고, 제조기록서에는 나가지 않습니다.
           {item?.consumes && <> {item.name} 재고도 같은 장수만큼 줄어듭니다.</>}
-        </p>
+        </InfoLine>
       </div>
 
       <form key={gen} action={action} className="space-y-4">

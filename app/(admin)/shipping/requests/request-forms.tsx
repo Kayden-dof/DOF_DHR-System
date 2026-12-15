@@ -12,6 +12,7 @@ import type { FormState } from '@/lib/forms';
 import { REQUEST_PURPOSES } from '@/lib/request-ledger';
 import { Msg } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
+import { InfoLine } from '@/components/info-tip';
 import {
   createRequest, updateRequest, linkWorkOrder, unlinkWorkOrder, addHandover, cancelHandover, closeRequest,
 } from './actions';
@@ -97,9 +98,9 @@ export function NewRequestForm({ today }: { today: string }) {
       <button type="button" onClick={() => setOpen(true)} className="btn-primary">요청 등록</button>
       <Dialog open={open} onClose={() => setOpen(false)} wide title="요청 등록" note="F705-01 작업요청 및 지시서">
         <form action={action} className="space-y-4">
-          <p className="text-xs leading-relaxed text-muted">
+          <InfoLine>
             종이 작업요청서의 1 · 2 를 옮겨 적습니다. 번호는 접수일로 붙고 바뀌지 않습니다. 배치는 등록한 뒤 이 요청에서 냅니다.
-          </p>
+          </InfoLine>
           <RequestFields value={null} today={today} />
           <Msg state={state} />
           <div className="flex gap-2">
@@ -158,9 +159,9 @@ export function LinkForm({ id, options }: { id: string; options: WoOpt[] }) {
               <option value="">{options.length === 0 ? '이을 수 있는 배치가 없습니다' : '배치를 고르십시오'}</option>
               {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
+            <InfoLine className="mt-1">
               다른 요청에 이어지지 않은 배치만 나옵니다. 이으면 그 작업 지시서 첫 장에 이 요청이 나갑니다.
-            </p>
+            </InfoLine>
           </div>
           <Msg state={state} />
           <div className="flex gap-2">

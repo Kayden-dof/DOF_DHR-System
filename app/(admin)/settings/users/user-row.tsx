@@ -7,6 +7,7 @@ import Toasts from '@/components/toast';
 import { ROLE_LABEL, ROLE_NOTE, ROLE_ORDER, type RoleCode } from '@/lib/roles';
 import { PIN_MIN_LENGTH } from '@/lib/auth-const';
 import type { FormState } from '@/lib/forms';
+import { InfoLine } from '@/components/info-tip';
 import { grantRole, revokeRole, setActive, setDeveloper, setPin, setFullName,
          deleteUser, unlockLogin } from './actions';
 
@@ -239,10 +240,10 @@ function PinPanel({ u, isMe, canReset }: { u: UserRow; isMe: boolean; canReset: 
   if (!u.can_login) {
     return (
       <Panel title="비밀번호">
-        <p className="text-xs leading-relaxed text-muted">
+        <InfoLine>
           로그인을 사용하지 않는 계정입니다. 품질책임자처럼 인쇄물에 이름만 나오는 계정이
           여기 해당합니다.
-        </p>
+        </InfoLine>
       </Panel>
     );
   }
@@ -250,10 +251,10 @@ function PinPanel({ u, isMe, canReset }: { u: UserRow; isMe: boolean; canReset: 
   if (!isMe && !canReset) {
     return (
       <Panel title="비밀번호 초기화">
-        <p className="text-xs leading-relaxed text-muted">
+        <InfoLine>
           다른 사람의 비밀번호는 <b className="text-ink">시스템관리자</b>나 <b className="text-ink">개발 계정</b>만 초기화할 수 있습니다.
           초기화한 뒤에는 본인이 바로 바꾸게 하십시오.
-        </p>
+        </InfoLine>
       </Panel>
     );
   }

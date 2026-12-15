@@ -7,7 +7,7 @@ import Link from 'next/link';
 import type { FormState } from '@/lib/forms';
 import { isNoExpiry } from '@/lib/equipment-check';
 import { Msg, Tag } from '@/components/ui';
-import { InfoTip } from '@/components/info-tip';
+import { InfoTip, InfoLine } from '@/components/info-tip';
 import {
   CLEAN_CLASSES, MIN_RECT_MM, autoSpots, bounds, inRects, mainRect, rectsText, snap,
   type Rect,
@@ -698,9 +698,9 @@ function Bulk() {
           <label className="label" htmlFor={`${uid}-rooms`}>번호 · 이름 · 등급 · 면적 · x · y · 가로 · 세로 (탭 · 쉼표 · | 로 가름)</label>
           <textarea id={`${uid}-rooms`} name="text" rows={6} className="input font-mono"
                     placeholder={'104\t청정실1\tC\t81.26\t23025\t150\t13650\t5953'} />
-          <p className="text-xs leading-relaxed text-muted">
+          <InfoLine>
             같은 번호를 여러 줄 적으면 사각형이 여럿인 방입니다. 있는 번호는 고쳐 씁니다.
-          </p>
+          </InfoLine>
           <button type="submit" disabled={roomPending} className="btn-ghost">방 넣기</button>
           <Msg state={rs} />
         </form>

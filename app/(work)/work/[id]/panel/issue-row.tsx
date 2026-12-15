@@ -8,6 +8,7 @@ import NumPad, { PresetPicker } from '@/components/num-pad';
 import { Dialog } from '@/components/dialog';
 import { amendIssue, returnIssue } from '../../actions';
 import { AMEND_REASONS, RETURN_REASONS, type Rec } from './shared';
+import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    투입한 자재 한 줄
@@ -93,10 +94,10 @@ export function IssueRow({ woId, x, locked }: {
                     initial={String(Number(x.qty))} max={Number(x.qty)} />
             <PresetPicker name="reason" label="반납 사유"
                           presets={RETURN_REASONS} allowNone={false} />
-            <p className="text-sm leading-relaxed text-muted">
+            <InfoLine touch>
               투입 기록은 그대로 남고 반납이 따로 적힙니다. 개봉해서 되돌릴 수
               없는 자재는 반납이 아니라 폐기로 처리해야 합니다.
-            </p>
+            </InfoLine>
             <Msg state={rState} />
             <button type="submit" disabled={rPending} className="btn-primary w-full">
               {rPending ? '반납하는 중' : '반납한다'}

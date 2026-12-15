@@ -13,6 +13,7 @@ import {
 } from './actions';
 import { Dialog, useDialog } from '@/components/dialog';
 import type { SpecRow } from '@/lib/ship-check';
+import { InfoLine } from '@/components/info-tip';
 
 export interface PlOpt {
   id: string; lot_no: string; item_code: string; item_name: string;
@@ -113,10 +114,10 @@ export function SterilForm({ lots, today, boxQty, fix }: {
   return (
     <form action={action} className="card w-full py-4">
       <h3 className="text-sm font-semibold text-ink">멸균 위탁 발송</h3>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-1">
         한 박스에 여러 제품 로트가 들어갈 수 있습니다. 파괴검사용 2개를 박스에 동봉하는 것은
         제조번호를 붙일 때 시료 수량에 이미 반영되어 있습니다.
-      </p>
+      </InfoLine>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div>
@@ -273,10 +274,10 @@ export function SterilRow({ sb, today }: { sb: SbRow; today: string }) {
               <button type="submit" disabled={pending} className="btn-primary">
                 저장
               </button>
-              <p className="w-full text-xs leading-relaxed text-muted">
+              <InfoLine>
                 발송일을 적으면 제품 로트가 멸균 중으로, 회수일을 적으면 멸균 회수로 넘어갑니다.
                 회수일과 멸균 보고서 번호가 모두 적혀야 이 배치의 제품 로트를 출고할 수 있습니다.
-              </p>
+              </InfoLine>
               <div className="w-full"><Msg state={state} /></div>
             </form>
           </td>

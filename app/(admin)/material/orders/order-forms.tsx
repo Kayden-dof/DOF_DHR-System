@@ -3,7 +3,7 @@
 import { useActionState, useState, useId, useEffect } from 'react';
 import type { FormState } from '@/lib/forms';
 import { Msg } from '@/components/ui';
-import { InfoTip } from '@/components/info-tip';
+import { InfoTip, InfoLine } from '@/components/info-tip';
 import { Dialog, useDialog } from '@/components/dialog';
 import { createOrder, cancelOrder, restoreOrder } from '../actions';
 
@@ -207,10 +207,10 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
           <input id={`${uid}-expected_at`} name="expected_at" type="date" className="input tnum" />
         </div>
       </div>
-      <p className="mt-3 text-xs leading-relaxed text-muted">
+      <InfoLine className="mt-3">
         사용 단위가 아닌 단위로 적으면 사용 단위로 셈해 입고와 맞춥니다. 입고 등록에서 이 발주를 선택하면 자동으로 입고 완료로 넘어갑니다.
         {presetQty && presetQty > 0 ? ' 수량은 모자란 양으로 채웠습니다.' : ''}
-      </p>
+      </InfoLine>
       <Msg state={state} />
       <div className="mt-4 flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary">등록</button>

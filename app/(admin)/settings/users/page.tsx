@@ -9,6 +9,7 @@ import { settingsNav } from '../../sections';
 import NewUserForm from './new-user-form';
 import UserRowView, { type UserRow } from './user-row';
 import { LabourRates, type RateRow } from './labour-rate';
+import { InfoLine } from '@/components/info-tip';
 
 export const dynamic = 'force-dynamic';
 
@@ -205,10 +206,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Search
             </div>
           ))}
         </dl>
-        <p className="mt-3 text-xs leading-relaxed text-faint">
+        <InfoLine className="mt-3">
           개발 계정에는 품질책임자 역할을 부여할 수 없습니다. 반대로 품질책임자 역할을 가진
           계정을 개발 계정으로 돌리는 것도 막혀 있습니다 - 둘 다 DB 계층에서 거부됩니다.
-        </p>
+        </InfoLine>
       </section>
     </PageShell>
   );

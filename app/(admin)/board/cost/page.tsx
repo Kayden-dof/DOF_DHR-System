@@ -8,6 +8,7 @@ import { Panel, Empty } from '@/components/ui';
 import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { boardNav } from '../../sections';
+import { InfoLine } from '@/components/info-tip';
 
 export const dynamic = 'force-dynamic';
 
@@ -448,10 +449,10 @@ export default async function CostPage() {
             </tbody>
           </table>
         </div>
-        <p className="border-t border-line-soft bg-canvas px-4 py-3 text-xs leading-relaxed text-muted">
+        <InfoLine>
           원가율은 개당 원가를 판매 단가로 나눈 값입니다. 판매 단가는 주문 줄 단가의 수량 가중 평균이고,
           원가는 지금까지 만든 그 형명 전체의 평균입니다. 멸균 위탁비는 들어 있지 않습니다.
-        </p>
+        </InfoLine>
       </Panel>
       )}
 

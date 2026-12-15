@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useActionState, useEffect, useState, useId } from 'react';
 import type { FormState } from '@/lib/forms';
 import { Msg, Warnings } from '@/components/ui';
-import { InfoTip } from '@/components/info-tip';
+import { InfoTip, InfoLine } from '@/components/info-tip';
 import Toasts from '@/components/toast';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
@@ -527,7 +527,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-faint">
+          <InfoLine className="mt-2">
             <b className="text-ink">재고</b>는 지금 쓸 수 있는 양이고,{' '}
             <b className="text-ink">가장 이른 유효기한</b>은 이 공정에 닿을 무렵
             (오늘 + 보통 일차)과 견준 값입니다. 모자라도 발행은 됩니다.
@@ -535,7 +535,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             제품 개수 기준 자재는 {dmSel?.split_op ? `${dmSel.split_op} 후` : '나중에'} 수량이
             정해지므로 여기서는 계산하지 않습니다.
             지시서에는 예정이, 기록서에는 실제가 나옵니다.
-          </p>
+          </InfoLine>
         </div>
       )}
 

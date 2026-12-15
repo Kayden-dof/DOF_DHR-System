@@ -81,13 +81,8 @@ export default async function NumberingPage() {
     <PageShell
       section="설정"
       title="채번 규칙"
-      lede={
-        <>
-          번호 형식은 코드에 박지 않고 여기서 정의합니다.{' '}
-          <b className="text-ink">등록한 규칙은 수정할 수 없고, 번호는 재사용하지 않습니다.</b>{' '}
-          지시서를 취소해도 그 번호는 소멸합니다.
-        </>
-      }
+      sub={<b className="text-ink">등록한 규칙은 수정할 수 없고, 번호는 재사용하지 않습니다.</b>}
+      lede="번호 형식은 코드에 박지 않고 여기서 정의합니다. 지시서를 취소해도 그 번호는 소멸합니다."
       nav={<SubNav items={settingsNav(user.seat, user.screens)} />}
     >
 

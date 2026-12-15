@@ -11,6 +11,7 @@ import { SolutionLotForm } from '@/app/(admin)/material/movement/movement-forms'
 import { altSuffix } from '@/lib/units';
 import { issueMaterial } from '../../actions';
 import { lotLeft, type LotOpt, type Op, type Rec } from './shared';
+import { InfoLine } from '@/components/info-tip';
 
 export function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarnDays }: {
   woId: string; rec: Rec; op: Op; lots: LotOpt[]; sheets: number;
@@ -91,10 +92,10 @@ export function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarn
           );
         })}
       </ul>
-      <p className="mt-2 text-xs leading-relaxed text-faint">
+      <InfoLine className="mt-2" touch>
         예상 수량은 자재 구성표와 장입 {sheets}{loadUnit ?? ''}으로 계산한 값입니다. 실제로 넣은
         양이 다르면 그대로 적으십시오.
-      </p>
+      </InfoLine>
     </div>
   );
 
@@ -138,10 +139,10 @@ export function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarn
           <div key={b.item_id}
                className="rounded-lg border border-warn/40 bg-warn-bg px-3.5 py-3 text-sm leading-relaxed text-ink">
             <p><b>{b.item_name}</b> 재고가 없습니다. 지금 만들고 그 로트의 제조기록서를 적으십시오.</p>
-            <p className="mt-1 text-xs text-muted">
+            <InfoLine className="mt-1" touch>
               만들면 원료가 차감되고 원액 로트가 섭니다. 그 로트가 이 자리에 재고로 나오고, 거기서
               제조기록서로 갑니다.
-            </p>
+            </InfoLine>
             <div className="mt-2 rounded-lg border border-line bg-surface">
               <SolutionLotForm fixed lots={lots.filter((l) => !l.solution && !l.research)}
                                items={[{ id: b.item_id, code: b.item_code, name: b.item_name,
@@ -230,10 +231,10 @@ export function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarn
         </div>
         {widen && <div className="mt-2">{widen}</div>}
         {all && bomItems.size > 0 && (
-          <p className="mt-2 text-xs leading-relaxed text-muted">
+          <InfoLine className="mt-2" touch>
             «구성표 밖» 로트는 이 공정의 자재 구성표에 없는 품목입니다. 넣으면 그대로 기록되고,
             제품표준서는 바뀌지 않으며, 검토에서 짚습니다.
-          </p>
+          </InfoLine>
         )}
       </div>
 
