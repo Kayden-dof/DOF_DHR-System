@@ -59,7 +59,7 @@ export default async function WorkOrderStartBundle({ params }: { params: Promise
 
   /* 일정표는 생산 > 일정 화면을 여는 사람에게만 (낱장 일정표와 같은 문) */
   const planOpen = screenAccess('/production/plan', user.seat, user.screens) === 'open';
-  const plan = d.plan && planOpen ? await batchPlanSheets(user.id, d.plan.id) : null;
+  const plan = d.plan && planOpen ? await batchPlanSheets(user.id, d.plan.id, { twoUp: true }) : null;
 
   /* 같은 문서 번호가 두 판으로 잡히면 최신 판 하나만 (order by 의 revision desc 가 먼저) */
   const seen = new Set<string>();
@@ -74,7 +74,7 @@ export default async function WorkOrderStartBundle({ params }: { params: Promise
         <>
           배치 <b className="text-ink">{d.wo.batch_no}</b> · 작업 지시서
           {' '}· 빈 제조기록서 <b className="tnum text-ink">{docs.length}</b>종 {blankPages}쪽
-          {plan ? <> · 일정표 {plan.n}쪽</> : d.plan ? ' · 일정표 없음(권한)' : ' · 이은 배치 계획 없음'}
+          {plan ? <> · 일정표 {plan.n}쪽(2장씩 모아)</> : d.plan ? ' · 일정표 없음(권한)' : ' · 이은 배치 계획 없음'}
           <span className="block">대장에는 작업 지시서만 남습니다. 빈 기록서와 일정표는 기록이 아닙니다</span>
         </>
       }
