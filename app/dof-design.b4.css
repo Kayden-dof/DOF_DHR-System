@@ -91,9 +91,12 @@
   .qd-tag-stack > .qd-tag { justify-content: center; }
 
   /* 같은 화면에 쌓인 표들이 같은 열 격자를 쓸 때 (자재 개요 · 사용자 12-16 «너비 맘에 안들어»).
-     열 폭은 화면 코드의 colgroup(%) 이 정한다. 몫 규칙(width 1% · 한 줄 고정)을 풀고, 좁은 화면에서는 가로로 굴린다 */
-  .qd-table.qd-table--grid { table-layout: fixed; min-width: 880px; }
-  .qd-table.qd-table--grid > :is(thead, tbody, tfoot) > tr > :is(th, td) { width: auto; }
+     열 폭은 화면 코드의 colgroup(%) 이 정한다. 몫 규칙(width 1% · 한 줄 고정)을 풀고, 좁은 화면에서도 가로로 굴리지 않는다 */
+  /* 옆으로 굴리지 않는다 (사용자 12-16 «오른쪽으로 스크롤이 되면 안돼겟지?»). 좁으면 칸 안에서 말줄임 */
+  .qd-table.qd-table--grid { table-layout: fixed; min-width: 0; }
+  .qd-table.qd-table--grid > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+    width: auto; overflow: hidden; text-overflow: ellipsis;
+  }
   /* 꺾이는 것은 첫 열(품목)뿐. 숫자 · 날짜 · 번호는 한 줄로 */
   .qd-table.qd-table--grid > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
     --qd-cell-wrap: normal; white-space: normal; overflow-wrap: anywhere;
