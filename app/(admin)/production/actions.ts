@@ -140,8 +140,37 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
        * 연구용 샘플은 요청(F705)에 이어 낸다 (사용자 2026-12-03 «연구용 샘플배치도 작업지시서를 받을거니까 ... 연결되게» ·
        * «요청 대장 F705»). 요청 없이 낸 연구용 배치는 지시서 첫 장이 비고 요청 대장에서 보이지 않았다.
        */
-      const requestId = String(form.get('request_id') ?? '').trim();
-      if (rnd && !requestId) throw new Error('연구용 샘플은 요청(F705)을 골라 발행합니다. 열린 요청이 없으면 출하 › 요청에서 먼저 적으십시오');
+      /*
+       * 사용자 2026-12-16 «이거 왜 자꾸 비어.. 작업 지시서 발행할때 나한테 요청을 해». 발행 폼이 묻는다:
+       * 열린 요청 고르기 pick, 새로 적기 new, 요청서 없이 none(정식만). 새로 적으면 요청 대장 한 줄,
+       * 품목 줄은 이 배치 제품 · 예정 수량 · 완료예정일. 완료예정일 · 지시사항은 지시마다라 이음에 적는다 (0201).
+       */
+      const t = (k: string) => { const v = String(form.get(k) ?? '').trim(); return v === '' ? null : v; };
+      const reqMode = t('req_mode') ?? (t('request_id') ? 'pick' : 'none');
+      const completeBy = t('complete_by');
+      if (completeBy && !/^\d{4}-\d{2}-\d{2}$/.test(completeBy)) throw new Error('완료예정일 형식이 맞지 않습니다');
+      const instruction = t('instruction');
+      let requestId = reqMode === 'pick' ? String(form.get('request_id') ?? '').trim() : '';
+      if (reqMode === 'pick' && !requestId) throw new Error('요청(F705)을 고르십시오');
+      if (reqMode === 'new') {
+        const rp = t('req_purpose');
+        if (!rp || !['SALES', 'PLAN', 'RND', 'OTHER'].includes(rp)) throw new Error('작업목적이 올바르지 않습니다');
+        if (!t('request_dept') || !t('requester')) throw new Error('요청부서와 담당자를 적으십시오');
+        const name = await db.val<string>(
+          `select coalesce(dm.product_name, i.name) || ' (' || coalesce(dm.product_code, i.code) || ')'
+             from device_master dm join item i on i.id = dm.item_id where dm.id = $1`, [dmId]);
+        const line = {
+          product: name,
+          qty: units !== null ? String(units * Number(String(form.get('batch_count') ?? '1').trim() || '1')) : undefined,
+          due: completeBy ?? undefined,
+        };
+        requestId = (await db.val<string>(
+          `insert into request_ledger (request_dept, requester, purpose, purpose_note, urgent, lines, notes)
+           values ($1, $2, $3, $4, $5, $6::jsonb, $7) returning id`,
+          [t('request_dept'), t('requester'), rp, rp === 'OTHER' ? t('req_purpose_note') : null,
+           String(form.get('urgent') ?? '') === '1', JSON.stringify([line]), t('req_notes')]))!;
+      }
+      if (rnd && !requestId) throw new Error('연구용 샘플은 요청(F705)에 이어 발행합니다. 열린 요청을 고르거나 새로 적으십시오');
 
       /*
        * 한 번에 낼 배치 수 (사용자 2026-12-16). 같은 판 · 원재료 로트 · 장입 수량 · 발행자로 지시서를 여러 건 낸다.
@@ -243,7 +272,8 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
 
         /* 요청 대장에서 냈거나 연구용으로 고른 요청에 잇는다 (0201). 닫힌 요청이면 DB 가 거부하고 발행도 되돌린다 */
         if (requestId) {
-          await db.rows(`insert into request_ledger_wo (request_id, work_order_id) values ($1::uuid, $2)`, [requestId, row!.id]);
+          await db.rows(`insert into request_ledger_wo (request_id, work_order_id, complete_by, instruction) values ($1::uuid, $2, $3::date, $4)`,
+            [requestId, row!.id, completeBy, instruction]);
           requestNo = (await db.val<string>(`select request_no from request_ledger where id = $1::uuid`, [requestId])) ?? null;
         }
 

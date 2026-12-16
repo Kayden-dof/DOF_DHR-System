@@ -107,4 +107,36 @@ export default [
   },
 },
 
+{
+  id: 'MI-07', expect: '통과',
+  name: '발행 폼에서 적은 작업 요청 - 요청 대장 한 줄 · 이음에 완료예정일 · 지시사항, 지시서 첫 장이 읽는다 (사용자 12-16)',
+  async run(t) {
+    /* 사용자 2026-12-16 «이거 왜 자꾸 비어.. 작업 지시서 발행할때 나한테 요청을 해» */
+    const m = await master(t);
+    await t.setActor(m.admin);
+    const rawLot = await newMaterialLot(t, m, m.raw, { thickness_band: '0510', qty: 100 });
+    const wo = await newWorkOrder(t, m, { rawLot, sheets: 20 });
+    const reqId = await t.val(
+      `insert into request_ledger (request_dept, requester, purpose, purpose_note, urgent, lines, notes)
+       values ($1, $2, $3, $4, $5, $6::jsonb, $7) returning id`,
+      ['영업팀', '홍길동', 'SALES', null, false,
+       JSON.stringify([{ product: '메디포젠 (DX2401)', qty: '320', due: '2026-12-31' }]), '특이 없음']);
+    await t.rows(
+      `insert into request_ledger_wo (request_id, work_order_id, complete_by, instruction) values ($1::uuid, $2, $3::date, $4)`,
+      [reqId, wo.id, '2026-12-31', '1차 배치']);
+    const [r] = await t.rows(
+      `select request_dept, requester, to_char(complete_by, 'YYYY-MM-DD') as complete_by, instruction, lines
+         from v_work_request where work_order_id = $1`, [wo.id]);
+    t.eq(r.request_dept, '영업팀', '요청부서');
+    t.eq(r.requester, '홍길동', '담당자');
+    t.eq(r.complete_by, '2026-12-31', '완료예정일');
+    t.eq(r.instruction, '1차 배치', '지시사항');
+    t.eq(r.lines[0].qty, '320', '품목 줄 수량');
+    const s = src('app/(admin)/production/actions.ts');
+    const at = s.indexOf("if (reqMode === 'new') {");
+    t.ok(at > 0 && s.indexOf('insert into request_ledger (request_dept, requester, purpose, purpose_note, urgent, lines, notes)', at) > at,
+      '새로 적으면 요청 대장에 넣는다');
+  },
+},
+
 ];

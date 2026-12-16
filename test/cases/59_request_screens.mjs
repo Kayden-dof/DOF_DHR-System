@@ -20,7 +20,7 @@ export default [
     t.ok(!/from work_request\b/.test(print), '옛 work_request 를 읽지 않는다');
 
     const act = src('app/(admin)/production/actions.ts');
-    t.ok(/insert into request_ledger_wo \(request_id, work_order_id\)/.test(act), '요청에서 발행하면 잇는다');
+    t.ok(/insert into request_ledger_wo \(request_id, work_order_id, complete_by, instruction\)/.test(act), '요청에서 발행하면 잇는다');
     const form = src('app/(admin)/production/issue-form.tsx');
     t.ok(form.includes('name="request_id"') && form.includes('fromRequest'), '발행 폼이 요청을 싣는다');
     t.ok(/sp\.request/.test(src('app/(admin)/production/page.tsx')), '작업 지시 화면이 ?request= 로 발행 폼을 연다');
@@ -115,10 +115,10 @@ export default [
     t.ok(page.includes('openRequests={d.openRequests}'), '발행 폼에 넘긴다');
 
     const form = src('app/(admin)/production/issue-form.tsx');
-    const at = form.indexOf('연구용 샘플은 요청(F705)에 이어 발행합니다');
-    t.ok(at > 0, '연구용을 고르면 요청 고르기가 나온다');
-    t.ok(/rnd && !fromRequest &&/.test(form) && /name="request_id" required/.test(form), '요청에서 열지 않았으면 고르기가 필수');
-    t.ok(form.includes('href="/shipping/requests"'), '열린 요청이 없으면 요청 대장으로 가는 길');
+    /* 사용자 2026-12-16 - 발행 폼이 요청을 묻는다: 여기서 적기 · 열린 요청 고르기 · 요청서 없이(정식만) */
+    t.ok(form.includes('!fromRequest && (') && /name="request_id" required/.test(form), '요청에서 열지 않았으면 발행 폼이 요청을 묻는다');
+    t.ok(form.includes("value=\"none\" checked={reqMode === 'none'} disabled={rnd}"), '연구용은 요청서 없이 낼 수 없다');
+    t.ok(form.includes('name="request_dept"') && form.includes('name="req_purpose"'), '요청을 폼에서 바로 적는다');
 
     const act = src('app/(admin)/production/actions.ts');
     const fn = act.slice(act.indexOf('export async function issueWorkOrder('));

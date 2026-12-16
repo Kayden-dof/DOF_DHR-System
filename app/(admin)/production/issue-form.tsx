@@ -127,6 +127,13 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
    */
   const [purpose, setPurpose] = useState<'STD' | 'RND'>(fromRequest?.purpose ?? 'STD');
   const rnd = purpose === 'RND';
+  /* 작업 요청 (F705 첫 장 · 사용자 2026-12-16 «작업 지시서 발행할때 나한테 요청을 해») */
+  const [reqMode, setReqMode] = useState<'new' | 'pick' | 'none'>(
+    fromRequest || openRequests.length > 0 ? 'pick' : 'new');
+  const [reqPurpose, setReqPurpose] = useState('SALES');
+  useEffect(() => {
+    if (rnd && reqMode === 'none') setReqMode(openRequests.length > 0 ? 'pick' : 'new');
+  }, [rnd, reqMode, openRequests.length]);
   const [endOp, setEndOp] = useState<string | null>(null);
   const dmOps = dmSel?.ops ?? [];
   const endSel = endOp && dmOps.some((o) => o.id === endOp)
@@ -237,6 +244,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
       {fromRequest && (
         <>
           <input type="hidden" name="request_id" value={fromRequest.id} />
+          <input type="hidden" name="req_mode" value="pick" />
           <p className="qd-notice mt-2 block" data-tone="neutral" role="note">
             요청 <b className="font-mono">{fromRequest.request_no}</b>{fromRequest.who ? ` (${fromRequest.who})` : ''} 으로
             발행합니다. 발행하면 이 지시가 그 요청에 이어지고, 작업 지시서 첫 장에 그 요청이 나갑니다.
@@ -401,24 +409,88 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             <p className="mt-1 text-xs text-muted">주문 줄에 이어진 배치 계획이라 연구용 샘플로 낼 수 없습니다.</p>
           )}
           {/*
-            * 연구용 샘플은 요청(F705)에 이어 낸다 (사용자 2026-12-03 «연구용 샘플배치도 작업지시서를 받을거니까 ... 연결되게»).
-            * 요청 대장에서 열었으면 위에서 이미 싣는다. 바로 낼 때는 여기서 고르고, 서버도 빈 요청을 거부한다.
+            * 작업 요청 (F705 첫 장 · 사용자 2026-12-16 «이거 왜 자꾸 비어.. 작업 지시서 발행할때 나한테 요청을 해»).
+            * 여기서 적거나, 열린 요청을 고르거나, 요청서 없이(정식만) 낸다. 요청 대장에서 열었으면 위에서 이미 싣는다.
+            * 연구용 샘플은 요청 없이 내지 못한다 - 서버도 빈 요청을 거부한다.
             */}
-          {rnd && !fromRequest && (
-            <div className="mt-2 max-w-md has-tip">
-              <label className="label" htmlFor={`${uid}-request_id`}>요청 (F705)</label>
-              <select id={`${uid}-request_id`} name="request_id" required defaultValue="" className="input">
-                <option value="">요청을 고르십시오</option>
-                {openRequests.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select>
-              <InfoTip label="요청 (F705)">
-                연구용 샘플은 요청(F705)에 이어 발행합니다. 작업 지시서 첫 장에 그 요청이 나갑니다.
-              </InfoTip>
-              {openRequests.length === 0 && (
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  열린 요청이 없습니다. <Link href="/shipping/requests" className="underline">요청 대장</Link>에 먼저 적으십시오.
-                </p>
+          {!fromRequest && (
+            <div className="mt-3 rounded-lg border border-line p-3">
+              <p className="label">작업 요청 (F705 첫 장)</p>
+              <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="req_mode" value="new" checked={reqMode === 'new'}
+                         onChange={() => setReqMode('new')} /> 여기서 적기
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="req_mode" value="pick" checked={reqMode === 'pick'}
+                         disabled={openRequests.length === 0}
+                         onChange={() => setReqMode('pick')} /> 열린 요청 고르기{openRequests.length === 0 ? ' (없음)' : ''}
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="req_mode" value="none" checked={reqMode === 'none'} disabled={rnd}
+                         onChange={() => setReqMode('none')} /> 요청서 없이
+                </label>
+              </div>
+              {reqMode === 'pick' && (
+                <div className="mt-2 max-w-md">
+                  <label className="label" htmlFor={`${uid}-request_id`}>요청 (F705)</label>
+                  <select id={`${uid}-request_id`} name="request_id" required defaultValue="" className="input">
+                    <option value="">요청을 고르십시오</option>
+                    {openRequests.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  </select>
+                </div>
               )}
+              {reqMode === 'new' && (
+                <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="label" htmlFor={`${uid}-request_dept`}>요청부서</label>
+                    <input id={`${uid}-request_dept`} name="request_dept" required placeholder="예: 영업팀" className="input" />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor={`${uid}-requester`}>담당자</label>
+                    <input id={`${uid}-requester`} name="requester" required className="input" />
+                  </div>
+                  <div>
+                    <p className="label">작업구분</p>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" name="urgent" value="1" /> 긴급 생산
+                    </label>
+                  </div>
+                  <div className="sm:col-span-3">
+                    <p className="label">작업목적</p>
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+                      {([['SALES', '영업/주문'], ['PLAN', '재고/생산 계획'], ['RND', '연구/개발'], ['OTHER', '기타']] as const).map(([v, l]) => (
+                        <label key={v} className="flex items-center gap-2">
+                          <input type="radio" name="req_purpose" value={v} checked={reqPurpose === v}
+                                 onChange={() => setReqPurpose(v)} /> {l}
+                        </label>
+                      ))}
+                      {reqPurpose === 'OTHER' && (
+                        <input name="req_purpose_note" aria-label="기타 작업목적" className="input max-w-xs" />
+                      )}
+                    </div>
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="label" htmlFor={`${uid}-req_notes`}>특이사항 및 요구사항</label>
+                    <textarea id={`${uid}-req_notes`} name="req_notes" rows={2} className="input" />
+                  </div>
+                  <p className="sm:col-span-3 text-xs text-muted">
+                    품목 줄은 이 배치의 제품 · 예정 생산 수량 · 완료예정일로 채워 요청 대장에 함께 남습니다.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+          {(reqMode !== 'none' || fromRequest) && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="label" htmlFor={`${uid}-complete_by`}>완료예정일</label>
+                <input id={`${uid}-complete_by`} type="date" name="complete_by" className="input" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor={`${uid}-instruction`}>생산팀 검토 &amp; 지시사항</label>
+                <input id={`${uid}-instruction`} name="instruction" className="input" />
+              </div>
             </div>
           )}
           {rnd && (
