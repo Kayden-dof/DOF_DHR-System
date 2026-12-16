@@ -232,16 +232,6 @@ const coverCert = await one(
     where pl.work_order_id = $1 and sb.cert_no is not null`, [wo.id])
   .then((r) => r?.v ?? '');
 
-/* 공정별 설비. 지시서에 밸리데이션 만료일과 함께 인쇄된다 */
-const equipLines = await rows(
-  `select e.code, e.name,
-          (select max(valid_until)::text from equipment_validation ev
-            where ev.equipment_id = e.id) as valid_until
-     from dmr_operation o
-     join operation_equipment oe on oe.operation_id = o.id and oe.is_active
-     join equipment e on e.id = oe.equipment_id and e.is_active
-    where o.device_master_id = (select device_master_id from work_order where id = $1)
-    order by o.seq, e.code`, [wo.id]);
 
 /*
  * 이 설비가 실제로 쓰인 배치를 함께 가져온다. 시험이 고른 배치를 그냥 기대하면,
@@ -606,10 +596,6 @@ async function registerCheck(kind, where = {}) {
 
 await sheet('① 작업 지시서', `/print/work-order/${wo.id}`, [
   ...common('작업 지시서'),
-  // 공정이 보통 몇 일차인지. 참고값이지만 종이에 나와야 계획을 세운다 (공정 표의 «보통 일차» 칸)
-  ...(wo.typical_days ?? []).map((d, i) => ({
-    label: `공정 ${i + 1} 보통 일차`, value: String(d),
-  })),
   /*
    * 첫 장은 회사 양식 F705-01(Rev.02) 작업요청 및 지시서다 (0136 · 사용자 2026-11-11).
    * 지시서번호는 그 양식의 «작업지시번호(생산팀 기입)» 칸에, 장입 수량 · 필요 용기는
@@ -637,18 +623,17 @@ await sheet('① 작업 지시서', `/print/work-order/${wo.id}`, [
   { label: '성적서 번호',       value: wo.coa_no },
   { label: '생산 발행자',       value: wo.prod_name },
   { label: '품질 발행자',       value: wo.qa_name },
-  // 공정별 설비. 발행 시점의 밸리데이션 만료일이 함께 찍힌다
-  ...equipLines.slice(0, 3).flatMap((q) => [
-    { label: `설비 ${q.code}`,        value: q.code },
-    { label: `설비 만료 ${q.code}`,   value: q.valid_until },
-  ]),
   // §7 "시약·포장재 로트번호는 들어가지 않는다". 착수 전에 정해지지 않는다 (원액도 같다)
   ...reagentLots.map((r) => (
     { label: '시약·원액 로트 미기재', value: r.lot_no, absent: true })),
-  /* §7 이 이 양식의 핵심 항목으로 "생산·품질 서명란" 을 적어 두었다 */
-  { label: '생산 책임자 서명란', value: '생산 책임자' },
-  { label: '품질 책임자 서명란', value: '품질 책임자' },
-], 2, { kind: 'WORK_ORDER', where: { work_order_id: wo.id } });
+  /*
+   * 지시서는 F705 한 장이다 (사용자 2026-12-16 «2페이지 3페이지는 필요 없는데»). 둘째 장부터
+   * 찍던 공정 · 자재 소요량 · 설비 만료 표와 그 장의 생산 · 품질 서명란(SignRow)은 빠졌다.
+   * 서명은 F705 의 결재란과 4 «생산팀 작업지시 수신확인» 칸이 받는다.
+   */
+  { label: '작업지시 수신확인 칸', value: '생산팀 작업지시 수신확인' },
+  { label: '공정 표 장 없음',     value: '공정 순서 및 자재 소요량', absent: true },
+], 0, { kind: 'WORK_ORDER', where: { work_order_id: wo.id } });
 
 /* --- 2. 제조기록서 --------------------------------------------------------- */
 
