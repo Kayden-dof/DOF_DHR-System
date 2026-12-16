@@ -810,16 +810,66 @@ const pt = (v: number) => `${v}pt`;
 const SYS_BLUE = '#1d4ed8';
 
 /*
- * 단위를 칸 오른쪽에 미리 (사용자 2026-11-25 «이런거 단위 우측 정렬로 사전에 좀 넣어놔주고»).
- * 비어 있으면 단위만 양식 글처럼 오른쪽에, 적었으면 값은 가운데 · 단위는 그 자리 그대로.
+ * 단위 칸 (사용자 2026-11-25 «단위 … 사전에 좀 넣어놔주고» · 2026-12-17 «이렇게 제조기록서 맞추라고» - F706 PDF).
+ * PDF 처럼 비어 있으면 «__________ 장», 적으면 «350 RPM» 을 칸 가운데에. 단위 아래 줄 글(«L / 별첨문서 … 첨부»)도 가운데.
  */
 function UnitRight({ t, u }: { t: string; u: string }) {
-  const v = t === u ? '' : t.endsWith(` ${u}`) ? t.slice(0, -(u.length + 1)) : t;
+  const [unit, ...more] = u.split('\n');
+  const rest = more.join('\n').trim();
+  const head = t.split('\n')[0].trim();
+  const un = unit.trim();
+  const v = head === un ? '' : head.endsWith(` ${un}`) ? head.slice(0, -(un.length + 1)) : head;
   return (
     <>
-      {v}
-      <span style={{ position: 'absolute', right: pt(4), top: '50%', transform: 'translateY(-50%)',
-                     color: '#000', fontWeight: 400 }}> {u}</span>
+      <div style={{ textAlign: 'center' }}>
+        {v ? <span>{v}</span> : <span style={{ color: '#000' }}>{'_'.repeat(10)}</span>}
+        <span style={{ color: '#000', fontWeight: 400 }}> {un}</span>
+      </div>
+      {rest && <div style={{ textAlign: 'center', color: '#000', fontWeight: 400 }}>{rest}</div>}
+    </>
+  );
+}
+
+/*
+ * 앞머리가 인쇄된 칸 (사용자 2026-12-16 «작업지시번호에 앞에 글씨가 있으면 왼쪽정렬 … 몇개의 숫자가 적혀야
+ * 하는지도 아랫줄 표기 하고 가운데 정렬» · 12-17 «WO-______-__ 이것만 남긴다» 응). 인쇄된 앞머리 대신 번호 규칙 꼴 한 줄을
+ * 가운데에 (밑줄 하나 = 숫자 하나).
+ * 번호 꼴: 작업지시 WO-YYMMDD-NN · 배치 BYYMMDD-NN · 제품 로트 GM-YYMMDDNN · 모델 PD + 8자리 · 원액 LYYMMDD-NN.
+ */
+const PREFIX_HINT: Record<string, string> = {
+  'WO-': 'WO - ______ - __',
+  B: 'B ______ - __',
+  'GM-': 'GM - ________',
+  PD: 'PD ________',
+  L: 'L ______ - __',
+};
+
+/** 인쇄된 글이 앞머리 하나(아래 줄에 괄호 글이 붙을 수 있다)인가 */
+export function printedPrefix(t: string): { p: string; rest: string; hint: string } | null {
+  const [first, ...more] = t.split('\n');
+  const p = first.trim();
+  const hint = PREFIX_HINT[p];
+  if (!hint) return null;
+  const rest = more.join('\n').trim();
+  /* «L» 은 리터 단위이기도 하다. 원액 관리번호 칸만 아래 줄에 «시액 관리대장» 이 붙는다 */
+  if (p === 'L' && !/시액/.test(rest)) return null;
+  if (rest && !/^\([\s\S]*\)$/.test(rest)) return null;
+  return { p, rest, hint };
+}
+
+/** 인쇄된 글(첫 줄)이 단위 하나인가. NO · 앞머리는 단위가 아니다 */
+const BARE_UNIT = /^(?:[A-Za-zµ]{1,5}|℃|°C|%|장|개|매|병|회|분|초|시간)$/;
+export function printedUnit(t: string): string | null {
+  const first = t.split('\n')[0].trim();
+  if (!BARE_UNIT.test(first) || /^(?:NO|B|PD)$/i.test(first) || printedPrefix(t)) return null;
+  return t.trim();
+}
+
+function PrefixLeft({ rest, hint }: { p: string; rest: string; hint: string }) {
+  return (
+    <>
+      <div style={{ textAlign: 'center', letterSpacing: '0.5pt' }}>{hint}</div>
+      {rest && <div style={{ textAlign: 'center' }}>{rest}</div>}
     </>
   );
 }
@@ -917,6 +967,37 @@ export function FormSheet({
    조건부 칸(해당할 때만)은 점선, 적은 칸은 파란 글씨. 종이에는 onCell 을 주지
    않으므로 칸 표시가 없다.
 --------------------------------------------------------------------------- */
+/*
+ * 칸 안의 글. 아직 아무것도 적히지 않은 칸만 인쇄 글의 꼴(앞머리 · 단위)을 본다 - 시스템이 채운 값은 그대로.
+ * 빈 양식 인쇄(/print/br-form · 착수 묶음)는 양식 그대로라 ur 표시가 없어 글로 알아본다.
+ */
+/*
+ * F706 PDF 의 음영 (사용자 2026-12-17 «음영 처리 어디갓어»). PDF 에서 잰 값: 머리 · 이름 칸(굵은 글) 회색 0.82,
+ * 인쇄된 글 칸(제품명 값 · 기기번호 · 관리항목 · 허용범위 · 자재 …) 옅은 회색 0.949, 적는 칸은 흰색.
+ */
+const SHADE_HEAD = '#d1d1d1';
+const SHADE_TEXT = '#f2f2f2';
+function shade(c: FormCell): string | undefined {
+  if (c.id || c.f || c.v || c.n) return undefined;
+  const t = (c.t ?? '').trim();
+  if (!t) return undefined;
+  if (c.b) return SHADE_HEAD;
+  if (/[□■]|_{2,}|시작|종료/.test(t) || printedPrefix(t) || printedUnit(t)) return undefined;
+  return SHADE_TEXT;
+}
+
+function cellBody(c: FormCell) {
+  const t = c.t ?? '';
+  if (c.tk?.length) return marked(t, c.tk);
+  if (c.ur && c.u) return <UnitRight t={t} u={c.u} />;
+  if (c.f || c.v) return t;
+  const pre = printedPrefix(t);
+  if (pre) return <PrefixLeft {...pre} />;
+  const u = printedUnit(t);
+  if (u) return <UnitRight t={u} u={u} />;
+  return t;
+}
+
 export function FormBody({ page, size, formPage, onCell, active }: {
   page: FormPage;
   size: { w: number; h: number };
@@ -969,11 +1050,9 @@ export function FormBody({ page, size, formPage, onCell, active }: {
                         textAlign: c.a === 'l' ? 'left' : c.a === 'r' ? 'right' : 'center',
                         fontSize: pt(c.s ?? 10), fontWeight: c.b ? 700 : 400,
                         color: c.f ? SYS_BLUE : undefined,
-                        ...(c.ur && c.u ? { position: 'relative' as const, paddingRight: pt(18) } : {}),
+                        background: shade(c),
                       }}>
-                    {c.tk?.length ? marked(c.t ?? '', c.tk)
-                      : c.ur && c.u ? <UnitRight t={c.t ?? ''} u={c.u} />
-                      : (c.t ?? '')}
+                    {cellBody(c)}
                   </td>
                 ))}
               </tr>

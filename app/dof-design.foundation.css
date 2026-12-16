@@ -1934,6 +1934,9 @@ input, textarea, [contenteditable] { caret-color: var(--color-brand); }
   overflow-wrap: anywhere;
   line-height: 1.2;
   overflow: hidden;
+  /* PDF 음영이 종이에도 나오게 (사용자 2026-12-17) */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 .sheet--form .form-table td[data-note] { vertical-align: top; padding: 3pt 4pt; line-height: 1.35; }
 /* 현장 화면에서 적는 칸 (0132). 빈 칸은 옅은 노랑, 고른 칸은 테두리. 종이에는 이 표시가 없다 */
