@@ -78,4 +78,33 @@ export default [
   },
 },
 
+{
+  id: 'MI-06', expect: '통과',
+  name: '발행 폼 시작일 - 지시마다 배치 계획을 시작일 + k × 간격으로 잇는다 (사용자 12-16)',
+  async run(t) {
+    const m = await master(t);
+    await t.setActor(m.admin);
+    const rawLot = await newMaterialLot(t, m, m.raw, { thickness_band: '0510', qty: 100 });
+    const wos = [await newWorkOrder(t, m, { rawLot, sheets: 20 }), await newWorkOrder(t, m, { rawLot, sheets: 20 })];
+    for (let k = 0; k < wos.length; k++) {
+      await t.rows(
+        `insert into batch_plan (label, device_master_id, start_on, start_min, work_order_id, sheets, note, created_by)
+         values ($1, $2::uuid, $3::date + $4::int, $5, $6::uuid, $7, '', $8)`,
+        [wos[k].batchNo, m.dm, '2026-12-17', k * 5, 540, wos[k].id, 20, m.admin]);
+    }
+    const ps = await t.rows(
+      `select label, to_char(start_on, 'YYYY-MM-DD') as d, start_min from batch_plan
+        where work_order_id in ($1, $2) order by start_on`, [wos[0].id, wos[1].id]);
+    t.eq(ps.map((p) => p.d).join(','), '2026-12-17,2026-12-22', '시작일');
+    t.eq(ps[0].label, wos[0].batchNo, '첫 계획 이름 = 첫 배치번호');
+    t.eq(Number(ps[0].start_min), 540, '시작 시각 09:00');
+    const s = src('app/(admin)/production/actions.ts');
+    t.ok(s.includes('insert into batch_plan (label, device_master_id, start_on, start_min, work_order_id, sheets, note, created_by)'), '발행에서 계획을 넣는다');
+    t.ok(s.includes("const startOn = planIdIn ? '' :"), '계획에서 열었으면 받지 않는다');
+    const f = src('app/(admin)/production/issue-form.tsx');
+    t.ok(f.includes('name="start_on"'), '시작일 칸');
+    t.ok(f.includes('name="gap_days"'), '간격 칸');
+  },
+},
+
 ];

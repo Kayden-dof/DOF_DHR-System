@@ -176,6 +176,25 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
       /* 이 배치로 채울 주문 줄 (0159 · 고르기는 권고, 비면 내부 발행). 연구용은 걸지 않는다 */
       const lines = rnd ? [] : form.getAll('so_line').map(String).filter(Boolean);
 
+      /*
+       * 시작일 (사용자 2026-12-16 «작업지시 발행하고 나면 며칠에 시작할건지를 물어보면서 일정으로»). 적으면 같은
+       * 트랜잭션에서 이 지시에 이은 배치 계획을 만든다 - 생산 > 일정에 들어가고 착수 묶음에 일정표가 붙는다.
+       * 비우면 지금처럼 계획 없이 낸다. 계획에서 열었으면 이미 계획이 있으니 받지 않는다.
+       * 여러 건이면 k 번째 배치는 시작일 + k × 간격 일에 시작한다.
+       */
+      const startOn = planIdIn ? '' : String(form.get('start_on') ?? '').trim();
+      if (startOn && !/^\d{4}-\d{2}-\d{2}$/.test(startOn)) throw new Error('시작일 형식이 맞지 않습니다');
+      const [sh, sm] = String(form.get('start_time') ?? '09:00').trim().split(':').map(Number);
+      const startMin = sh * 60 + sm;
+      if (startOn && !(Number.isInteger(startMin) && startMin >= 0 && startMin <= 1439)) {
+        throw new Error('시작 시각을 입력하십시오');
+      }
+      const gap = count > 1 ? Number(String(form.get('gap_days') ?? '').trim()) : 0;
+      if (startOn && count > 1 && !(Number.isInteger(gap) && gap >= 0 && gap <= 60)) {
+        throw new Error('배치 간격은 0~60 일입니다');
+      }
+      let plansMade = 0;
+
       for (let k = 0; k < count; k++) {
         const woNo = (await db.val<string>(`select next_number('WORK_ORDER')`))!;
         const batchNo = (await db.val<string>(`select next_number('BATCH')`))!;
@@ -213,6 +232,15 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
           if (!planLabel) throw new Error('이 배치 계획에는 이미 다른 작업 지시가 이어져 있습니다. 일정 화면을 새로 고치십시오');
         }
 
+        /* 시작일을 적었으면 이 지시에 이은 배치 계획 (위 «시작일») */
+        if (startOn) {
+          await db.rows(
+            `insert into batch_plan (label, device_master_id, start_on, start_min, work_order_id, sheets, note, created_by)
+             values ($1, $2::uuid, $3::date + $4::int, $5, $6::uuid, $7, '', $8)`,
+            [batchNo, dmId, startOn, k * gap, startMin, row!.id, Number(form.get('sheet_count') ?? 0), me.id]);
+          plansMade++;
+        }
+
         /* 요청 대장에서 냈거나 연구용으로 고른 요청에 잇는다 (0201). 닫힌 요청이면 DB 가 거부하고 발행도 되돌린다 */
         if (requestId) {
           await db.rows(`insert into request_ledger_wo (request_id, work_order_id) values ($1::uuid, $2)`, [requestId, row!.id]);
@@ -224,7 +252,7 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
 
       const first = issued[0];
       return { id: first.id, woNo: first.woNo, batchNo: first.batchNo, issued,
-               planned: units, lines: lines.length, planLabel, rnd, requestNo };
+               planned: units, lines: lines.length, planLabel, rnd, requestNo, plansMade };
     });
 
     for (const w of out.issued) bump(w.id);
@@ -239,6 +267,7 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
         (out.planned ? `예정 ${out.planned}개. ` : '') +
         (out.lines ? `주문 줄 ${out.lines}개에 걸었습니다. ` : '') +
         (out.planLabel ? `배치 계획 ${out.planLabel}에 이었습니다. ` : '') +
+        (out.plansMade ? `배치 계획 ${out.plansMade}건을 일정에 넣었습니다. ` : '') +
         (out.requestNo ? `요청 ${out.requestNo}에 이었습니다. ` : '') +
         (many ? '' : '작업 지시서를 인쇄해 현장에 내리십시오.'),
       /*

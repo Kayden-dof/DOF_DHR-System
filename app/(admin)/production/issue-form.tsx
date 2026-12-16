@@ -101,6 +101,8 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
   const [units, setUnits] = useState(fromPlan?.units ? String(fromPlan.units) : '');
   /* 한 번에 낼 배치 수 (사용자 2026-12-16 · 서버 MAX_BATCHES 와 같은 1~10). 지시서 하나에 배치 하나는 그대로 */
   const [count, setCount] = useState(1);
+  /* 시작일 (사용자 2026-12-16). 적으면 발행과 함께 배치 계획이 일정에 들어간다. 계획에서 열었으면 받지 않는다 */
+  const [startOn, setStartOn] = useState('');
   const plannedUnits = Number(units) || 0;
 
   /* 현행 판만 고른다 - 작성 중 · 시행 전 · 지난 개정은 DB 가 발행을 거부한다 (0061 · 0196) */
@@ -354,6 +356,36 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             지시서에는 개수만 나가고, 형명별 수량은 그 기록에 남습니다.
           </InfoTip>
         </div>
+        {!fromPlan && (
+          <>
+            <div className="has-tip">
+              <label className="label" htmlFor={`${uid}-start_on`}>시작일</label>
+              <input id={`${uid}-start_on`} name="start_on" type="date"
+                     value={startOn} onChange={(e) => setStartOn(e.target.value)}
+                     className="input tnum" />
+              <InfoTip label="시작일">
+                적으면 발행과 함께 이 지시에 이은 배치 계획이 생산 &gt; 일정에 들어가고, 착수 묶음에 일정표가 붙습니다.
+                비워 두면 계획 없이 발행합니다.
+              </InfoTip>
+            </div>
+            <div>
+              <label className="label" htmlFor={`${uid}-start_time`}>시작 시각</label>
+              <input id={`${uid}-start_time`} name="start_time" type="time" defaultValue="09:00"
+                     required={!!startOn} disabled={!startOn}
+                     className="input tnum" />
+            </div>
+            <div className="has-tip">
+              <label className="label" htmlFor={`${uid}-gap_days`}>배치 간격 (일)</label>
+              <input id={`${uid}-gap_days`} name="gap_days" type="number" min={0} max={60} defaultValue={7}
+                     required={!!startOn && count > 1 && !rnd}
+                     disabled={!startOn || count < 2 || rnd}
+                     className="input tnum" />
+              <InfoTip label="배치 간격 (일)">
+                여러 건을 낼 때 둘째 배치부터 앞 배치 시작일에서 며칠 뒤에 시작하는지입니다. 겹침은 생산 &gt; 일정에서 봅니다.
+              </InfoTip>
+            </div>
+          </>
+        )}
         <div className="lg:col-span-3">
           <p className="label">용도</p>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
