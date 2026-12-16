@@ -58,4 +58,24 @@ export default [
   },
 },
 
+{
+  id: 'MI-04', expect: '통과',
+  name: '여러 건이면 장입 합계가 로트 잔여를 넘을 때 서버가 거부 · 폼이 미리 알림 (사용자 12-16)',
+  async run(t) {
+    const s = src('app/(admin)/production/actions.ts');
+    const start = s.indexOf('export async function issueWorkOrder');
+    const end = s.indexOf('export async function', start + 10);
+    const fn = s.slice(start, end > 0 ? end : undefined);
+    const g = fn.indexOf('if (count > 1) {');
+    t.ok(g > 0, 'count > 1 일 때만 본다');
+    const body = fn.slice(g, g + 600);
+    t.ok(body.includes('select qty_available from material_lot'), '로트 잔여를 읽는다');
+    t.ok(/if \(need > left\)\s*\{\s*throw new Error/.test(body), 'need 가 left 보다 크면 거부');
+    t.ok(g < fn.indexOf('for (let k = 0; k < count; k++)'), '채번 전에 막는다');
+    const f = src('app/(admin)/production/issue-form.tsx');
+    t.ok(f.includes('const over = count > 1'), '폼의 판정');
+    t.ok(f.includes('잔여보다 많아 발행되지 않습니다'), '폼의 안내');
+  },
+},
+
 ];

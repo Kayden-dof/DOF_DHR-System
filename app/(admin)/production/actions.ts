@@ -155,6 +155,20 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
       const planIdIn = String(form.get('plan_id') ?? '').trim();
       if (count > 1 && planIdIn) throw new Error('배치 계획에서 낼 때는 1건씩 냅니다');
       if (count > 1 && rnd) throw new Error('연구용 샘플은 1건씩 냅니다');
+      /*
+       * 여러 건이면 장입 합계가 로트 잔여를 넘지 못한다 (사용자 2026-12-16 · 시험 발행에서 다섯째 배치가 잔여 3장으로 나갔다).
+       * 1건 발행은 §2 대로 경고만 하고 막지 않는다 (0059).
+       */
+      if (count > 1) {
+        const left = Number(await db.val<string>(
+          `select qty_available from material_lot where id = $1::uuid`,
+          [String(form.get('material_lot_id') ?? '')],
+        ) ?? 0);
+        const need = count * Number(form.get('sheet_count') ?? 0);
+        if (need > left) {
+          throw new Error(`장입 합계 ${need}장이 로트 잔여 ${left}장보다 많습니다. 배치 수를 줄이거나 1건씩 내십시오`);
+        }
+      }
 
       const issued: { id: string; woNo: string; batchNo: string }[] = [];
       let planLabel: string | null = null;

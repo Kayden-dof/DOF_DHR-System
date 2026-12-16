@@ -144,6 +144,8 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
   const lotSel = lot === null
     ? rawLots.find((l) => !expired(l))
     : rawLots.find((l) => l.id === lot);
+  // 여러 건이면 장입 합계가 로트 잔여를 넘을 때 미리 알린다 - 서버도 같은 판정으로 거부한다.
+  const over = count > 1 && !!lotSel && count * sheets > Number(lotSel.qty_available);
 
   // 발행자는 아무나 고를 수 없다. 지시서에는 생산과 품질 두 사람의 서명란이
   // 나가므로, 그 역할을 가진 사람이 먼저 나와야 한다. 다만 목록을 잘라 내지는
@@ -315,9 +317,10 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             배치 계획에서 열었거나 연구용 샘플이면 1건씩 냅니다.
           </InfoTip>
           {count > 1 && !fromPlan && !rnd && (
-            <p className="text-xs text-muted mt-1 tnum">
+            <p className={over ? 'mt-1 text-xs tnum font-semibold text-warn' : 'mt-1 text-xs tnum text-muted'}>
               지시서 {count}건 · 배치 {count}개 · 장입 합계 {count * sheets}{dmSel?.load_unit ?? ''}
               {lotSel ? ` (로트 잔여 ${num(lotSel.qty_available)})` : ''}
+              {over ? ' · 잔여보다 많아 발행되지 않습니다' : ''}
             </p>
           )}
         </div>
