@@ -48,9 +48,14 @@ export default [
 
 {
   id: 'RD-03', expect: '통과',
-  name: '장당 무게를 모르면 20 x 20 cm x 두께 가운데 x 밀도로 어림하고 «어림» 표시를 단다',
+  name: '장당 무게는 첫 입고 실측(5 kg = 63장) · 모르면 20 x 20 cm x 두께 가운데 x 밀도로 어림하고 «어림» 표시를 단다',
   async run() {
-    const l = rawQuoteCost(RM006_QUOTE).lines[0];
+    const real = rawQuoteCost(RM006_QUOTE).lines[0];
+    if (real.estimated) throw new Error('실측인데 어림');
+    eq(real.sheetGram, 5000 / 63, '실측 g');
+    eq(real.sheets, 75, '6 kg 이면 75장');
+    const q = { ...RM006_QUOTE, lines: [{ ...RM006_QUOTE.lines[0], sheetGram: null }] };
+    const l = rawQuoteCost(q).lines[0];
     if (!l.estimated) throw new Error('어림 표시');
     eq(l.sheetGram, 400 * 0.175 * 1.1, 'g');
   },

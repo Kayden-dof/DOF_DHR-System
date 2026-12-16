@@ -9,7 +9,7 @@ import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { boardNav } from '../../sections';
 import { InfoLine } from '@/components/info-tip';
-import { RM006_QUOTE, rawQuoteCost } from '@/lib/raw-quote';
+import { RM006_QUOTE, rawQuoteCost, FIRST_LOT_GRAM, FIRST_LOT_NOTE } from '@/lib/raw-quote';
 
 export const dynamic = 'force-dynamic';
 
@@ -263,7 +263,7 @@ export default async function CostPage() {
               <>
                 첫 입고 전이라 견적서 금액으로 셈한 값입니다. 배치 원가는 지금처럼 입고 로트 단가 x 장입 장수로 잡히고,
                 이 값은 섞이지 않습니다. 환율은 {q.fxNote} {num(q.fx)}원/$ 입니다.
-                장당 · cm² 당 값은 장당 무게를 잰 적이 없어 20 x 20 cm x 두께 가운데 값 x 밀도 {q.density} g/cm³ 로 어림한 것입니다.
+                장당 · cm² 당 값은 {FIRST_LOT_NOTE}(장당 약 {num(Math.round(FIRST_LOT_GRAM * 10) / 10)} g)으로 셈합니다. 두께별로 잰 값은 아직 없습니다.
               </>
             }
           >

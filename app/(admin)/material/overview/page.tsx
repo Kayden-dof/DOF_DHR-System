@@ -44,6 +44,8 @@ export const metadata = { title: '자재 개요' };
 interface WaitingPo {
   id: string; po_no: string; qty: string; received: string; expected_at: string | null;
   item_code: string; item_name: string; usage_uom: string; supplier_name: string;
+  /** 발주 단위로 낸 발주 (0170) · 그 단위로 받은 양 (0226) */
+  order_qty: string | null; order_uom: string | null; received_order: string | null;
 }
 interface RecentLot {
   id: string; lot_no: string; item_code: string; item_name: string; usage_uom: string;
@@ -93,11 +95,13 @@ export default async function MaterialOverview() {
       today, failed: short === null, needs: overviewNeeds(short, alerts), uncounted,
       pos: await db.rows<WaitingPo>(
         `select po.id, po.po_no, po.qty, po_received(po.id) as received, po.expected_at::text as expected_at,
+                po.order_qty, po.order_uom, po_received_order(po.id) as received_order,
                 i.code as item_code, i.name as item_name, i.usage_uom, s.name as supplier_name
            from purchase_order po
            join item i on i.id = po.item_id
            join supplier s on s.id = po.supplier_id
-          where po.status = 'ORDERED' and po_received(po.id) < po.qty
+          /* 다 받았는지는 발주 상태가 정한다 - kg 으로 낸 발주는 kg 으로 (sync_po_status · 0226) */
+          where po.status = 'ORDERED'
           order by po.expected_at nulls last, po.ordered_at`),
       recent: await db.rows<RecentLot>(
         `select ml.id, ml.lot_no, i.code as item_code, i.name as item_name, i.usage_uom, ml.qty_received,
@@ -286,14 +290,25 @@ export default async function MaterialOverview() {
                         </td>
                         <td className="td font-mono text-sm">{p.po_no}</td>
                         <td className="td text-sm">{p.supplier_name}</td>
-                        <td className="td tnum text-right">{qty(p.received)} / {qty(p.qty)} {p.usage_uom}</td>
+                        {/* kg 으로 낸 발주는 kg 으로 견주고 들어온 장 수를 아래에 (사용자 2026-12-16) */}
+                        <td className="td tnum text-right">
+                          {p.order_uom ? (
+                            <>
+                              {qty(p.received_order ?? 0)} / {qty(p.order_qty ?? 0)} {p.order_uom}
+                              {Number(p.received) > 0 && <span className="block text-xs text-faint">{qty(p.received)} {p.usage_uom} 들어옴</span>}
+                            </>
+                          ) : <>{qty(p.received)} / {qty(p.qty)} {p.usage_uom}</>}
+                        </td>
                         <td className={`td tnum ${left != null && left < 0 ? 'text-warn' : ''}`}>
                           {p.expected_at ? `${md(p.expected_at)} · ${dLeft(left, '')}` : <span className="text-faint">예정일 없음</span>}
                         </td>
+                        {/* 입고 · 라벨 인쇄는 위아래로 - 좁은 끝 열 밖으로 밀려 표가 옆으로 굴러가지 않게 (사용자 2026-12-16) */}
                         <td className="td text-right">
                           {f && (
-                            <ReceiveForm items={f.receiveItems} suppliers={f.suppliers} orders={f.receiveOrders}
-                                         today={f.today} presetPo={p.id} label="입고" />
+                            <div className="flex flex-col items-end gap-1">
+                              <ReceiveForm items={f.receiveItems} suppliers={f.suppliers} orders={f.receiveOrders}
+                                           today={f.today} presetPo={p.id} label="입고" />
+                            </div>
                           )}
                         </td>
                       </tr>

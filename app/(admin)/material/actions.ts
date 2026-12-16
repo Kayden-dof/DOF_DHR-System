@@ -203,9 +203,9 @@ export async function receiveMaterial(_p: FormState, form: FormData): Promise<Fo
         `insert into material_lot (item_id, lot_no, supplier_id, supplier_lot_no,
            purchase_order_id, coa_no, coa_date, received_at, registered_by,
            qty_received, qty_available, unit_price, expiry_date, location, thickness_band,
-           qc_passed_on)
+           qc_passed_on, order_qty)
          values ($1,$2,$3,$4,$5,$6,$7::date,$8::timestamptz,$9,$10,$10,$11,$12::date,$13,$14,
-                 $15::date)
+                 $15::date, $16)
          returning id`,
         /*
          * 성적서 · 공급자 로트는 비면 비운 채로 보낸다 (0144). 로트를 기록하는 품목이면
@@ -223,7 +223,12 @@ export async function receiveMaterial(_p: FormState, form: FormData): Promise<Fo
          txt(form.get('expiry_date')),
          txt(form.get('location')),
          txt(form.get('thickness_band')),
-         qcOn]);
+         qcOn,
+         /*
+          * 받은 양 (발주 단위 · 0226). kg 으로 낸 발주에 붙인 입고만 칸이 있다. 그 값으로 발주가 마감되고,
+          * 단가를 비우면 DB 가 발주 금액 ÷ 발주 kg x 받은 kg ÷ 장 수로 채운다 (trg_ml_order_price)
+          */
+         numOrNull(form.get('order_qty'), '받은 양')]);
 
       /*
        * 발주 상태는 여기서 안 건드린다 (0102).

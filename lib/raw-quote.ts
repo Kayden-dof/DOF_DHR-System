@@ -20,9 +20,9 @@
      clearKrw    통관 · 국내 운송 · 수수료 같은 원화 부대비용
    부가세(10%)는 매입세액으로 돌려받으므로 원가에 넣지 않는다 (화면의 다른 금액도 VAT 별도).
 
-   장당 · cm² 당 값은 추정이다. 진피는 kg 으로 사고 장으로 쓰는데(RM-006 사용 단위 = 장), 장당 무게를
-   아직 잰 적이 없다. 20 x 20 cm x 두께 가운데 값 x 밀도 1.1 g/cm³(가정)로 셈한다. 첫 입고 때 장 수 ÷ kg 을
-   세어 sheetGram 에 넣으면 추정이 아니게 된다.
+   장당 · cm² 당 값. 진피는 kg 으로 사고 장으로 쓴다(RM-006 사용 단위 = 장). 첫 입고 PO-260923-01 이
+   5 kg = 63장이었다 (사용자 2026-12-16) - 장당 5000 ÷ 63 ≈ 79.4 g. 두께별로 따로 잰 값은 아직 없어 두 줄에 같이 쓴다.
+   sheetGram 이 비면 20 x 20 cm x 두께 가운데 값 x 밀도(가정)로 어림한다.
 --------------------------------------------------------------------------- */
 
 export interface RawQuoteLine {
@@ -53,6 +53,11 @@ export interface RawQuote {
   lines: RawQuoteLine[];
 }
 
+/** 첫 입고 실측 장당 무게 g (PO-260923-01 · 5 kg = 63장) */
+export const FIRST_LOT_GRAM = 5000 / 63;
+/** 실측의 출처 - 화면이 함께 적는다 */
+export const FIRST_LOT_NOTE = '첫 입고 PO-260923-01 실측 5 kg = 63장';
+
 export const RM006_QUOTE: RawQuote = {
   item: 'RM-006',
   supplier: 'Collagen Solutions',
@@ -68,8 +73,8 @@ export const RM006_QUOTE: RawQuote = {
   sheetCm: [20, 20],
   density: 1.1,
   lines: [
-    { spec: '1.5~2 mm · 진피', kg: 6, mm: [1.5, 2], sheetGram: null },
-    { spec: '2~2.5 mm · 진피 + 피하지방', kg: 4, mm: [2, 2.5], sheetGram: null },
+    { spec: '1.5~2 mm · 진피', kg: 6, mm: [1.5, 2], sheetGram: FIRST_LOT_GRAM },
+    { spec: '2~2.5 mm · 진피 + 피하지방', kg: 4, mm: [2, 2.5], sheetGram: FIRST_LOT_GRAM },
   ],
 };
 
