@@ -99,6 +99,8 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
    */
   /* 예정 생산 수량. 형명이 아니라 개수만 받는다 (§3 ① 형명은 재단에서 정해진다) */
   const [units, setUnits] = useState(fromPlan?.units ? String(fromPlan.units) : '');
+  /* 한 번에 낼 배치 수 (사용자 2026-12-16 · 서버 MAX_BATCHES 와 같은 1~10). 지시서 하나에 배치 하나는 그대로 */
+  const [count, setCount] = useState(1);
   const plannedUnits = Number(units) || 0;
 
   /* 현행 판만 고른다 - 작성 중 · 시행 전 · 지난 개정은 DB 가 발행을 거부한다 (0061 · 0196) */
@@ -300,6 +302,24 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
           <input id={`${uid}-sheet_count`} name="sheet_count" type="number" min={lo} max={hi ?? undefined} required
                  value={sheets} onChange={(e) => setSheets(Number(e.target.value))}
                  className="input tnum" />
+        </div>
+        <div className="has-tip">
+          <label className="label" htmlFor={`${uid}-batch_count`}>한 번에 낼 배치 수</label>
+          <input id={`${uid}-batch_count`} name="batch_count" type="number" min={1} max={10} required
+                 value={fromPlan || rnd ? 1 : count}
+                 disabled={!!fromPlan || rnd}
+                 onChange={(e) => setCount(Math.min(10, Math.max(1, Math.trunc(Number(e.target.value)) || 1)))}
+                 className="input w-24 tnum" />
+          <InfoTip label="한 번에 낼 배치 수">
+            같은 판 · 원재료 로트 · 장입 수량 · 발행자로 지시서를 여러 건 냅니다. 지시서 하나에 배치 하나는 그대로입니다.
+            배치 계획에서 열었거나 연구용 샘플이면 1건씩 냅니다.
+          </InfoTip>
+          {count > 1 && !fromPlan && !rnd && (
+            <p className="text-xs text-muted mt-1 tnum">
+              지시서 {count}건 · 배치 {count}개 · 장입 합계 {count * sheets}{dmSel?.load_unit ?? ''}
+              {lotSel ? ` (로트 잔여 ${num(lotSel.qty_available)})` : ''}
+            </p>
+          )}
         </div>
         <div className="sm:col-span-2 has-tip">
           {/*
