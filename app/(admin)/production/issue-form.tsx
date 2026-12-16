@@ -309,7 +309,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
                  value={fromPlan || rnd ? 1 : count}
                  disabled={!!fromPlan || rnd}
                  onChange={(e) => setCount(Math.min(10, Math.max(1, Math.trunc(Number(e.target.value)) || 1)))}
-                 className="input w-24 tnum" />
+                 className="input tnum" />
           <InfoTip label="한 번에 낼 배치 수">
             같은 판 · 원재료 로트 · 장입 수량 · 발행자로 지시서를 여러 건 냅니다. 지시서 하나에 배치 하나는 그대로입니다.
             배치 계획에서 열었거나 연구용 샘플이면 1건씩 냅니다.
@@ -321,7 +321,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             </p>
           )}
         </div>
-        <div className="sm:col-span-2 has-tip">
+        <div className="has-tip">
           {/*
             * 예정 생산 수량. 형명이 아니라 개수만 받는다.
             *
@@ -342,7 +342,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             value={units}
             onChange={(e) => setUnits(e.target.value)}
             placeholder="예: 204"
-            className="input w-44 tnum"
+            className="input tnum"
           />
           <InfoTip label="예정 생산 수량">
             포장재 소요량 계산에 씁니다. 비워 두면

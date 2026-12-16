@@ -1400,7 +1400,10 @@ input, textarea, [contenteditable] { caret-color: var(--color-brand); }
   }
   .has-tip > * { grid-column: 1 / -1; }
   .has-tip > :is(.label, .qd-field-label) { grid-column: 1; grid-row: 1; margin-bottom: 0; }
-  .has-tip > .info-tip { grid-column: 2; grid-row: 1; justify-self: start; }
+  /* (i) 는 20px 라 이름표 한 줄(약 16px)보다 높아 (i) 가 있는 칸만 입력칸 윗선이 4px 어긋났다
+     (사용자 2026-12-16 «칸간에 줄 위치가 어긋나»). 위아래를 줄여 이름표 줄 높이 안에 넣는다 -
+     누르는 자리는 before:-inset-2 가 그대로 넓힌다. */
+  .has-tip > .info-tip { grid-column: 2; grid-row: 1; justify-self: start; margin-block: -0.25rem; }
   .has-tip > :is(.label, .qd-field-label) + * { margin-top: 0.375rem; }
 
   /*
