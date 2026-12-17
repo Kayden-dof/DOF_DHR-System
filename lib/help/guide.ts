@@ -117,7 +117,7 @@ function screenOf(path: string | null | undefined): GuideEntry | null {
   return PATTERNS.find((x) => x.re.test(p))?.e ?? null;
 }
 
-/** 화면 주소 → 메뉴 이름 (예: /shipping/requests → 출하 › 요청). 모르면 null */
+/** 화면 주소 → 메뉴 이름 (예: /production/requests → 생산 › 요청). 모르면 null */
 export function menuOf(path: string | null | undefined): string | null {
   return screenOf(path)?.menu ?? null;
 }

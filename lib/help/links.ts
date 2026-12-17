@@ -2,7 +2,7 @@
    사용안내 답 속 화면 링크 (사용자 2026-12-10 «안내할때 바로 그 화면으로 갈수있게
    링크를 같이 제공해주는편이 좋겟어»)
 
-   답은 가야 할 화면을 [출하 › 요청](/shipping/requests) 꼴로 적는다 (./ask.ts RULES).
+   답은 가야 할 화면을 [생산 › 요청](/production/requests) 꼴로 적는다 (./ask.ts RULES).
    질문창은 그 사람이 지금 앉은 역할로 열 수 있는 주소일 때만 누르는 링크로
    그리고, 아니면 이름만 남긴다. 링크를 고르는 것은 답이지만 여는 것은 권한 표다
    (화면 틀이 lib/access.ts canOpen 으로 셈해 넘긴다).
@@ -23,7 +23,7 @@ export const LINK_GATES: Readonly<Record<string, string>> = {
   '/work/me': '/work',
   '/settings/dmr/timeline': '/settings/dmr',
   '/settings/equipment': '/equipment',
-  '/production/requests': '/shipping/requests',
+  '/shipping/requests': '/production/requests',
 };
 
 /** 이 사람이 지금 열 수 있는 주소. rows 는 권한 표의 주소, can 은 화면 틀의 canOpen */
@@ -36,7 +36,7 @@ export function helpLinkPaths(rows: readonly string[], can: (path: string) => bo
 /** [이름](/주소). 이름은 한 줄 40자까지, 주소는 / 로 시작하는 경로 글자만 */
 const LINK = /\[([^\]\n]{1,40})\]\((\/[A-Za-z0-9/_-]*)\)/g;
 
-/** 받는 중인 답 끝에 걸린 덜 쓴 링크 («[출하 › 요» · «[출하 › 요청](/ship») */
+/** 받는 중인 답 끝에 걸린 덜 쓴 링크 («[출하 › 요» · «[생산 › 요청](/prod») */
 const PARTIAL = /\[[^\]\n]{0,40}(\](\([^)\s]*)?)?$/;
 
 export type Piece = string | { label: string; href: string };

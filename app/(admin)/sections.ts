@@ -15,6 +15,11 @@ import { canOpen } from '@/lib/access';
 export const PRODUCTION_NAV: NavItem[] = [
   /* 구역 개요 (사용자 2026-11-30 «각 메뉴별 대표 화면이 있으면 좋을거 같고»). 레일은 여는 첫 탭으로 가므로 개요가 먼저 뜬다 */
   { href: '/production/overview', label: '개요' },
+  /*
+   * 요청 대장(F705)은 작업 지시의 출발점이라 그 앞에 둔다 (사용자 2026-12-17 «출하에 있는게 맞아?? 생산에 있어야 하는거 아냐?»).
+   * 12-10 에 출하로 옮겼다가 되돌렸다 - 12-16 부터 발행 폼에서도 요청을 바로 적는다. 인계는 요청 상세에 그대로 있다.
+   */
+  { href: '/production/requests', label: '요청' },
   { href: '/production', label: '작업 지시' },
   { href: '/production/plan', label: '일정' },
   { href: '/production/setup', label: '제품' },
@@ -45,11 +50,6 @@ export const SHIPPING_NAV: NavItem[] = [
    */
   /* 발주가 들어오면 주문을 먼저 적는다 (0159 · 사용자 2026-11-25). 출고는 그 주문 줄로 한다 */
   { href: '/shipping/orders', label: '수주' },
-  /*
-   * 요청 대장은 생산에서 옮겨 왔다 (사용자 2026-12-10 «이게 생산에 요청탭에 있으니까 뭔가 헷갈리는데»).
-   * 수주(밖의 주문) 옆에 요청(안의 주문 · F705), 만든 샘플은 출고가 아니라 요청의 인계로 나간다.
-   */
-  { href: '/shipping/requests', label: '요청' },
   { href: '/shipping/steril', label: '멸균 위탁' },
   { href: '/shipping/ship', label: '출고' },
   /* 한 달 동안 출고한 것을 보기만 (사용자 2026-12-07 «볼수있는 정도의 기능이면 충분») */

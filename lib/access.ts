@@ -62,6 +62,8 @@ export const ACCESS_ROWS: AccessRow[] = [
   { group: '현황 · 경영', label: '원가',        path: '/board/cost',           marks: '●●-X●' },
 
   { group: '생산', label: '개요',        path: '/production/overview',   marks: '●●-●●' },
+  /* 요청 대장 (0201 · 12-10 출하로 옮겼다가 12-17 생산으로 되돌림). 열린 그대로 칸만 둔다 */
+  { group: '생산', label: '요청',        path: '/production/requests',   marks: '●●-●●' },
   { group: '생산', label: '작업 지시',   path: '/production',            marks: '●●-●●' },
   { group: '생산', label: '일정',        path: '/production/plan',       marks: '●●-●●' },
   { group: '생산', label: '제품',        path: '/production/setup',      marks: '●●-XX' },
@@ -79,8 +81,6 @@ export const ACCESS_ROWS: AccessRow[] = [
 
   { group: '출하', label: '개요',        path: '/shipping',              marks: '●●-X-' },
   { group: '출하', label: '수주',        path: '/shipping/orders',       marks: '●●-X●' },
-  /* 요청 대장 (0201 · 2026-12-10 생산에서 옮김). 전에는 표에 없어 권한 화면에서 닫을 수 없었다 - 열린 그대로 칸만 둔다 */
-  { group: '출하', label: '요청',        path: '/shipping/requests',     marks: '●●-●●' },
   { group: '출하', label: '멸균 위탁',   path: '/shipping/steril',       marks: '●●-XX' },
   { group: '출하', label: '출고',        path: '/shipping/ship',         marks: '●●-XX' },
   { group: '출하', label: '공급내역',    path: '/shipping/supply',       marks: '●●-XX' },

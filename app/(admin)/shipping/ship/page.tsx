@@ -478,7 +478,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
                   <tr key={h.id}>
                     <td className="td tnum ">{fmtDate(h.handed_on)}</td>
                     <td className="td font-mono text-sm">
-                      <Link href={`/shipping/requests/${h.request_id}`} className="underline">{h.request_no}</Link>
+                      <Link href={`/production/requests/${h.request_id}`} className="underline">{h.request_no}</Link>
                     </td>
                     <td className="td text-sm">{h.request_dept ? `${h.request_dept} · ` : ''}{h.receiver}</td>
                     <td className="td font-mono font-semibold">{h.lot_no}</td>
