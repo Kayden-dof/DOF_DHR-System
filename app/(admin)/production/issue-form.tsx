@@ -238,7 +238,8 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
       <div className="flex items-center gap-1.5">
         <h3 className="text-sm font-semibold text-ink">작업 지시 발행</h3>
         <InfoTip label="작업 지시 발행">
-          지시서번호와 배치번호는 채번 규칙이 만듭니다. 원재료 로트는 배치당 하나입니다.
+          지시서번호와 배치번호는 채번 규칙이 만듭니다. 지시서번호(WO-YYMMDD)는 발행한 날, 배치번호(BYYMMDD)는
+          그 배치가 시작하는 날(시작일, 계획에서 내면 계획 시작일, 비우면 오늘)입니다. 원재료 로트는 배치당 하나입니다.
         </InfoTip>
       </div>
       {fromRequest && (
@@ -372,8 +373,9 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
                      value={startOn} onChange={(e) => setStartOn(e.target.value)}
                      className="input tnum" />
               <InfoTip label="시작일">
+                배치번호의 날짜가 됩니다 (예: 12-16 발행 · 12-17 시작 → WO-261216-01 · B261217-01).
                 적으면 발행과 함께 이 지시에 이은 배치 계획이 생산 &gt; 일정에 들어가고, 착수 묶음에 일정표가 붙습니다.
-                비워 두면 계획 없이 발행합니다.
+                비워 두면 계획 없이 발행하고 배치번호는 오늘 날짜입니다.
               </InfoTip>
             </div>
             <div>

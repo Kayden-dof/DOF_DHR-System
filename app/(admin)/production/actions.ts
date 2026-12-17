@@ -224,9 +224,30 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
       }
       let plansMade = 0;
 
+      /*
+       * 번호의 날짜 (사용자 2026-12-17 «작업지시서는 작업지시서를 쓴날짜로 들어가야 하고, 배치 번호는 배치 제조기록서가
+       * 시작된 날짜를 기준으로»). 지시번호 WO-YYMMDD 는 발행한 날(오늘), 배치번호 BYYMMDD 는 그 배치가 시작하는 날이다.
+       * 시작하는 날 = 계획에서 냈으면 그 계획의 시작일, 폼에 시작일을 적었으면 시작일 + k × 간격, 둘 다 없으면 오늘.
+       * next_number 는 받은 날짜로 패턴과 순번(그날의 몇 번째)을 함께 센다 (0097 · 0112).
+       */
+      const planStart = planIdIn
+        ? ((await db.val<string>(`select to_char(start_on, 'YYYY-MM-DD') from batch_plan where id = $1::uuid`, [planIdIn])) ?? null)
+        : null;
+
       for (let k = 0; k < count; k++) {
         const woNo = (await db.val<string>(`select next_number('WORK_ORDER')`))!;
-        const batchNo = (await db.val<string>(`select next_number('BATCH')`))!;
+        const batchOn = planStart ?? (startOn || null);
+        /*
+         * 배치번호 고침(setBatchNo)으로 손으로 맞춘 번호는 채번 순번을 올리지 않는다 - 예: 12-16 에 낸 배치를 시작일에
+         * 맞춰 B261217-01 로 고쳤으면 12-17 순번은 아직 0 이다. 이미 쓰인 번호가 나오면 다음 순번을 받는다.
+         */
+        let batchNo = '';
+        for (let tries = 0; tries < 50; tries++) {
+          batchNo = (await db.val<string>(`select next_number('BATCH', null, $1::date + $2::int)`,
+                                          [batchOn, planStart ? 0 : k * gap]))!;
+          const taken = await db.val<boolean>(`select exists (select 1 from work_order where batch_no = $1)`, [batchNo]);
+          if (!taken) break;
+        }
 
         const row = await db.one<{ id: string }>(
           `insert into work_order (wo_no, batch_no, device_master_id, dmr_revision,

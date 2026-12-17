@@ -42,7 +42,7 @@ export default [
     t.ok(fn.includes("throw new Error('연구용 샘플은 1건씩 냅니다')"), '연구용은 1건');
     const loop = fn.indexOf('for (let k = 0; k < count; k++)');
     t.ok(loop > 0, '반복이 있다');
-    t.ok(fn.indexOf("next_number('WORK_ORDER')") > loop && fn.indexOf("next_number('BATCH')") > loop, '반복 안에서 채번');
+    t.ok(fn.indexOf("next_number('WORK_ORDER')") > loop && fn.indexOf("next_number('BATCH'") > loop, '반복 안에서 채번');
     t.eq((fn.match(/withActor\(/g) ?? []).length, 1, 'issueWorkOrder 안 withActor');
   },
 },
@@ -136,6 +136,41 @@ export default [
     const at = s.indexOf("if (reqMode === 'new') {");
     t.ok(at > 0 && s.indexOf('insert into request_ledger (request_dept, requester, purpose, purpose_note, urgent, lines, notes)', at) > at,
       '새로 적으면 요청 대장에 넣는다');
+  },
+},
+
+{
+  id: 'MI-08', expect: '통과',
+  name: '번호의 날짜 - 지시번호는 발행한 날, 배치번호는 배치 시작일 (사용자 12-17 «WO-261216-01 은 맞고, 배치번호는 B261217-01»)',
+  async run(t) {
+    const m = await master(t);
+    await t.setActor(m.admin);
+    /* 운영과 같은 규칙 (WO-YYMMDD-NN · BYYMMDD-NN, 날마다 1 부터) */
+    await t.rows(`update numbering_rule set is_active = false where target in ('WORK_ORDER', 'BATCH') and is_active`);
+    for (const [target, pattern] of [['WORK_ORDER', 'WO-{YY}{MM}{DD}-{SEQ:2}'], ['BATCH', 'B{YY}{MM}{DD}-{SEQ:2}']]) {
+      await t.rows(
+        `insert into numbering_rule (target, pattern, reset, seq_width, effective_from, registered_by)
+         values ($1::numbering_target, $2, 'DAILY', 2, '2026-01-01', $3)`, [target, pattern, m.admin]);
+    }
+    const today = await t.val(`select to_char(timezone('Asia/Seoul', now()), 'YYMMDD')`);
+    const wo = await t.val(`select next_number('WORK_ORDER')`);
+    t.ok(wo.startsWith(`WO-${today}-`), `지시번호는 오늘 (${wo})`);
+    /* 시작일 + k × 간격 - 발행이 쓰는 식 그대로 */
+    const b0 = await t.val(`select next_number('BATCH', null, $1::date + $2::int)`, ['2031-03-04', 0]);
+    const b1 = await t.val(`select next_number('BATCH', null, $1::date + $2::int)`, ['2031-03-04', 5]);
+    const b2 = await t.val(`select next_number('BATCH', null, $1::date + $2::int)`, ['2031-03-04', 0]);
+    t.eq(b0, 'B310304-01', '첫 배치는 시작일');
+    t.eq(b1, 'B310309-01', '둘째 배치는 시작일 + 5 일');
+    t.eq(b2, 'B310304-02', '같은 시작일 둘째는 그날 다음 순번');
+    const bt = await t.val(`select next_number('BATCH', null, $1::date + $2::int)`, [null, 0]);
+    t.ok(bt.startsWith(`B${today}-`), `시작일이 없으면 오늘 (${bt})`);
+    const s = src('app/(admin)/production/actions.ts');
+    const start = s.indexOf('export async function issueWorkOrder');
+    const end = s.indexOf('export async function', start + 10);
+    const fn = s.slice(start, end > 0 ? end : undefined);
+    t.ok(fn.includes("select next_number('BATCH', null, $1::date + $2::int)"), '배치번호는 시작일로 채번');
+    t.ok(fn.includes("select to_char(start_on, 'YYYY-MM-DD') from batch_plan where id = $1::uuid"), '계획에서 내면 계획 시작일');
+    t.ok(fn.includes('select exists (select 1 from work_order where batch_no = $1)'), '손으로 맞춘 번호는 건너뛴다');
   },
 },
 
