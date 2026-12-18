@@ -610,8 +610,15 @@ html { font-size: var(--qd-carnet-root-size); }
    쓰지 않으므로 앱이 뜨는 곳이면 글꼴도 온다. 앱 자체가 서버에서 오는 이상
    글꼴만 따로 못 올 이유가 없다.
 
-   swap 대신 fallback 을 쓴다. 글꼴이 아주 늦게 오면 맑은 고딕으로 확정하고
-   더는 바꾸지 않는다. 로트번호를 읽는 중에 글자가 바뀌면 잘못 읽는다.
+   표시 방식은 block 이다 (2026-12-18 사용자 «새로고침하면 글씨가 오락가락»).
+   전에는 fallback 이었다 - 0.1초 안에 글꼴이 안 오면 맑은 고딕으로 그리고, 3초가
+   넘으면 그 화면은 끝까지 맑은 고딕이었다. 캐시에서 꺼내는 데도 0.1초를 넘기는
+   때가 있어(회사 PC 의 보안 프로그램 · 디스크) 새로고침마다 글꼴이 갈렸고, 드문
+   글자 조각만 늦으면 한 줄 안에서 이름 몇 글자만 다른 모양으로 찍혔다.
+   block 은 글꼴이 올 때까지(최대 3초) 글자를 그리지 않고 기다린다. 첫 화면에서
+   글자가 바뀌는 일이 없으니 «로트번호를 읽는 중에 글자가 바뀌면 잘못 읽는다»는
+   fallback 을 골랐던 까닭도 지킨다. 3초를 넘기는 아주 느린 망에서만 맑은 고딕으로
+   그렸다가 글꼴이 오면 바꾼다. swap 은 매번 맑은 고딕을 먼저 그려 깜빡이므로 쓰지 않는다.
 
    한 벌이 2MB 라 처음 오는 사람이 매번 그것을 받고 있었다. 처음에는 자주 쓰는
    한글과 드문 한글로 갈라 보통 화면이 490KB 를 받게 했고(scripts/subset-font.py),
@@ -640,14 +647,14 @@ html { font-size: var(--qd-carnet-root-size); }
   src: url('/fonts/Cinzel-Regular.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
-  font-display: fallback;
+  font-display: block;
 }
 @font-face {
   font-family: 'Cinzel';
   src: url('/fonts/Cinzel-SemiBold.woff2') format('woff2');
   font-weight: 600;
   font-style: normal;
-  font-display: fallback;
+  font-display: block;
 }
 
 /*
@@ -666,20 +673,10 @@ html { font-size: var(--qd-carnet-root-size); }
  * 라틴만 받았다. 한글은 아래 --font-mono 사슬에서 Pretendard 가 맡는다.
  * SIL Open Font License 1.1 · public/fonts/jetbrains-mono/LICENSE.txt
  *
- * 파일은 dof-design.mono-fonts.css 의 라틴 한 벌과 같은 것을 가리킨다 (2026-11-25).
- * 바이트까지 같은 사본(JetBrainsMono-Variable.woff2)이 따로 있었다 - 같은 글꼴을
- * 두 주소로 받지 않는다. 이 선언(굵기 · 표시 방식)은 그대로 둔다.
+ * @font-face 는 dof-design.mono-fonts.css 한 곳에만 둔다 (2026-12-18). 전에는 같은
+ * 파일을 여기서 한 번 더(굵기 400~700 · fallback) 선언해, 그쪽(400~800 · swap)과
+ * 표시 방식이 갈렸다. 같은 글꼴을 두 규칙으로 두지 않는다.
  */
-@font-face {
-  font-family: 'JetBrains Mono';
-  src: url('/fonts/jetbrains-mono/JetBrainsMono-latin.83c005d4.woff2') format('woff2');
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: fallback;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
-                 U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
-                 U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
 
 /* ---------------------------------------------------------------------------
    색 (2026-09-09 · Q-Atelier 패밀리로 맞춤)
