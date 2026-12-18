@@ -5,6 +5,7 @@ import { withActor, dbMessage } from '@/lib/db';
 import { requireUser, hasRole } from '@/lib/session';
 import { MOVEMENT_TYPES, type FormState } from '@/lib/forms';
 import { BOM_BASIS_SQL } from '@/lib/min-stock';
+import { poEditValues, PO_EDIT_SQL, type PriceBasis } from '@/lib/po-edit';
 
 async function mgr() {
   const user = await requireUser();
@@ -283,9 +284,15 @@ export async function createOrder(_p: FormState, form: FormData): Promise<FormSt
     if (!(factor > 0)) throw new Error(`1 ${orderUom} 이 ${usageUom} 로 얼마인지 0 보다 크게 넣으십시오`);
     const usageQty = Number((orderQty * factor).toFixed(6));
     const total = numOrNull(form.get('total_amount'), '총액');
-    /* 단가를 비우고 총액만 적으면 총액 ÷ 사용 단위 수량을 단가로 적는다 (원가 셈이 단가를 읽는다) */
-    const price = numOrNull(form.get('unit_price'), '단가')
-      ?? (total != null && usageQty > 0 ? Number((total / usageQty).toFixed(4)) : null);
+    /*
+     * 단가는 발주 단위(예: 원 / kg)로도 적는다 (사용자 2026-12-18 «단가가 1g 당 단가로 들어가는거 같은데»).
+     * DB 에는 지금처럼 사용 단위 당 값으로 넣는다 - 원가 · 입고 창이 그 값을 읽는다.
+     * 단가를 비우고 총액만 적으면 총액 ÷ 사용 단위 수량을 단가로 적는다 (원가 셈이 단가를 읽는다)
+     */
+    const typedPrice = numOrNull(form.get('unit_price'), '단가');
+    const price = typedPrice != null
+      ? (foreign && form.get('price_basis') === 'order' ? Number((typedPrice / factor).toFixed(6)) : typedPrice)
+      : (total != null && usageQty > 0 ? Number((total / usageQty).toFixed(4)) : null);
     const poNo = await withActor(me.id, async (db) => {
       const no = typed || (await db.val<string>(
         `select next_number('PURCHASE_ORDER', null, $1::date)`, [orderedAt]));
@@ -301,6 +308,44 @@ export async function createOrder(_p: FormState, form: FormData): Promise<FormSt
     });
     bump();
     return { ok: true, message: `발주 ${poNo}를 등록했습니다.` };
+  } catch (e) {
+    return { error: dbMessage(e) };
+  }
+}
+
+/*
+ * 발주 고치기 (사용자 2026-12-18 «단가 수정기능이 필요한데 발주 에 대해서»). 셈은 lib/po-edit.ts.
+ * 이은 입고 로트 단가 · 발주 상태는 DB 트리거가 따라 맞춘다 (0205 · 0226). 사유는 감사추적에 남는다.
+ */
+export async function updateOrder(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await mgr();
+    const id = String(form.get('id') ?? '');
+    const why = String(form.get('reason') ?? '').trim();
+    if (!why) return { error: '왜 고치는지 적으십시오' };
+    const basis: PriceBasis = form.get('price_basis') === 'order' ? 'order' : 'usage';
+    const input = {
+      qty: num(form.get('qty'), '수량'),
+      price: numOrNull(form.get('unit_price'), '단가'),
+      basis,
+      total: numOrNull(form.get('total_amount'), '총액'),
+    };
+    const docAmount = numOrNull(form.get('doc_amount'), '발주서 금액');
+    const done = await withActor(me.id, async (db) => {
+      const now = await db.rows<{ qty: string; order_qty: string | null; status: string }>(
+        `select qty, order_qty, status from purchase_order where id = $1 for update`, [id]);
+      if (!now.length) throw new Error('그 발주를 찾지 못했습니다');
+      if (now[0].status === 'CANCELLED') throw new Error('취소한 발주입니다. 취소를 되돌린 뒤 고치십시오');
+      const v = poEditValues(
+        { qty: Number(now[0].qty), order_qty: now[0].order_qty == null ? null : Number(now[0].order_qty) }, input);
+      return db.rows<{ po_no: string; status: string }>(PO_EDIT_SQL,
+        [id, v.qty, v.order_qty, v.unit_price, v.total_amount, txt(form.get('expected_at')),
+         txt(form.get('doc_no')), txt(form.get('doc_on')), docAmount, txt(form.get('doc_note'))]);
+    }, { reason: `발주 고침 · ${why}` });
+    if (!done.length) return { error: '바꿀 것이 없습니다. 적은 값이 지금과 같습니다' };
+    bump();
+    revalidatePath('/board');
+    return { ok: true, message: `${done[0].po_no}를 고쳤습니다. 이 발주로 들어온 로트의 단가도 따라 맞췄습니다 (로트에서 따로 고친 단가는 그대로).` };
   } catch (e) {
     return { error: dbMessage(e) };
   }

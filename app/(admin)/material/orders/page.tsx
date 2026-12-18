@@ -9,7 +9,7 @@ import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
 import { fmtDate, num } from '@/lib/fmt';
 import { Panel, Empty, Tag } from '@/components/ui';
-import { NewOrder, CancelOrder, RestoreOrder, type OrderRow } from './order-forms';
+import { NewOrder, EditOrder, CancelOrder, RestoreOrder, type OrderRow } from './order-forms';
 import ReceiveForm from '../receive-form';
 
 export const dynamic = 'force-dynamic';
@@ -235,9 +235,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                             <ReceiveForm items={d.receiveItems} suppliers={d.suppliers}
                                          orders={d.receiveOrders} today={d.today ?? ''}
                                          presetPo={o.id} label="입고 등록" />
+                            <EditOrder o={o} />
                             <CancelOrder id={o.id} poNo={o.po_no} />
                           </span>
                         )}
+                        {/* 다 받은 발주도 단가 · 발주서 금액은 고친다 - 이은 로트 단가가 따라간다 (사용자 2026-12-18) */}
+                        {o.status === 'RECEIVED' && !viewer && <EditOrder o={o} />}
                         {/* 잘못 취소한 발주를 되살린다 (0189 · 사용자 2026-11-30) */}
                         {o.status === 'CANCELLED' && !viewer && <RestoreOrder id={o.id} poNo={o.po_no} />}
                       </td>
@@ -261,7 +264,7 @@ function PoAmount({ o }: { o: OrderRow }) {
   if (o.doc_amount == null) {
     return (
       <>
-        {o.unit_price ? num(o.unit_price) : ''}
+        <UnitPrice o={o} />
         {o.total_amount && <div className="text-xs text-faint">총액 {num(o.total_amount)}</div>}
       </>
     );
@@ -283,4 +286,23 @@ function PoAmount({ o }: { o: OrderRow }) {
       )}
     </>
   );
+}
+
+/*
+ * 단가에 단위를 붙인다 (사용자 2026-12-18 «단가가 1g 당 단가로 들어가는거 같은데»). 전에는 숫자만 있어 g 당인지
+ * kg 당인지 알 수 없었다. 발주 단위로 낸 발주는 그 단위 당 값을 먼저, 사용 단위 당 값을 아래에 둔다.
+ */
+function UnitPrice({ o }: { o: OrderRow }) {
+  if (!o.unit_price) return null;
+  const per = Number(o.unit_price);
+  if (o.order_uom && Number(o.order_qty) > 0) {
+    const perOrder = per * Number(o.qty) / Number(o.order_qty);
+    return (
+      <>
+        <div>{num(Math.round(perOrder * 100) / 100)} 원/{o.order_uom}</div>
+        <div className="text-xs text-faint">{num(Math.round(per * 10000) / 10000)} 원/{o.usage_uom}</div>
+      </>
+    );
+  }
+  return <div>{num(per)} 원/{o.usage_uom}</div>;
 }
