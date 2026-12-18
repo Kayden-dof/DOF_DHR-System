@@ -82,8 +82,17 @@ export default async function WorkOrderStartBundle({ params }: { params: Promise
       <WorkOrderDoc id={id} bare />
 
       {docs.map((x) => x.form.pages.map((pg, i) => (
-        <div key={`${x.id}-${i}`} className="sheet sheet--form relative mx-auto mb-4 shadow-sm print:mb-0 print:shadow-none">
-          <FormBody page={pg} size={x.form.page} formPage={{ n: i + 1, of: x.form.pages.length }} />
+        /*
+         * 종이에서는 세로 A4 에 돌려 앉힌다 (.sheet--turn). 묶음에 세로(지시서 · 일정표)와
+         * 가로(기록서)가 섞이면 Chrome 이 프린터로 보낼 때 모든 장을 가장 큰 폭 · 높이
+         * (297 × 297mm)로 잡고 줄여 찍어, 장마다 71% 로 왼쪽 위에 붙었다 (사용자 2026-12-18
+         * «제조기록서도 왼쪽으로 구석에»). 장 크기를 하나로 맞추면 줄이지 않는다.
+         * 화면 미리보기는 그대로 가로다.
+         */
+        <div key={`${x.id}-${i}`} className="sheet sheet--form sheet--turn relative mx-auto mb-4 shadow-sm print:mb-0 print:shadow-none">
+          <div className="turn-in">
+            <FormBody page={pg} size={x.form.page} formPage={{ n: i + 1, of: x.form.pages.length }} />
+          </div>
         </div>
       )))}
 

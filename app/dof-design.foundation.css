@@ -1916,6 +1916,8 @@ input, textarea, [contenteditable] { caret-color: var(--color-brand); }
   font-family: 'Malgun Gothic', '맑은 고딕', var(--font-sans);
   color: #000;
 }
+/* 돌려 앉히는 가로 양식 장의 속 (착수 묶음). 화면에서는 장 그대로다 - 칸 좌표는 이 상자에서 잰다 */
+.sheet--turn > .turn-in { position: absolute; left: 0; top: 0; width: 297mm; height: 210mm; }
 .sheet--form .form-text { position: absolute; white-space: nowrap; line-height: 1; color: #000; }
 .sheet--form .form-table {
   position: absolute;
@@ -2267,6 +2269,25 @@ input, textarea, [contenteditable] { caret-color: var(--color-brand); }
     overflow: hidden;
   }
   @page label { size: 100mm 60mm; margin: 0; }
+
+  /*
+   * 세로 · 가로가 섞인 묶음의 가로 양식 장 (착수 묶음 · 사용자 2026-12-18).
+   * Chrome 은 장 크기가 섞인 문서를 프린터로 보낼 때 모든 장을 가장 큰 폭 · 높이로 잡고
+   * 종이에 맞춰 줄인다 - 지시서도 기록서도 71% 로 왼쪽 위에 붙었다. 가로 양식을 세로 A4 에
+   * 반시계로 90도 돌려 앉혀 묶음의 장 크기를 하나로 맞춘다. 양식의 위가 종이 왼쪽으로 간다.
+   */
+  .sheet.sheet--form.sheet--turn {
+    page: paper;
+    width: 210mm;
+    height: 297mm;
+    min-height: 297mm;
+  }
+  .sheet--turn > .turn-in {
+    width: 297mm;
+    height: 210mm;
+    transform-origin: 0 0;
+    transform: translateY(297mm) rotate(-90deg);
+  }
 
   .print-table th, .print-table td { font-size: 9pt; padding: 3pt 4pt; }
   .print-table th { background: #eee; }
