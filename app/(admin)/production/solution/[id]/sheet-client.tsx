@@ -17,7 +17,7 @@ const AFTER_PRINT_WHY = ['종이 기록서에 맞춤', '입력 착오 정정'];
  * 사용자 2026-11-27 «알리고 사유 받기»). 사유는 한 번 적으면 이어서 고치는 칸에도 함께 간다.
  * 서명 칸 편집기가 따로 사유를 받으면 그것이 먼저다.
  */
-export default function SolutionSheetClient({ initial, lotId, lots, canWrite, back = '/material/movement' }: {
+export default function SolutionSheetClient({ initial, lotId, lots, canWrite, back = '/production/solution' }: {
   initial: BrSheet; lotId: string; lots: SheetLot[]; canWrite: boolean;
   /** 닫으면 돌아갈 곳. 현장에서 열었으면 그 배치 화면 */
   back?: string;

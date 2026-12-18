@@ -33,6 +33,7 @@ const txt = (v: FormDataEntryValue | null) => {
 const bump = () => {
   revalidatePath('/material');
   revalidatePath('/material/movement');
+  revalidatePath('/production/solution');   // 원액 제조 (메뉴 위치 감사 2026-12-18)
   revalidatePath('/material/stock');
   revalidatePath('/material/orders');
   revalidatePath('/material/overview');
@@ -508,7 +509,6 @@ async function correctSolutionInput(
     });
 
     bump();
-    revalidatePath('/material/movement');
     revalidatePath(`/trace/material/${solId}`);
     revalidatePath(`/trace/material/${rawId}`);
 
@@ -580,7 +580,6 @@ export async function setSolutionInput(_p: FormState, form: FormData): Promise<F
     }, { reason: `원액 원료 투입량 정정 · ${reason}` });
 
     bump();
-    revalidatePath('/material/movement');
     revalidatePath(`/trace/material/${solId}`);
     revalidatePath(`/trace/material/${rawId}`);
 

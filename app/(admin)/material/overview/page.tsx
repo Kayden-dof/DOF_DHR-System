@@ -245,7 +245,7 @@ export default async function MaterialOverview() {
                           </td>
                           <td className="td whitespace-nowrap text-right">
                             {n.solution ? (
-                              can('/material/movement') ? <Link href="/material/movement" className="qd-text-action">원액 제조</Link> : null
+                              can('/production/solution') ? <Link href="/production/solution" className="qd-text-action">원액 제조</Link> : null
                             ) : f ? (
                               <NewOrder items={f.items} suppliers={f.suppliers} today={f.today} label="발주"
                                         presetItem={n.itemId} presetQty={Number(n.short.toFixed(6))} />
@@ -323,7 +323,7 @@ export default async function MaterialOverview() {
 
       {d.recent.length > 0 && (
         <Panel title="최근 입고" note="지난 7일"
-               action={can('/material') ? <Link href="/material" className="text-xs font-semibold text-brand hover:underline">자재 로트</Link> : undefined}>
+               action={can('/material') ? <Link href="/material" className="text-xs font-semibold text-brand hover:underline">입고 · 로트</Link> : undefined}>
           <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul qd-table--grid">
               <colgroup><col style={{ width: '28%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /><col style={{ width: '14%' }} /><col style={{ width: '22%' }} /></colgroup>

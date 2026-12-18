@@ -24,7 +24,7 @@ export async function purgeLogs(_prev: FormState, form: FormData): Promise<FormS
     }
 
     const n = await withActor(me.id, (db) => db.val<string>(`select purge_logs()`));
-    revalidatePath('/settings/audit');
+    revalidatePath('/trace/audit');
     revalidatePath('/');
     return { ok: true, message: `감사추적 ${Number(n ?? 0)}건을 비웠습니다.` };
   } catch (e) {

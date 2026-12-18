@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Entry, { type AuditEntry } from '@/app/(admin)/settings/audit/entry';
+import Entry, { type AuditEntry } from '@/app/(admin)/trace/audit/entry';
 
 /* ---------------------------------------------------------------------------
    감사추적 표 (사용자 요청 2026-09-01)

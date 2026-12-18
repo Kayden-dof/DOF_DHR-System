@@ -79,7 +79,7 @@ export default async function SterilPage() {
 
   return (
     <PageShell
-      section="출하"
+      section="수주 · 출하"
       title="멸균 위탁"
       /*
        * 박스 수량을 여기 적지 않는다 (5차 감사 B3).

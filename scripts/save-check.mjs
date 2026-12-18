@@ -299,7 +299,7 @@ if (!scheme) {
      * 품목 코드를 글자로 찾으면 안 된다 - 원료 로트 목록의 속성 자료에도 코드가
      * 실려 있어 고르개가 없어도 찾힌다. 고르개의 선택지(value=식별자)를 본다.
      */
-    const page = await (await fetch(`${BASE}/material/movement`, { headers: { cookie: CK } })).text();
+    const page = await (await fetch(`${BASE}/production/solution`, { headers: { cookie: CK } })).text();   // 생산 › 원액 (2026-12-18)
     ok(page.includes(`<option value="${sol.id}"`), '원액 제조 · 원액 품목이 고르개에 나옴');
 
     /*
@@ -307,7 +307,7 @@ if (!scheme) {
      * 전에는 그 줄을 말없이 빼고 섰다 - 적었다고 믿은 원료가 기록에서 빠진다.
      * 두 번째 줄의 고르개는 화면 그대로 '사용 안 함'(빈 값)이고 수량만 채운다.
      */
-    const rx = await submitForm(BASE, '/material/movement', CK,
+    const rx = await submitForm(BASE, '/production/solution', CK,
       ['item_id', 'made_on', 'qty', 'lot_0', 'qty_0'],
       { item_id: sol.id, made_on: today, qty: 4, lot_0: lotA, qty_0: 2, qty_1: 1,
         note: '저장 시험 (서지 않아야 함)' });
@@ -330,7 +330,7 @@ if (!scheme) {
          `원액 제조 · 입고 · 발주 목록에 원액이 없음 (${p})`);
     }
 
-    const r = await submitForm(BASE, '/material/movement', CK,
+    const r = await submitForm(BASE, '/production/solution', CK,
       ['item_id', 'made_on', 'qty', 'lot_0', 'qty_0'],
       { item_id: sol.id, made_on: today, qty: 4,
         lot_0: lotA, qty_0: 2, lot_1: lotB, qty_1: 1, note: '저장 시험' });

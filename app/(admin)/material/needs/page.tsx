@@ -151,7 +151,7 @@ export default async function NeedsPage({ searchParams }: { searchParams: Promis
                       </td>
                       <td className="td text-right">
                         {short > 0 && (solution ? (
-                          <Link href="/material/movement" className="qd-text-action">원액 제조</Link>
+                          <Link href="/production/solution" className="qd-text-action">원액 제조</Link>
                         ) : (
                           <Link href={`/material/orders?item=${r.item_id}&qty=${Number(short.toFixed(6))}`}
                                 className="qd-text-action">발주</Link>

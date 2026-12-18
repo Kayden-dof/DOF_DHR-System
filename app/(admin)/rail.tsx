@@ -63,7 +63,7 @@ const ICON: Record<string, IconType> = {
   '/shipping': Truck,
   '/trace': ScanSearch,
   '/settings': Settings,
-  '/settings/audit': ScrollText,
+  '/trace/audit': ScrollText,
 };
 
 

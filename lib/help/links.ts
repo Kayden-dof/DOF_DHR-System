@@ -24,6 +24,9 @@ export const LINK_GATES: Readonly<Record<string, string>> = {
   '/settings/dmr/timeline': '/settings/dmr',
   '/settings/equipment': '/equipment',
   '/shipping/requests': '/production/requests',
+  /* 메뉴 위치 감사 2026-12-18 에 옮긴 옛 주소 */
+  '/production/setup': '/settings/dmr',
+  '/settings/audit': '/trace/audit',
 };
 
 /** 이 사람이 지금 열 수 있는 주소. rows 는 권한 표의 주소, can 은 화면 틀의 canOpen */

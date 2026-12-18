@@ -498,7 +498,7 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
                 이 별첨은 원액 로트 {sheet.solutionLot ?? ''} 의 PBS 제조기록서입니다.{' '}
                 {sheet.solutionLotId ? (
                   <a href={ctx.woId ? `/work/solution/${sheet.solutionLotId}?wo=${ctx.woId}`
-                                    : `/material/solution/${sheet.solutionLotId}`}
+                                    : `/production/solution/${sheet.solutionLotId}`}
                      className="font-semibold text-brand underline">
                     원액 로트 제조기록서
                   </a>

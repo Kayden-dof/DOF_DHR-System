@@ -23,7 +23,7 @@ export const dynamic = 'force-dynamic';
  * 이름이 붙어야 한다. 전부 "DOF DHR" 이면 탭을 여러 개 열어도 어느 것이
  * 무엇인지 알 수 없어 여는 의미가 없다.
  */
-export const metadata = { title: '자재 로트' };
+export const metadata = { title: '입고 · 로트' };
 
 interface LotRow {
   id: string; lot_no: string; item_code: string; item_name: string; usage_uom: string;
@@ -139,7 +139,8 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
   return (
     <PageShell
       section="자재"
-      title="자재 로트"
+      /* 탭 이름과 같이 «입고 · 로트» - 입고 단추가 여기 있다 (메뉴 위치 감사 2026-12-18) */
+      title="입고 · 로트"
       lede="입고할 때 성적서 번호가 반드시 들어갑니다. 로트번호는 채번 규칙이 만들며 바코드 값으로 씁니다."
       action={readOnly ? null : (<ReceiveForm items={d.items} suppliers={d.suppliers}
                            orders={d.orders} today={d.today ?? ''} />)}

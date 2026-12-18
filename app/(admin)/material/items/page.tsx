@@ -61,7 +61,7 @@ export default async function MaterialItemsPage({ searchParams }: { searchParams
     <PageShell
       section="자재"
       title="품목"
-      lede={<>사들이는 자재입니다. 원재료 · 시약 · 공정 자재 · 포장재. 재고 · 불출 · 단가는 전부 사용 단위 기준이며, 구매 단위는 입고 등록에서만 받아 환산합니다. 만드는 제품은 <b className="text-ink">생산 &gt; 제품</b>에서 다룹니다.</>}
+      lede={<>사들이는 자재입니다. 원재료 · 시약 · 공정 자재 · 포장재. 재고 · 불출 · 단가는 전부 사용 단위 기준이며, 구매 단위는 입고 등록에서만 받아 환산합니다. 완제품 품목은 <b className="text-ink">설정 › 품목 전체</b>, 제품 셋업은 <b className="text-ink">설정 › 제품표준서</b>에서 다룹니다.</>}
       action={<NewItemForm materialOnly />}
       nav={<SubNav items={MATERIAL_NAV} />}
     >

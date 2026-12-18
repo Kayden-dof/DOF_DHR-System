@@ -428,7 +428,7 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
                       : <span className="text-muted">없음</span>}
                     <span className="ml-1.5 text-xs text-faint">형명 기본값</span>
                   </p>
-                  <Link href={`/settings/suppliers?shelf=${it.id}#shelf-life`} className="qd-text-action">
+                  <Link href={`/settings/shelf-life?shelf=${it.id}`} className="qd-text-action">
                     사용기간 이력으로 바꾸기
                   </Link>
                   <InfoLine className="mt-1">

@@ -22,17 +22,29 @@ export const PRODUCTION_NAV: NavItem[] = [
   { href: '/production/requests', label: '요청' },
   { href: '/production', label: '작업 지시' },
   { href: '/production/plan', label: '일정' },
-  { href: '/production/setup', label: '제품' },
+  /*
+   * 원액(PBS 등) 제조는 기록서가 있는 제조 일이라 생산에서 찾는다 (메뉴 위치 감사 2026-12-18). 전에는 자재 ›
+   * 증감 · 원액 한 탭에 반납 · 폐기와 섞여 있었다. 만든 원액 로트는 지금처럼 자재 로트 · 재고에 그대로 보인다.
+   *
+   * «제품»(제품표준서 작업대)은 뺐다 - 같은 작업대가 설정 › 제품표준서에도 있어 두 곳이었다. 제품 셋업은
+   * 드물게 하는 기준정보 일이라 설정 › 제품 묶음 한 곳에 둔다. /production/setup 은 그리로 넘긴다.
+   */
+  { href: '/production/solution', label: '원액' },
 ];
 
+/*
+ * 일하는 순서대로 놓는다 (메뉴 위치 감사 2026-12-18): 모자란 것을 보고(소요 · 부족) → 사고(발주) → 받고(입고 · 로트)
+ * → 있는 것을 보고(재고) → 반납 · 폐기 · 조정(증감). 품목은 기준정보라 끝. 입고 단추가 «자재 로트» 탭에 있어
+ * «입고» 를 찾는 사람이 못 찾았다 - 탭 이름에 입고를 넣는다. 주소는 그대로다.
+ */
 export const MATERIAL_NAV: NavItem[] = [
   { href: '/material/overview', label: '개요' },
-  { href: '/material', label: '자재 로트' },
-  { href: '/material/items', label: '품목' },
-  { href: '/material/orders', label: '발주' },
-  { href: '/material/stock', label: '재고' },
   { href: '/material/needs', label: '소요 · 부족' },
-  { href: '/material/movement', label: '증감 · 원액' },
+  { href: '/material/orders', label: '발주' },
+  { href: '/material', label: '입고 · 로트' },
+  { href: '/material/stock', label: '재고' },
+  { href: '/material/movement', label: '증감' },
+  { href: '/material/items', label: '품목' },
 ];
 
 /* 설비 목록과 배치도 (0125). 배치도는 방을 그리고 설비를 놓는 자리다 */
@@ -65,6 +77,11 @@ export const TRACE_NAV: NavItem[] = [
   { href: '/trace', label: '계보 추적' },
   /* 하위 탭에 없어 주소를 알아야 들어갔다 (차림표 점검 2026-12-10) */
   { href: '/trace/verify', label: '인쇄물 조회' },
+  /*
+   * 감사추적 - 누가 언제 무엇을 고쳤는지 되짚는 자리라 조회에 둔다 (메뉴 위치 감사 2026-12-18). 설정 › 사람에
+   * 있을 때는 경영열람 레일에 설정이 없어 열 권한이 있어도 들어갈 길이 없었다. /settings/audit 은 넘긴다.
+   */
+  { href: '/trace/audit', label: '감사추적' },
 ];
 
 /**
@@ -86,6 +103,8 @@ export const SETTINGS_NAV: NavItem[] = [
   { href: '/settings', label: '개요' },
   { href: '/settings/product', label: '제품 세우기', group: '제품' },
   { href: '/settings/dmr', label: '제품표준서', group: '제품' },
+  /* 완제품 사용기간(유효기한 근거)은 공급자 화면 안에 있었다 - 제품 기준정보라 여기로 (메뉴 위치 감사 2026-12-18) */
+  { href: '/settings/shelf-life', label: '사용기간', group: '제품' },
   { href: '/settings/model', label: '형명 체계', group: '제품' },
   { href: '/settings/docs', label: '문서 대조', group: '제품' },
   /* 자재 › 품목(사들이는 자재만)과 이름이 같아 헷갈렸다 - 여기는 완제품까지 (차림표 점검 2026-12-10) */
@@ -93,8 +112,6 @@ export const SETTINGS_NAV: NavItem[] = [
   { href: '/settings/suppliers', label: '공급자', group: '자재' },
   { href: '/settings/users', label: '사용자', group: '사람' },
   { href: '/settings/access', label: '권한', group: '사람' },
-  /* 하위 탭에 없어 현황 화면의 링크로만 갔다 (차림표 점검 2026-12-10). 여는 사람만 보인다 (settingsNav) */
-  { href: '/settings/audit', label: '감사추적', group: '사람' },
   { href: '/settings/brand', label: '회사 표시', group: '시스템' },
   { href: '/settings/numbering', label: '채번 규칙', group: '시스템' },
   { href: '/settings/backup', label: '백업', group: '시스템' },

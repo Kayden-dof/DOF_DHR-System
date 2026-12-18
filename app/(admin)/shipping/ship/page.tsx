@@ -209,7 +209,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
 
   return (
     <PageShell
-      section="출하"
+      section="수주 · 출하"
       title="출고"
       lede="발주 업체와 주문 줄을 고르고, 로트의 «출고» 를 눌러 수량과 출고일을 적습니다. 형명 검토가 다른 로트는 출고하지 않습니다."
       nav={<SubNav items={SHIPPING_NAV} />}

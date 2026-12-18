@@ -279,10 +279,11 @@ export default async function ProductSetupPage() {
            * 사용기간은 제품표준서 화면에 칸이 없다 (UI/UX 검수 2026-11-11). 값은
            * 형명(item)에 있고, 한 번 들어간 뒤에는 안정성 보고서와 함께 이력으로만
            * 바뀐다 (0061). 전에는 이 단계가 제품표준서로 보내 막다른 길이었다.
-           * 근거 보고서가 없으면 그 사실을 적는다 - 막지 않는다.
+           * 근거 보고서가 없으면 그 사실을 적는다 - 막지 않는다. 2026-12-18 부터 공급자 화면이 아니라
+           * 설정 › 제품 › 사용기간 (메뉴 위치 감사).
            */
           {
-            href: '/settings/suppliers',
+            href: '/settings/shelf-life',
             title: '사용기간',
             fact: r.shelf_now
               ? `${r.shelf_now}개월 · ${r.shelf_report ? `보고서 ${r.shelf_report}` : '안정성 보고서 미등록 (형명 기본값)'}`
