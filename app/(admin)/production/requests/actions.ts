@@ -62,15 +62,21 @@ export async function updateRequest(_p: FormState, form: FormData): Promise<Form
   try {
     const me = await mgr();
     const id = String(form.get('id') ?? '');
-    await withActor(me.id, (db) =>
-      db.rows(
+    /* 접수일이 번호의 날짜와 다르면 DB 가 그 날짜의 다음 차례로 번호를 바꾼다 (0227) */
+    const r = await withActor(me.id, async (db) => {
+      const before = await db.one<{ request_no: string }>(`select request_no from request_ledger where id = $1`, [id]);
+      const after = await db.one<{ request_no: string }>(
         `update request_ledger
             set received_on = coalesce($2::date, received_on), request_dept = $3, requester = $4, purpose = $5,
                 purpose_note = $6, urgent = $7, lines = $8::jsonb, notes = $9
-          where id = $1`, [id, txt(form.get('received_on')), ...head(form)]),
-      { reason: '요청 고치기 (F705-01)' });
+          where id = $1
+          returning request_no`, [id, txt(form.get('received_on')), ...head(form)]);
+      return { before: before?.request_no, after: after?.request_no };
+    }, { reason: '요청 고치기 (F705-01)' });
     bump(id);
-    return { ok: true, message: '요청을 고쳤습니다.' };
+    return { ok: true, message: r.before && r.after && r.before !== r.after
+      ? `요청을 고쳤습니다. 접수일에 맞춰 번호가 ${r.before} → ${r.after} 로 바뀌었습니다.`
+      : '요청을 고쳤습니다.' };
   } catch (e) {
     return { error: dbMessage(e) };
   }

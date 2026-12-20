@@ -56,7 +56,7 @@ export default [
 
 {
   id: 'RLG-01', expect: '확인',
-  name: '요청은 지시 없이 등록되고 번호는 접수일 SR-YYMMDD-nn · 같은 날 둘째는 -02 · 번호는 고칠 수 없다',
+  name: '요청은 지시 없이 등록되고 번호는 접수일 SR-YYMMDD-nn · 같은 날 둘째는 -02 · 번호는 직접 고칠 수 없다',
   async run(t) {
     const m = await master(t);
     const a = await mkReq(t, m, { on: '2031-01-05' });
@@ -66,8 +66,35 @@ export default [
     t.eq(await t.val(`select status from request_ledger where id = $1`, [a]), 'OPEN', '처음 상태');
     await t.rejects(() => as(t, m.admin, () => t.rows(`update request_ledger set request_no = 'SR-X' where id = $1`, [a])),
       { message: '번호' });
-    await as(t, m.admin, () => t.rows(`update request_ledger set received_on = '2031-01-04' where id = $1`, [a]));
-    t.eq(await t.val(`select request_no from request_ledger where id = $1`, [a]), 'SR-310105-01', '접수일을 고쳐도 번호 그대로');
+  },
+},
+
+{
+  id: 'RLG-10', expect: '확인',
+  name: '열린 요청의 접수일을 고치면 번호가 그 날짜의 다음 차례로 바뀌고 옛 번호는 감사기록에 남는다 · 닫힌 요청은 그대로 (0227)',
+  async run(t) {
+    const m = await master(t);
+    const a = await mkReq(t, m, { on: '2031-02-22' });
+    const b = await mkReq(t, m, { on: '2031-02-21' });
+    t.eq(await t.val(`select request_no from request_ledger where id = $1`, [a]), 'SR-310222-01', '처음 번호');
+    await as(t, m.admin, () => t.rows(`update request_ledger set received_on = '2031-02-21' where id = $1`, [a]));
+    t.eq(await t.val(`select request_no from request_ledger where id = $1`, [a]), 'SR-310221-02', '21일의 다음 차례');
+    t.eq(await t.val(`select request_no from request_ledger where id = $1`, [b]), 'SR-310221-01', '같은 날 먼저 것은 그대로');
+    t.eq(await t.val(
+      `select old_value->>'request_no' from audit_log where table_name = 'request_ledger' and record_id::text = $1
+          and new_value->>'request_no' = 'SR-310221-02'`, [a]), 'SR-310222-01', '옛 번호는 감사기록에');
+    // 날짜를 안 바꾼 저장은 번호도 그대로
+    await as(t, m.admin, () => t.rows(`update request_ledger set notes = '메모' where id = $1`, [a]));
+    t.eq(await t.val(`select request_no from request_ledger where id = $1`, [a]), 'SR-310221-02', '다른 칸만 고치면 그대로');
+    // 직접 고치기는 여전히 거부
+    await t.rejects(() => as(t, m.admin, () => t.rows(`update request_ledger set request_no = 'SR-310221-09' where id = $1`, [a])),
+      { message: '번호' });
+    // 취소(상태 바꾸기)는 번호를 건드리지 않고, 닫힌 요청은 고칠 수 없다
+    await as(t, m.admin, () => t.rows(
+      `update request_ledger set status = 'CANCELLED', closed_reason = '시험' where id = $1`, [b]));
+    await t.rejects(() => as(t, m.admin, () => t.rows(`update request_ledger set received_on = '2031-02-20' where id = $1`, [b])),
+      { message: '닫힌' });
+    t.eq(await t.val(`select request_no from request_ledger where id = $1`, [b]), 'SR-310221-01', '닫힌 요청 번호 그대로');
   },
 },
 
