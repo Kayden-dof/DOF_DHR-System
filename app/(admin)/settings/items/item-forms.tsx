@@ -63,6 +63,8 @@ export interface ItemRow {
   use_op_code?: string | null;
   /** 라벨 출력 (0186) - 출력하는 공정 코드 · 1장에 풀리는 리본 mm */
   print_op_code?: string | null;
+  /** 판마다 출력하는 공정 «DX2401 Rev.00 WS-DX2401-08 포장 · …» (0211 · 전수 감사 D-07) */
+  print_ops?: string | null;
   ribbon_mm?: string | null;
 }
 
@@ -341,7 +343,7 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
           )}
           {it.print_op_code && (
             <div className="text-xs text-faint">
-              라벨 출력 · <span className="font-mono">{it.print_op_code}</span>
+              라벨 출력 · <span className="font-mono">{it.print_ops ?? it.print_op_code}</span>
               {it.ribbon_mm ? ` · 1장에 리본 ${num(it.ribbon_mm)} mm` : ''}
             </div>
           )}

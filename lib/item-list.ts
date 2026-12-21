@@ -29,6 +29,13 @@ export async function loadItemRows<T extends ItemPriceFields>(db: Db, o: {
             (select count(*)::int from purchase_order po where po.item_id = i.id and po.status = 'ORDERED') as open_pos,
             (select x.current_price::text from item_supplier x
               where x.item_id = i.id and x.supplier_id = i.default_supplier_id) as default_price,
+            /* 라벨을 출력하는 공정은 판마다 다르다 (0211 label_print_op · Rev.00 은 08 포장, Rev.01 은 07 재단).
+               품목 칸의 코드 하나만 보이면 실제 판과 어긋나 보인다 (전수 감사 D-07) */
+            (select string_agg(dm.product_code || ' ' || dm.revision || ' ' || o.code || ' ' || o.name, ' · '
+                               order by dm.product_code, dm.revision)
+               from device_master dm
+               join dmr_operation o on o.device_master_id = dm.id and o.code = label_print_op(i.id, dm.id)
+              where i.print_op_code is not null and dm.status = 'ACTIVE') as print_ops,
             pr.price::text as price, pr.basis as price_basis
        from item i
        left join material_lot ml on ml.item_id = i.id and ml.status = 'AVAILABLE' and not ml.is_research   -- 0198

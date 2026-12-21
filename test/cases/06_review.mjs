@@ -786,8 +786,8 @@ export default [
     await t.val(`select cut_product_lot($1,$2,$3,$4,current_date)`, [wo.id, m.fin, 40, 2]);
 
     const row = (await t.rows(
-      `select produced, sampled from v_output_monthly
-        where month = date_trunc('month', current_date)::date`))[0];
+      `select produced, sampled from v_board_period
+        where period = 'month' and bucket = date_trunc('month', current_date)::date`))[0];   // 0224 · 옛 달 집계 뷰는 지웠다
     t.ok(Number(row.produced) >= 40, '생산');
     t.ok(Number(row.sampled) >= 2, '시료');
     await t.setActor(null);

@@ -362,8 +362,8 @@ async function counts(t, line) {
     stock: await t.val(`select count(*)::int from v_finished_stock where code = 'PD05050510'`),
     daily: await t.val(`select coalesce(sum(lots), 0)::int from v_output_daily where made_on = ${today}`),
     period: await t.val(`select coalesce(sum(lots), 0)::int from v_board_period where period = 'day' and bucket = ${today}`),
-    monthly: await t.val(`select coalesce(sum(lots), 0)::int from v_output_monthly
-                           where month = date_trunc('month', ${today})::date`),
+    monthly: await t.val(`select coalesce(sum(lots), 0)::int from v_board_period
+                           where period = 'month' and bucket = date_trunc('month', ${today})::date`),   // 0224
     plan: await t.val(`select coalesce((select fg_stock from order_plan_lines() where line_id = $1), -1)`, [line]),
   };
 }
