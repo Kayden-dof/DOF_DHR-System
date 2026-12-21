@@ -240,10 +240,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                         * 시작할 수 없었다. 자재 로트 화면으로 건너가 입고 등록을
                         * 열고 거기서 이 발주를 다시 찾아야 했다.
                         */}
-                      <td className="td text-right">
+                      {/*
+                        * 단추는 낱말 안에서 꺾지 않고(«입고 / 등록» 꼴 · 사용자 12-21 «표기 상태 왜이래?») 오른쪽 끝에 한 줄에 하나씩
+                        * 세운다. 옆으로 두면 표가 칸(1240px)을 넘어 이 열이 가로 스크롤 안에 숨었다.
+                        */}
+                      <td className="td text-right [&_button]:!whitespace-nowrap">
                         {o.status === 'ORDERED' && !viewer && (
-                          /* 폭이 모자라면 줄을 바꾼다 - 한 줄로 고정하면 표가 넘쳐 단추 열이 가려진다 (사용자 12-21) */
-                          <span className="inline-flex flex-wrap justify-end gap-x-1.5">
+                          <span className="inline-flex flex-col items-end gap-0.5">
                             <ReceiveForm items={d.receiveItems} suppliers={d.suppliers}
                                          orders={d.receiveOrders} today={d.today ?? ''}
                                          presetPo={o.id} label="입고 등록" />
