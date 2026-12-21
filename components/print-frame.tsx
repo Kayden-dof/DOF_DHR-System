@@ -978,25 +978,69 @@ export function FormSheet({
  */
 const SHADE_HEAD = '#d1d1d1';
 const SHADE_TEXT = '#f2f2f2';
-function shade(c: FormCell): string | undefined {
+function shade(c: FormCell, label = false): string | undefined {
   if (c.id || c.f || c.v || c.n) return undefined;
   const t = (c.t ?? '').trim();
   if (!t) return undefined;
-  if (c.b) return SHADE_HEAD;
-  if (/[□■]|_{2,}|시작|종료/.test(t) || printedPrefix(t) || printedUnit(t)) return undefined;
+  if (c.b && !datedTime(t)) return SHADE_HEAD;
+  if (/[□■]|_{2,}|시작|종료/.test(t) || printedPrefix(t) || (!label && printedUnit(t))) return undefined;
   return SHADE_TEXT;
 }
 
-function cellBody(c: FormCell) {
+/*
+ * 날짜를 함께 적는 시각 칸 (F706-05 정제수 세척 · 동결, F706-06 동결건조). PDF 에는 «MM / DD» 가 시작 · 종료 위에
+ * 하나씩 옅은 회색(0.949)으로, 사이의 «/» 만 검게, 아랫줄 «시작: : , 종료: :» 는 보통 굵기로 인쇄돼 있다.
+ * 양식 자료는 표를 옮길 때 두 «MM / DD» 가 붙고(«MM/ DDMM /DD») 칸 전체가 굵게 잡혔다 (사용자 2026-12-21
+ * «띄어쓰기랑 불투명 처리가 잘못된거 같은데»). 적힌 양식은 DB 가 고치지 못하게 막으므로(0209) 그릴 때 PDF 꼴로 되살린다.
+ */
+const DATED_HEAD = /^MM\s*\/\s*DD\s*MM\s*\/\s*DD$/;
+function datedTime(t: string): string | null {
+  const [first, ...more] = t.split('\n');
+  if (!DATED_HEAD.test(first.trim())) return null;
+  return more.join('\n').trim();
+}
+const DATE_GHOST = '#f2f2f2';
+function DatedTime({ rest }: { rest: string }) {
+  const m = rest.match(/^(.*?)\s*,\s*(종료[\s\S]*)$/);
+  const halves = m ? [`${m[1]}  ,`, m[2]] : [rest];
+  const md = (
+    <div style={{ fontWeight: 700 }}>
+      <span style={{ color: DATE_GHOST }}>MM</span> / <span style={{ color: DATE_GHOST }}>DD</span>
+    </div>
+  );
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-evenly', fontWeight: 400 }}>
+      {halves.map((h, i) => (
+        <div key={i} style={{ textAlign: 'center' }}>
+          {md}
+          <div>{h}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function cellBody(c: FormCell, label = false) {
   const t = c.t ?? '';
   if (c.tk?.length) return marked(t, c.tk);
   if (c.ur && c.u) return <UnitRight t={t} u={c.u} />;
   if (c.f || c.v) return t;
+  const dated = datedTime(t);
+  if (dated !== null) return <DatedTime rest={dated} />;
   const pre = printedPrefix(t);
   if (pre) return <PrefixLeft {...pre} />;
-  const u = printedUnit(t);
+  /*
+   * 단위 하나만 인쇄된 칸은 결과 칸(그 줄 맨 오른쪽 글)일 때만 «______ 단위» 로 그린다. 관리항목 «시간» 처럼
+   * 오른쪽에 허용범위 · 결과 글이 이어지면 이름 칸이다 - 밑줄을 붙이지 않는다 (사용자 2026-12-21 «여기도 밑줄이 있으면 안될거같은데?»)
+   */
+  const u = label ? null : printedUnit(t);
   if (u) return <UnitRight t={u} u={u} />;
   return t;
+}
+
+/** 같은 줄에서 이 칸 오른쪽에 인쇄된 글이 있는가 - 있으면 단위 꼴 글도 이름 칸이다 */
+function labelInRow(cells: FormCell[], at: number) {
+  return cells.slice(at + 1).some((x) => !x.id && !x.f && (x.t ?? '').trim() !== '');
 }
 
 export function FormBody({ page, size, formPage, onCell, active }: {
@@ -1034,7 +1078,7 @@ export function FormBody({ page, size, formPage, onCell, active }: {
           <tbody>
             {tb.rows.map((r, ri) => (
               <tr key={ri} style={{ height: pt(r.h) }}>
-                {r.cells.map((c) => (
+                {r.cells.map((c, ci) => (
                   <td key={c.c} colSpan={c.cs} rowSpan={c.rs}
                       data-fill={c.f || c.tk?.length ? '' : undefined} data-note={c.n ? '' : undefined}
                       /* 확인해 볼 항목이 가리키는 칸 (열람에서만 · 종이에는 나가지 않는다) */
@@ -1058,9 +1102,9 @@ export function FormBody({ page, size, formPage, onCell, active }: {
                         textAlign: c.a === 'l' ? 'left' : c.a === 'r' ? 'right' : 'center',
                         fontSize: pt(c.s ?? 10), fontWeight: c.b ? 700 : 400,
                         color: c.f ? SYS_BLUE : undefined,
-                        background: shade(c),
+                        background: shade(c, labelInRow(r.cells, ci)),
                       }}>
-                    {cellBody(c)}
+                    {cellBody(c, labelInRow(r.cells, ci))}
                   </td>
                 ))}
               </tr>
