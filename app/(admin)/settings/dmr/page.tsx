@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
  */
 export const metadata = { title: '제품표준서' };
 
-/* 작업대는 workbench.tsx 하나다. 생산 > 품목 설정과 같은 것을 쓴다. */
+/* 작업대는 workbench.tsx 하나다. 생산 › 제품(/production/setup)은 2026-12-18 여기로 모았다 (메뉴 위치 감사). */
 export default async function DmrPage({
   searchParams,
 }: { searchParams: Promise<{ dm?: string; p?: string }> }) {
@@ -51,7 +51,7 @@ export default async function DmrPage({
               `select coalesce(dm.product_code, i.code) from device_master dm
                  join item i on i.id = dm.item_id where dm.id::text = $1`, [sp.dm])
           : null,
-        /* «제품 등록» 이 고를 대표 형명 후보와 오늘. 생산 > 제품과 같은 값이다 */
+        /* «제품 등록» 이 고를 대표 형명 후보와 오늘 */
         finished: await db.rows<{ id: string; code: string; name: string }>(
           `select i.id, i.code, i.name from item i
             where i.type = 'FIN' and i.is_active
@@ -70,7 +70,7 @@ export default async function DmrPage({
       /*
        * 제품 등록을 여기서도 연다 (UI/UX 검수 2026-11-11). 전에는 생산 > 제품에만 있어,
        * 설정에서 제품을 세우던 사람이 생산 구역으로 건너가야 했다. 같은 폼 · 같은
-       * 서버 동작이다. 생산 > 제품과 같이 개정 추가가 보조 단추로 선다.
+       * 서버 동작이다. 개정 추가가 보조 단추로 선다. 2026-12-18 부터 생산 › 제품은 이 화면으로 넘긴다.
        */
       action={d && <>
         <NewDeviceMaster quiet items={d.fin} fix={fixes.fin}

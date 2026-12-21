@@ -309,7 +309,7 @@ try {
     ['계보 추적',   '/trace'],
     ['경영 현황',   '/board'],
     ['원가',        '/board/cost'],
-    ['감사추적',    '/settings/audit'],
+    ['감사추적',    '/trace/audit'],
     ['현장',        '/work'],
   ];
 

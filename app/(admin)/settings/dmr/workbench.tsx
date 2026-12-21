@@ -100,7 +100,7 @@ export async function DmrWorkbench({
   writable?: boolean;
   /** 고른 제품표준서 id (쿼리스트링) */
   dmParam?: string;
-  /** 선택 링크가 돌아올 주소. '/settings/dmr' 또는 '/production/setup' */
+  /** 선택 링크가 돌아올 주소. '/settings/dmr' (생산 › 제품 /production/setup 은 2026-12-18 부터 여기로 넘김) */
   base: string;
 }) {
   const d = await withActor(userId, async (db) => {

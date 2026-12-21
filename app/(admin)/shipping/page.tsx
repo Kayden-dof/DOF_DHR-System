@@ -149,7 +149,7 @@ export default async function ShippingOverview() {
 
   return (
     <PageShell
-      section="출하"
+      section="수주 · 출하"
       title="출하 개요"
       lede="출고 마감이 가까운 수주와 멸균 위탁 · 출고할 수 있는 로트를 모았습니다. 출고는 줄마다 바로 엽니다."
       nav={<SubNav items={SHIPPING_NAV} />}

@@ -53,11 +53,11 @@ export default [
     const access = src('lib/access.ts');
     const paths = [...access.matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]);
     t.ok(paths.length >= 35, `권한 표 주소를 읽었다 (${paths.length})`);
-    const missing = [...paths, '/work/[id]', '/work/me', '/production/[id]', '/shipping/requests/[id]']
+    const missing = [...paths, '/work/[id]', '/work/me', '/production/[id]', '/production/requests/[id]']
       .filter((p) => !hasEntry(p));
     t.eq(missing, [], '안내 지식에 없는 화면');
 
-    t.eq(menuOf('/shipping/requests'), '출하 › 요청', '고정 주소');
+    t.eq(menuOf('/production/requests'), '생산 › 요청', '고정 주소');
     t.ok(!!menuOf('/production/3f1c0a9e-0000-4000-8000-000000000000'), '작업 지시 상세 주소');
     t.eq(menuOf('/trace/verify') === menuOf('/trace/lot/abc'), false, '조회 › 인쇄물 조회가 추적 상세에 먹히지 않는다');
     t.eq(menuOf('/no-such-screen'), null, '모르는 주소');
@@ -78,8 +78,8 @@ export default [
       t.ok(BASE_TEXT.includes(`- ${p} · `), `화면 목록에 ${p}`);
     }
 
-    const here = pickEntries('/shipping/requests/3f1c0a9e-0000-4000-8000-000000000000', '인계는 어떻게 적어?');
-    t.eq(here[0]?.path, '/shipping/requests/[id]', '지금 화면 칸이 먼저');
+    const here = pickEntries('/production/requests/3f1c0a9e-0000-4000-8000-000000000000', '인계는 어떻게 적어?');
+    t.eq(here[0]?.path, '/production/requests/[id]', '지금 화면 칸이 먼저');
     t.ok(here.length <= 3, '지금 화면 + 두 칸까지');
 
     const map = [
@@ -152,14 +152,14 @@ export default [
   id: 'HA-06', expect: '확인',
   name: '답 속 화면 링크 - 여는 주소만 누르는 링크, 못 여는 주소는 이름만, 받는 중엔 덜 쓴 링크를 숨김 (사용자 12-10)',
   async run(t) {
-    const open = new Set(['/shipping/requests', '/']);
-    t.eq(splitLinks('먼저 [출하 › 요청](/shipping/requests) 에서 적습니다.', open),
-         ['먼저 ', { label: '출하 › 요청', href: '/shipping/requests' }, ' 에서 적습니다.'], '여는 주소는 링크');
+    const open = new Set(['/production/requests', '/']);
+    t.eq(splitLinks('먼저 [생산 › 요청](/production/requests) 에서 적습니다.', open),
+         ['먼저 ', { label: '생산 › 요청', href: '/production/requests' }, ' 에서 적습니다.'], '여는 주소는 링크');
     t.eq(splitLinks('[경영 › 원가](/board/cost) 는 못 엽니다.', open), ['경영 › 원가 는 못 엽니다.'], '못 여는 주소는 이름만');
     t.eq(splitLinks('[현황](/) 으로', open), [{ label: '현황', href: '/' }, ' 으로'], '맨 앞 화면');
     t.eq(splitLinks('[작업 지시](/production/[id])', open), ['[작업 지시](/production/[id])'], '자리표 주소는 링크가 아니다');
     t.eq(splitLinks('가는 곳: [출하 › 요', open, true), ['가는 곳: '], '받는 중 덜 쓴 이름은 숨김');
-    t.eq(splitLinks('가는 곳: [출하 › 요청](/ship', open, true), ['가는 곳: '], '받는 중 덜 쓴 주소는 숨김');
+    t.eq(splitLinks('가는 곳: [생산 › 요청](/ship', open, true), ['가는 곳: '], '받는 중 덜 쓴 주소는 숨김');
     t.eq(splitLinks('가는 곳: [출하 › 요', open, false), ['가는 곳: [출하 › 요'], '다 받은 뒤에는 그대로');
 
     /* 안내 지식의 고정 주소는 모두 링크가 될 수 있다 - 권한 표 주소이거나 따를 문이 정해진 주소 */
@@ -176,8 +176,8 @@ export default [
     t.ok(!noWork.includes('/settings/dmr/timeline'), '제품표준서를 못 여는 사람에게 시간표 링크는 없다');
 
     const ask = src('lib/help/ask.ts');
-    t.ok(ask.includes('[출하 › 요청](/shipping/requests) 꼴로 적는다'), '답하는 규칙에 링크 꼴');
-    t.eq(menuOf('/shipping/requests'), '출하 › 요청', '규칙의 예가 실제 화면');
+    t.ok(ask.includes('[생산 › 요청](/production/requests) 꼴로 적는다'), '답하는 규칙에 링크 꼴');
+    t.eq(menuOf('/production/requests'), '생산 › 요청', '규칙의 예가 실제 화면');
     for (const f of ['app/(admin)/layout.tsx', 'app/(work)/layout.tsx']) {
       const l = src(f);
       t.ok(l.includes('helpLinkPaths(ACCESS_ROWS.map((r) => r.path), (p) => canOpen(p, seat, user.screens))'), `${f} 가 여는 주소를 셈한다`);

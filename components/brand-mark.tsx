@@ -103,10 +103,22 @@ export async function BrandMonogram({ className }: { className?: string }) {
   );
 }
 
-/** 바닥글의 `© 2026 회사이름`. 이름이 없으면 연도만 낸다 */
+/*
+ * 바닥글의 저작권 줄. 이 프로그램은 Carnet 을 바탕으로 Kayden 이 만들었다 - 저작권은 만든 사람에게,
+ * 쓸 권한은 회사 표시 설정의 회사에 있다 (사용자 2026-12-15 «저작권은 나에게 있고 사용 권한은
+ * 주식회사 도프에 있는거 정확히 명시해줘»). 전에는 `© 2026 회사이름` 이라 회사가 저작권자로 읽혔다.
+ * 저작권자 이름은 회사 표시 설정으로 바뀌지 않게 여기 박는다. 회사 이름이 비면 사용 권한 줄을 뺀다.
+ */
+export const COPYRIGHT_HOLDER = 'Kayden';
+
 export async function BrandCopyright({ year }: { year: number | string }) {
   const b = await getBrand();
-  return <>&copy; {year}{b.companyName ? ` ${b.companyName}` : ''}</>;
+  return (
+    <>
+      &copy; {year} {COPYRIGHT_HOLDER}. All rights reserved.
+      {b.companyName ? <> &middot; 사용 권한: {b.companyName}</> : null}
+    </>
+  );
 }
 
 

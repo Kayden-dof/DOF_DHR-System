@@ -96,7 +96,7 @@ export interface BrSheet {
   solutionLot?: string | null;
   /** 배치 화면에서 지금 보이는 별첨이 원액 로트를 따르는가 - 그러면 여기서는 보기만 */
   linked?: boolean;
-  /** 그 원액 로트 id - 적는 화면(/material/solution/[id])으로 가는 길 */
+  /** 그 원액 로트 id - 적는 화면(/production/solution/[id])으로 가는 길 */
   solutionLotId?: string | null;
   /** 본 기록서 재단 줄의 제조번호 · 모델명 · 수량 (0159 · 출고 전 형명 검토) */
   cut?: CutRowCell[];

@@ -24,6 +24,11 @@ export interface OrderOpt {
   unit_price: string | null;
   /** 그 발주로 이미 들어온 양 (사용 단위). 0102 의 po_received */
   received: string;
+  /** 발주 단위로 낸 발주 (0170). 무게로 사는 자재면 kg 처럼 사용 단위와 다르다 */
+  order_qty?: string | null;
+  order_uom?: string | null;
+  /** 그 발주로 받은 양 (발주 단위 · 0226 po_received_order) */
+  received_order?: string | null;
 }
 
 /* ---------------------------------------------------------------------------
@@ -34,6 +39,16 @@ export interface OrderOpt {
 --------------------------------------------------------------------------- */
 /** 아직 안 들어온 양 (사용 단위) */
 const remain = (o: OrderOpt) => Math.max(Number(o.qty) - Number(o.received ?? 0), 0);
+/** 발주 단위로 낸 발주의 남은 양 (발주 단위). 사용 단위로 낸 발주면 null (0226) */
+const remainOrder = (o: OrderOpt) =>
+  o.order_uom ? Math.max(Number(o.order_qty) - Number(o.received_order ?? 0), 0) : null;
+/** 남은 양을 그 발주의 단위로 적는다 - kg 발주는 kg 로 (사용자 2026-12-16) */
+const remainLabel = (o: OrderOpt) => {
+  const r = remainOrder(o);
+  return r == null ? String(remain(o)) : `${Number(r.toFixed(6))} ${o.order_uom}`;
+};
+/** 아직 다 안 들어온 발주인가. 발주 단위로 낸 발주는 그 단위로 본다 */
+const isOpen = (o: OrderOpt) => (remainOrder(o) ?? remain(o)) > 0;
 
 export default function ReceiveForm({ items, suppliers, orders, today, presetPo, label,
   presetItem, existing = false, autoOpen = false, hideButton = false }: {
@@ -69,6 +84,8 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
   const [qty, setQty] = useState('');
   const [price, setPrice] = useState('');
   const [poId, setPoId] = useState('');
+  /* 받은 양 (발주 단위). 무게로 산 발주만 (0226) */
+  const [orderQty, setOrderQty] = useState('');
 
   const pool = useMemo(() => items.filter((i) => i.type !== 'FIN'), [items]);
   /* 고르지 않으면 비워 둔다 - 첫 줄이 말없이 들어가지 않게 (전수 감사 U-05). 후보가 하나면 골라 두고 그렇다고 적는다 */
@@ -109,6 +126,19 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
     setItemId(o.item_id);
     setSupplierId(o.supplier_id);
     /* 남은 양은 사용 단위다. 폼이 받는 것은 구매 단위이므로 되돌려 넣는다 */
+    /*
+     * 발주 단위로 낸 발주(예: kg)는 1 kg 이 몇 장인지 로트마다 달라, 장 수를 미리 채우지 않는다 - 센 장 수를 적는다.
+     * 받은 양은 남은 발주 단위로 채우고, 단가는 비워 두면 DB 가 발주 금액 ÷ 발주 kg x 받은 kg ÷ 장 수로 셈한다
+     * (0226 · 사용자 2026-12-16 «5Kg 발주 했고 5Kg 들어왔는데 장수가 63장»)
+     */
+    const ro = remainOrder(o);
+    if (ro != null) {
+      setOrderQty(ro > 0 ? String(Number(ro.toFixed(6))) : '');
+      setQty('');
+      setPrice('');
+      return;
+    }
+    setOrderQty('');
     const left = remain(o) / Number(it?.conversion ?? 1);
     setQty(left > 0 ? String(Number(left.toFixed(6))) : '');
     setPrice(o.unit_price ? String(Number(o.unit_price)) : '');
@@ -120,9 +150,9 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
    * 기존 보유분(existing)은 발주로 들어온 것이 아니라 잇지 않는다.
    */
   const pickItem = (id: string) => {
-    setItemId(id); setSupplierId(''); setPoId('');
+    setItemId(id); setSupplierId(''); setPoId(''); setOrderQty('');
     if (existing) return;
-    const open = orders.filter((o) => o.item_id === id && remain(o) > 0);
+    const open = orders.filter((o) => o.item_id === id && isOpen(o));
     if (open.length === 1) takePo(open[0].id);
   };
 
@@ -159,7 +189,12 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
   --------------------------------------------------------------------- */
   const left = po ? remain(po) : 0;
   const uom = item?.usage_uom ?? '';
-  const short = po && qty && usageQty < left - 1e-9;   // 나눠 들어온다
+  /* 무게로 산 발주 (발주 단위 ≠ 사용 단위). 남은 양 · 모자람은 발주 단위로 본다 (0226) */
+  const weighed = !!po?.order_uom;
+  const leftOrder = po ? remainOrder(po) : null;
+  const short = po && (weighed
+    ? orderQty && leftOrder != null && Number(orderQty) < leftOrder - 1e-9
+    : qty && usageQty < left - 1e-9);   // 나눠 들어온다
   const num = (n: number) => Number(n.toFixed(6)).toLocaleString();
 
   const gaps: { kind: string; detail: string }[] = [];
@@ -175,11 +210,11 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
       gaps.push({ kind: '품목',
         detail: `발주에 적힌 품목은 ${want?.code} ${want?.name}입니다.` });
     }
-    if (qty && usageQty > left + 1e-9) {
+    if (qty && !weighed && usageQty > left + 1e-9) {
       gaps.push({ kind: '수량',
         detail: `남은 발주 ${num(left)}${uom}보다 ${num(usageQty - left)}${uom} 많습니다.` });
     }
-    if (price && po.unit_price && Math.abs(Number(price) - Number(po.unit_price)) > 1e-9) {
+    if (price && !weighed && po.unit_price && Math.abs(Number(price) - Number(po.unit_price)) > 1e-9) {
       gaps.push({ kind: '단가',
         detail: `발주에 적힌 단가는 ${Number(po.unit_price).toLocaleString()}입니다.` });
     }
@@ -239,13 +274,14 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
             <option value="">연결 안 함</option>
             {poPool.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.po_no} · 남은 {remain(o)}
-                {Number(o.received ?? 0) > 0 ? ` (발주 ${num(Number(o.qty))})` : ''}
+                {o.po_no} · 남은 {remainLabel(o)}
+                {Number(o.received ?? 0) > 0
+                  ? ` (발주 ${o.order_uom ? `${num(Number(o.order_qty))} ${o.order_uom}` : num(Number(o.qty))})` : ''}
               </option>
             ))}
           </select>
           {!po && !existing && item && (() => {
-            const n = orders.filter((o) => o.item_id === item.id && remain(o) > 0).length;
+            const n = orders.filter((o) => o.item_id === item.id && isOpen(o)).length;
             return n > 0 ? (
               <p className="mt-1 text-xs text-warn">
                 이 품목에 열린 발주가 {n}건 있습니다. 발주로 들어온 것이면 고르십시오 - 고르지 않으면 그 발주가
@@ -321,6 +357,17 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
           <input id={`${uid}-purchase_qty`} name="purchase_qty" type="number" step="any" min="0.0001" required
                  value={qty} onChange={(e) => setQty(e.target.value)} className="input tnum" />
         </div>
+        {weighed && po && (
+          <div className="has-tip">
+            <label className="label" htmlFor={`${uid}-order_qty`}>받은 양 ({po.order_uom})</label>
+            <input id={`${uid}-order_qty`} name="order_qty" type="number" step="any" min="0.0001" required
+                   value={orderQty} onChange={(e) => setOrderQty(e.target.value)} className="input tnum" />
+            <InfoTip label="받은 양">
+              발주를 {po.order_uom} 로 냈으므로 받은 양도 {po.order_uom} 로 적습니다. 발주는 이 값으로 입고 완료가 됩니다.
+              입고 수량에는 실제로 센 {item?.usage_uom} 수를 적습니다.
+            </InfoTip>
+          </div>
+        )}
         <div>
           <label className="label">재고 반영 ({item?.usage_uom})</label>
           <div className="readout tnum justify-end font-semibold">
@@ -330,7 +377,16 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
         <div>
           <label className="label" htmlFor={`${uid}-unit_price`}>단가 ({item?.usage_uom}당)</label>
           <input id={`${uid}-unit_price`} name="unit_price" type="number" step="any" min="0"
-                 value={price} onChange={(e) => setPrice(e.target.value)} className="input tnum" />
+                 value={price} onChange={(e) => setPrice(e.target.value)} className="input tnum"
+                 placeholder={weighed ? '비우면 발주 금액으로 셈' : undefined} />
+          {weighed && po?.unit_price && po.order_qty && orderQty && usageQty > 0 && !price && (
+            <p className="mt-1 text-xs text-muted">
+              발주 금액 ÷ {num(Number(po.order_qty))} {po.order_uom} x {orderQty} {po.order_uom} ÷ {num(usageQty)} {uom} ={' '}
+              <b className="tnum text-ink">
+                {Math.round(Number(po.unit_price) * Number(po.qty) / Number(po.order_qty) * Number(orderQty) / usageQty).toLocaleString()}
+              </b>
+            </p>
+          )}
         </div>
         <div>
           <label className="label" htmlFor={`${uid}-expiry_date`}>유효기한</label>
@@ -370,8 +426,17 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
         */}
       {short && (
         <p className="mt-3 rounded-md bg-info-bg px-3 py-2 text-xs leading-relaxed text-ink">
-          남은 발주 {num(left)}{uom} 가운데 {num(usageQty)}{uom}입니다.
-          발주는 <b>발주중</b>으로 남고, 다음 입고에 {num(left - usageQty)}{uom} 붙일 수 있습니다.
+          {weighed && leftOrder != null ? (
+            <>
+              남은 발주 {num(leftOrder)} {po?.order_uom} 가운데 {orderQty} {po?.order_uom}입니다.
+              발주는 <b>발주중</b>으로 남고, 다음 입고에 {num(leftOrder - Number(orderQty))} {po?.order_uom} 붙일 수 있습니다.
+            </>
+          ) : (
+            <>
+              남은 발주 {num(left)}{uom} 가운데 {num(usageQty)}{uom}입니다.
+              발주는 <b>발주중</b>으로 남고, 다음 입고에 {num(left - usageQty)}{uom} 붙일 수 있습니다.
+            </>
+          )}
         </p>
       )}
 

@@ -107,7 +107,7 @@ export default async function SalesOrdersPage() {
 
   return (
     <PageShell
-      section="출하"
+      section="수주 · 출하"
       title="수주"
       lede="고객 주문을 형명 줄로 적습니다. 출고는 출고 화면에서 이 주문 줄을 골라서 합니다."
       nav={<SubNav items={SHIPPING_NAV} />}

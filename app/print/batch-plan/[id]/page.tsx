@@ -46,7 +46,7 @@ export default async function BatchPlanPrint({ params }: { params: Promise<{ id:
  * (/print/work-order/[id]/start)이 같은 것을 쓴다 - 두 곳이 각자 그리면 갈라진다 (§10).
  * 계획이 없거나 시간표가 서지 않으면 null.
  */
-export async function batchPlanSheets(userId: string, id: string): Promise<{
+export async function batchPlanSheets(userId: string, id: string, opts: { twoUp?: boolean } = {}): Promise<{
   id: string; label: string; n: number; sheets: React.ReactNode;
 } | null> {
   const d = await withActor(userId, async (db) => {
@@ -245,17 +245,42 @@ export async function batchPlanSheets(userId: string, id: string): Promise<{
   }
 
   const N = pages.length;
+  const face = (body: React.ReactNode, i: number) => (
+    <div className={b.pg} style={{ height: '100%' }}>
+      {body}
+      <div className={b.foot}>
+        <span>계획표입니다. 실제 시각 · 판정 · 서명은 제조기록서에 기록 · 회색 줄 = 대기 시간</span>
+        <span>{i + 1} / {N}</span>
+      </div>
+    </div>
+  );
+
+  /*
+   * 모아 찍기 (사용자 2026-12-16 «착수 묶음 인쇄에서 일정표는 1페이지에 2장»). 가로 A4 를 1/√2 로 줄이면
+   * 210 × 148.5mm 로 세로 A4 의 꼭 절반이다. 내용은 그대로 그리고 줄이기만 하므로 낱장과 갈리지 않는다.
+   */
+  if (opts.twoUp) {
+    const groups: React.ReactNode[][] = [];
+    for (let i = 0; i < pages.length; i += 2) groups.push(pages.slice(i, i + 2));
+    return {
+      id: p.id, label: p.label, n: groups.length,
+      sheets: groups.map((g, k) => (
+        <div key={k} className="sheet sheet--paper relative mx-auto mb-4 shadow-sm print:mb-0 print:shadow-none">
+          {g.map((body, j) => (
+            <div key={j} className={b.half}>
+              <div className={b.halfIn}>{face(body, k * 2 + j)}</div>
+            </div>
+          ))}
+        </div>
+      )),
+    };
+  }
+
   return {
     id: p.id, label: p.label, n: N,
     sheets: pages.map((body, i) => (
         <div key={i} className="sheet sheet--form relative mx-auto mb-4 shadow-sm print:mb-0 print:shadow-none">
-          <div className={b.pg} style={{ height: '100%' }}>
-            {body}
-            <div className={b.foot}>
-              <span>계획표입니다. 실제 시각 · 판정 · 서명은 제조기록서에 기록 · 회색 줄 = 대기 시간</span>
-              <span>{i + 1} / {N}</span>
-            </div>
-          </div>
+          {face(body, i)}
         </div>
       )),
   };

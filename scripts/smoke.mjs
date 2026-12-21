@@ -129,11 +129,11 @@ await db2.connect();
 /* --- 훑을 경로 ------------------------------------------------------------ */
 
 const ADMIN = [
-  '/', '/production', '/production/overview', '/production/setup', '/material', '/material/overview', '/material/items', '/material/orders', '/material/stock',
+  '/', '/production', '/production/overview', '/production/solution', '/material', '/material/overview', '/material/items', '/material/orders', '/material/stock',
   '/material/movement', '/shipping', '/shipping/steril', '/shipping/ship',
   '/trace', '/trace/verify', '/board', '/board/cost',
   '/settings', '/settings/brand', '/settings/numbering', '/settings/items', '/settings/model', '/settings/suppliers',
-  '/settings/product', '/settings/dmr', '/equipment', '/settings/users', '/settings/backup', '/settings/access', '/settings/audit',
+  '/settings/product', '/settings/dmr', '/equipment', '/settings/users', '/settings/backup', '/settings/access', '/trace/audit', '/settings/shelf-life',
   '/settings/docs',
   ids.docs && `/settings/docs?p=${ids.docs}`,
   ids.docs && `/print/docs-check/${ids.docs}`,

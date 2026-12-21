@@ -46,7 +46,7 @@ export default [
     t.ok(src('app/(admin)/material/page.tsx').includes('not ml.is_research'), '자재 목록');
     t.ok(count(src('app/(admin)/material/movement/page.tsx'), 'is_research') >= 3, '재고 이동 세 곳');
     t.ok(count(src('app/(admin)/material/overview/page.tsx'), 'is_research') >= 2, '자재 개요 최근 입고 두 곳');
-    t.ok(src('app/(admin)/material/solution/[id]/page.tsx').includes('is_research'), '원액 기록서 로트 (관리)');
+    t.ok(src('app/(admin)/production/solution/[id]/page.tsx').includes('is_research'), '원액 기록서 로트 (관리)');
     t.ok(src('app/(work)/work/solution/[id]/page.tsx').includes('is_research'), '원액 기록서 로트 (현장)');
     t.ok(count(src('lib/item-list.ts'), 'is_research') >= 2, '품목 목록 재고 · 최근 단가');
 

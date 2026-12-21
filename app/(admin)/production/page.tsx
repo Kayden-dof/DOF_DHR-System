@@ -341,7 +341,8 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
                   <Td right className="text-muted">{w.lot_count || ''}</Td>
                   <Td right className="text-muted">{w.day_count || ''}</Td>
                   <Td>
-                    <div className="flex flex-wrap gap-1">
+                    {/* 상태 · 연구용 배지를 세로로 쌓고 폭을 넓은 쪽에 맞춘다 (사용자 12-16 «네모칸 사이즈 맞춰줘») */}
+                    <div className="qd-tag-stack">
                       <Tag tone={TONE[w.status] ?? 'quiet'}>
                         {WO_STATUS_LABEL[w.status] ?? w.status}
                       </Tag>

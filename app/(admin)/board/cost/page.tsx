@@ -9,6 +9,7 @@ import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { boardNav } from '../../sections';
 import { InfoLine } from '@/components/info-tip';
+import { RM006_QUOTE, rawQuoteCost, FIRST_LOT_GRAM, FIRST_LOT_NOTE } from '@/lib/raw-quote';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +63,7 @@ interface Spend {
 }
 
 const won = (v: string | number) => Math.round(Number(v)).toLocaleString();
+const usd = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default async function CostPage() {
   const user = await requireUser();
@@ -246,6 +248,92 @@ export default async function CostPage() {
               )}
             </ul>
           </div>
+        );
+      })()}
+
+      {/* 돼지진피 견적 단가 (사용자 2026-12-16). 첫 공급 전 - 실제 로트 원가와 섞지 않고 견적 기준으로 따로 */}
+      {(() => {
+        const q = RM006_QUOTE;
+        const c = rawQuoteCost(q);
+        return (
+          <Panel
+            title="원재료 견적 단가 · 돼지진피"
+            note={`${q.item} · ${q.supplier} · 견적 ${q.quoteNo} (${q.quotedOn}) · 원 · VAT 별도`}
+            info={
+              <>
+                첫 입고 전이라 견적서 금액으로 셈한 값입니다. 배치 원가는 지금처럼 입고 로트 단가 x 장입 장수로 잡히고,
+                이 값은 섞이지 않습니다. 환율은 {q.fxNote} {num(q.fx)}원/$ 입니다.
+                장당 · cm² 당 값은 {FIRST_LOT_NOTE}(장당 약 {num(Math.round(FIRST_LOT_GRAM * 10) / 10)} g)으로 셈합니다. 두께별로 잰 값은 아직 없습니다.
+              </>
+            }
+          >
+            <div className="qd-table-scroll">
+              <table className="qd-table qd-table--hangul" data-grow="0">
+                <thead>
+                  <tr>
+                    <th className="th">항목</th>
+                    <th className="th text-right">수량</th>
+                    <th className="th text-right">US$</th>
+                    <th className="th text-right">원</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {c.lines.map((l) => (
+                    <tr key={l.spec}>
+                      <td className="td">Porcine Dermis {q.sheetCm.join(' x ')} cm · {l.spec}
+                        <span className="block text-xs text-faint">US${usd(q.usdPerKg)} / kg</span></td>
+                      <td className="td tnum text-right">{num(l.kg)} kg</td>
+                      <td className="td tnum text-right">{usd(l.goodsUsd)}</td>
+                      <td className="td tnum text-right">{won(l.goodsUsd * q.fx)}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td className="td">포장 · 데이터로거 · 용액 <span className="text-xs text-faint">한 번 보낼 때</span></td>
+                    <td className="td" />
+                    <td className="td tnum text-right">{usd(q.packagingUsd)}</td>
+                    <td className="td tnum text-right">{won(q.packagingUsd * q.fx)}</td>
+                  </tr>
+                  <tr>
+                    <td className="td">항공 운송비</td>
+                    <td className="td" />
+                    <td className="td tnum text-right">{q.freightUsd == null ? <span className="text-warn">미정</span> : usd(q.freightUsd)}</td>
+                    <td className="td tnum text-right">{q.freightUsd == null ? '' : won(q.freightUsd * q.fx)}</td>
+                  </tr>
+                  <tr>
+                    <td className="td">관세 <span className="text-xs text-faint">운송비까지 든 금액(CIF)에 매김</span></td>
+                    <td className="td tnum text-right text-muted">{q.dutyPct == null ? '' : `${q.dutyPct}%`}</td>
+                    <td className="td" />
+                    <td className="td tnum text-right">{c.dutyKrw == null ? <span className="text-warn">미정</span> : won(c.dutyKrw)}</td>
+                  </tr>
+                  <tr>
+                    <td className="td">통관 · 국내 운송</td>
+                    <td className="td" />
+                    <td className="td" />
+                    <td className="td tnum text-right">{q.clearKrw == null ? <span className="text-warn">미정</span> : won(q.clearKrw)}</td>
+                  </tr>
+                  <tr>
+                    <th className="th text-right">{c.missing.length ? '지금 아는 합계' : '합계'}</th>
+                    <td className="td tnum text-right">{num(c.kg)} kg</td>
+                    <td className="td tnum text-right font-semibold">{usd(c.knownUsd)}</td>
+                    <td className="td tnum text-right font-semibold">{won(c.knownKrw)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
+              <li>kg 당 <b className="tnum text-ink">{won(c.krwPerKg)}</b>원
+                <span className="text-xs"> (물품 값만 {won(c.goodsKrwPerKg)}원)</span></li>
+              {c.lines.map((l) => (
+                <li key={l.spec}>{l.spec} 장당 {l.estimated && '약 '}<b className="tnum text-ink">{won(l.krwPerSheet)}</b>원
+                  <span className="text-xs"> · cm² 당 {won(l.krwPerCm2)}원 · 장당 {l.estimated ? '어림 ' : ''}{num(Math.round(l.sheetGram))} g · {num(l.kg)} kg 에 약 {num(l.sheets)}장</span></li>
+              ))}
+            </ul>
+            {c.missing.length > 0 && (
+              <p className="mt-2 text-xs text-warn">
+                {c.missing.join(' · ')} 이(가) 아직 없어 위 값보다 실제 단가가 큽니다. 정해지면 넣습니다.
+              </p>
+            )}
+          </Panel>
         );
       })()}
 

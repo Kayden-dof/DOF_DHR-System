@@ -20,6 +20,9 @@ const txt = (v: FormDataEntryValue | null) => {
   return t === '' ? null : t;
 };
 
+/* 한 번에 낼 수 있는 배치 수 (사용자 2026-12-16). 화면(issue-form) · 서버가 같은 값을 쓴다 */
+const MAX_BATCHES = 10;
+
 const bump = (id?: string) => {
   revalidatePath('/production');
   if (id) revalidatePath(`/production/${id}`);
@@ -114,9 +117,6 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
         `select revision from device_master where id = $1`, [dmId]);
       if (!dm) throw new Error('제품표준서를 찾을 수 없습니다');
 
-      const woNo = await db.val<string>(`select next_number('WORK_ORDER')`);
-      const batchNo = await db.val<string>(`select next_number('BATCH')`);
-
       /*
        * 예정 생산 수량. 형명이 아니라 개수만 받는다.
        *
@@ -140,71 +140,193 @@ export async function issueWorkOrder(_p: FormState, form: FormData): Promise<For
        * 연구용 샘플은 요청(F705)에 이어 낸다 (사용자 2026-12-03 «연구용 샘플배치도 작업지시서를 받을거니까 ... 연결되게» ·
        * «요청 대장 F705»). 요청 없이 낸 연구용 배치는 지시서 첫 장이 비고 요청 대장에서 보이지 않았다.
        */
-      const requestId = String(form.get('request_id') ?? '').trim();
-      if (rnd && !requestId) throw new Error('연구용 샘플은 요청(F705)을 골라 발행합니다. 열린 요청이 없으면 출하 › 요청에서 먼저 적으십시오');
-
-      const row = await db.one<{ id: string }>(
-        `insert into work_order (wo_no, batch_no, device_master_id, dmr_revision,
-           material_lot_id, sheet_count, issued_by_prod, issued_by_qa, planned_units, purpose, end_operation_id)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
-        [woNo, batchNo, dmId, dm.revision,
-         String(form.get('material_lot_id') ?? ''),
-         Number(form.get('sheet_count') ?? 0),
-         String(form.get('issued_by_prod') ?? ''),
-         String(form.get('issued_by_qa') ?? ''),
-         units, rnd ? 'RND' : 'STD', endOp]);
-
-      /* 이 배치로 채울 주문 줄 (0159 · 고르기는 권고, 비면 내부 발행). 연구용은 걸지 않는다 */
-      const lines = rnd ? [] : form.getAll('so_line').map(String).filter(Boolean);
-      for (const line of lines) {
-        await db.rows(
-          `insert into work_order_so_line (work_order_id, sales_order_line_id, linked_by) values ($1,$2,$3)`,
-          [row!.id, line, me.id]);
+      /*
+       * 사용자 2026-12-16 «이거 왜 자꾸 비어.. 작업 지시서 발행할때 나한테 요청을 해». 발행 폼이 묻는다:
+       * 열린 요청 고르기 pick, 새로 적기 new, 요청서 없이 none(정식만). 새로 적으면 요청 대장 한 줄,
+       * 품목 줄은 이 배치 제품 · 예정 수량 · 완료예정일. 완료예정일 · 지시사항은 지시마다라 이음에 적는다 (0201).
+       */
+      const t = (k: string) => { const v = String(form.get(k) ?? '').trim(); return v === '' ? null : v; };
+      const reqMode = t('req_mode') ?? (t('request_id') ? 'pick' : 'none');
+      const completeBy = t('complete_by');
+      if (completeBy && !/^\d{4}-\d{2}-\d{2}$/.test(completeBy)) throw new Error('완료예정일 형식이 맞지 않습니다');
+      const instruction = t('instruction');
+      let requestId = reqMode === 'pick' ? String(form.get('request_id') ?? '').trim() : '';
+      if (reqMode === 'pick' && !requestId) throw new Error('요청(F705)을 고르십시오');
+      if (reqMode === 'new') {
+        const rp = t('req_purpose');
+        if (!rp || !['SALES', 'PLAN', 'RND', 'OTHER'].includes(rp)) throw new Error('작업목적이 올바르지 않습니다');
+        if (!t('request_dept') || !t('requester')) throw new Error('요청부서와 담당자를 적으십시오');
+        const name = await db.val<string>(
+          `select coalesce(dm.product_name, i.name) || ' (' || coalesce(dm.product_code, i.code) || ')'
+             from device_master dm join item i on i.id = dm.item_id where dm.id = $1`, [dmId]);
+        const line = {
+          product: name,
+          qty: units !== null ? String(units * Number(String(form.get('batch_count') ?? '1').trim() || '1')) : undefined,
+          due: completeBy ?? undefined,
+        };
+        requestId = (await db.val<string>(
+          `insert into request_ledger (request_dept, requester, purpose, purpose_note, urgent, lines, notes)
+           values ($1, $2, $3, $4, $5, $6::jsonb, $7) returning id`,
+          [t('request_dept'), t('requester'), rp, rp === 'OTHER' ? t('req_purpose_note') : null,
+           String(form.get('urgent') ?? '') === '1', JSON.stringify([line]), t('req_notes')]))!;
       }
+      if (rnd && !requestId) throw new Error('연구용 샘플은 요청(F705)에 이어 발행합니다. 열린 요청을 고르거나 새로 적으십시오');
 
       /*
-       * 배치 계획에서 냈으면 그 계획에 잇는다 (정밀 점검 E · 2026-11-27). 같은 트랜잭션이라 잇지 못하면 발행도
-       * 되돌린다. 판이 다르면 DB 가 거부한다 (0137 trg_batch_plan_wo). 계획의 주문 줄은 0164 트리거가 이
-       * 지시에 건다 - 폼에서 이미 골랐으면 그대로 둔다.
+       * 한 번에 낼 배치 수 (사용자 2026-12-16). 같은 판 · 원재료 로트 · 장입 수량 · 발행자로 지시서를 여러 건 낸다.
+       * 지시서 하나에 배치 하나는 그대로다 - 번호는 건마다 채번 규칙이 만든다. 모두 이 withActor 하나(한 트랜잭션)라
+       * 한 건이라도 막히면(로트 잔여 부족 등) 전부 되돌린다. 배치 계획 · 연구용 요청은 지시 하나에만 이어지므로 1건씩.
        */
-      const planId = String(form.get('plan_id') ?? '').trim();
+      const count = Number(String(form.get('batch_count') ?? '1').trim() || '1');
+      if (!Number.isInteger(count) || count < 1 || count > MAX_BATCHES) {
+        throw new Error(`한 번에 낼 배치 수는 1~${MAX_BATCHES} 입니다`);
+      }
+      const planIdIn = String(form.get('plan_id') ?? '').trim();
+      if (count > 1 && planIdIn) throw new Error('배치 계획에서 낼 때는 1건씩 냅니다');
+      if (count > 1 && rnd) throw new Error('연구용 샘플은 1건씩 냅니다');
+      /*
+       * 여러 건이면 장입 합계가 로트 잔여를 넘지 못한다 (사용자 2026-12-16 · 시험 발행에서 다섯째 배치가 잔여 3장으로 나갔다).
+       * 1건 발행은 §2 대로 경고만 하고 막지 않는다 (0059).
+       */
+      if (count > 1) {
+        const left = Number(await db.val<string>(
+          `select qty_available from material_lot where id = $1::uuid`,
+          [String(form.get('material_lot_id') ?? '')],
+        ) ?? 0);
+        const need = count * Number(form.get('sheet_count') ?? 0);
+        if (need > left) {
+          throw new Error(`장입 합계 ${need}장이 로트 잔여 ${left}장보다 많습니다. 배치 수를 줄이거나 1건씩 내십시오`);
+        }
+      }
+
+      const issued: { id: string; woNo: string; batchNo: string }[] = [];
       let planLabel: string | null = null;
-      if (planId) {
-        planLabel = (await db.val<string>(
-          `update batch_plan set work_order_id = $2
-            where id = $1::uuid
-              and (work_order_id is null
-                   or exists (select 1 from work_order w where w.id = batch_plan.work_order_id and w.status = 'CANCELLED'))
-            returning label`, [planId, row!.id])) ?? null;
-        if (!planLabel) throw new Error('이 배치 계획에는 이미 다른 작업 지시가 이어져 있습니다. 일정 화면을 새로 고치십시오');
-      }
-
-      /* 요청 대장에서 냈거나 연구용으로 고른 요청에 잇는다 (0201). 닫힌 요청이면 DB 가 거부하고 발행도 되돌린다 */
       let requestNo: string | null = null;
-      if (requestId) {
-        await db.rows(`insert into request_ledger_wo (request_id, work_order_id) values ($1::uuid, $2)`, [requestId, row!.id]);
-        requestNo = (await db.val<string>(`select request_no from request_ledger where id = $1::uuid`, [requestId])) ?? null;
+      /* 이 배치로 채울 주문 줄 (0159 · 고르기는 권고, 비면 내부 발행). 연구용은 걸지 않는다 */
+      const lines = rnd ? [] : form.getAll('so_line').map(String).filter(Boolean);
+
+      /*
+       * 시작일 (사용자 2026-12-16 «작업지시 발행하고 나면 며칠에 시작할건지를 물어보면서 일정으로»). 적으면 같은
+       * 트랜잭션에서 이 지시에 이은 배치 계획을 만든다 - 생산 > 일정에 들어가고 착수 묶음에 일정표가 붙는다.
+       * 비우면 지금처럼 계획 없이 낸다. 계획에서 열었으면 이미 계획이 있으니 받지 않는다.
+       * 여러 건이면 k 번째 배치는 시작일 + k × 간격 일에 시작한다.
+       */
+      const startOn = planIdIn ? '' : String(form.get('start_on') ?? '').trim();
+      if (startOn && !/^\d{4}-\d{2}-\d{2}$/.test(startOn)) throw new Error('시작일 형식이 맞지 않습니다');
+      const [sh, sm] = String(form.get('start_time') ?? '09:00').trim().split(':').map(Number);
+      const startMin = sh * 60 + sm;
+      if (startOn && !(Number.isInteger(startMin) && startMin >= 0 && startMin <= 1439)) {
+        throw new Error('시작 시각을 입력하십시오');
+      }
+      const gap = count > 1 ? Number(String(form.get('gap_days') ?? '').trim()) : 0;
+      if (startOn && count > 1 && !(Number.isInteger(gap) && gap >= 0 && gap <= 60)) {
+        throw new Error('배치 간격은 0~60 일입니다');
+      }
+      let plansMade = 0;
+
+      /*
+       * 번호의 날짜 (사용자 2026-12-17 «작업지시서는 작업지시서를 쓴날짜로 들어가야 하고, 배치 번호는 배치 제조기록서가
+       * 시작된 날짜를 기준으로»). 지시번호 WO-YYMMDD 는 발행한 날(오늘), 배치번호 BYYMMDD 는 그 배치가 시작하는 날이다.
+       * 시작하는 날 = 계획에서 냈으면 그 계획의 시작일, 폼에 시작일을 적었으면 시작일 + k × 간격, 둘 다 없으면 오늘.
+       * next_number 는 받은 날짜로 패턴과 순번(그날의 몇 번째)을 함께 센다 (0097 · 0112).
+       */
+      const planStart = planIdIn
+        ? ((await db.val<string>(`select to_char(start_on, 'YYYY-MM-DD') from batch_plan where id = $1::uuid`, [planIdIn])) ?? null)
+        : null;
+
+      for (let k = 0; k < count; k++) {
+        const woNo = (await db.val<string>(`select next_number('WORK_ORDER')`))!;
+        const batchOn = planStart ?? (startOn || null);
+        /*
+         * 배치번호 고침(setBatchNo)으로 손으로 맞춘 번호는 채번 순번을 올리지 않는다 - 예: 12-16 에 낸 배치를 시작일에
+         * 맞춰 B261217-01 로 고쳤으면 12-17 순번은 아직 0 이다. 이미 쓰인 번호가 나오면 다음 순번을 받는다.
+         */
+        let batchNo = '';
+        for (let tries = 0; tries < 50; tries++) {
+          batchNo = (await db.val<string>(`select next_number('BATCH', null, $1::date + $2::int)`,
+                                          [batchOn, planStart ? 0 : k * gap]))!;
+          const taken = await db.val<boolean>(`select exists (select 1 from work_order where batch_no = $1)`, [batchNo]);
+          if (!taken) break;
+        }
+
+        const row = await db.one<{ id: string }>(
+          `insert into work_order (wo_no, batch_no, device_master_id, dmr_revision,
+             material_lot_id, sheet_count, issued_by_prod, issued_by_qa, planned_units, purpose, end_operation_id)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
+          [woNo, batchNo, dmId, dm.revision,
+           String(form.get('material_lot_id') ?? ''),
+           Number(form.get('sheet_count') ?? 0),
+           String(form.get('issued_by_prod') ?? ''),
+           String(form.get('issued_by_qa') ?? ''),
+           units, rnd ? 'RND' : 'STD', endOp]);
+
+        for (const line of lines) {
+          await db.rows(
+            `insert into work_order_so_line (work_order_id, sales_order_line_id, linked_by) values ($1,$2,$3)`,
+            [row!.id, line, me.id]);
+        }
+
+        /*
+         * 배치 계획에서 냈으면 그 계획에 잇는다 (정밀 점검 E · 2026-11-27). 같은 트랜잭션이라 잇지 못하면 발행도
+         * 되돌린다. 판이 다르면 DB 가 거부한다 (0137 trg_batch_plan_wo). 계획의 주문 줄은 0164 트리거가 이
+         * 지시에 건다 - 폼에서 이미 골랐으면 그대로 둔다. (계획에서 낼 때는 1건뿐이다)
+         */
+        const planId = planIdIn;
+        if (planId) {
+          planLabel = (await db.val<string>(
+            `update batch_plan set work_order_id = $2
+              where id = $1::uuid
+                and (work_order_id is null
+                     or exists (select 1 from work_order w where w.id = batch_plan.work_order_id and w.status = 'CANCELLED'))
+              returning label`, [planId, row!.id])) ?? null;
+          if (!planLabel) throw new Error('이 배치 계획에는 이미 다른 작업 지시가 이어져 있습니다. 일정 화면을 새로 고치십시오');
+        }
+
+        /* 시작일을 적었으면 이 지시에 이은 배치 계획 (위 «시작일») */
+        if (startOn) {
+          await db.rows(
+            `insert into batch_plan (label, device_master_id, start_on, start_min, work_order_id, sheets, note, created_by)
+             values ($1, $2::uuid, $3::date + $4::int, $5, $6::uuid, $7, '', $8)`,
+            [batchNo, dmId, startOn, k * gap, startMin, row!.id, Number(form.get('sheet_count') ?? 0), me.id]);
+          plansMade++;
+        }
+
+        /* 요청 대장에서 냈거나 연구용으로 고른 요청에 잇는다 (0201). 닫힌 요청이면 DB 가 거부하고 발행도 되돌린다 */
+        if (requestId) {
+          await db.rows(`insert into request_ledger_wo (request_id, work_order_id, complete_by, instruction) values ($1::uuid, $2, $3::date, $4)`,
+            [requestId, row!.id, completeBy, instruction]);
+          requestNo = (await db.val<string>(`select request_no from request_ledger where id = $1::uuid`, [requestId])) ?? null;
+        }
+
+        issued.push({ id: row!.id, woNo, batchNo });
       }
 
-      return { id: row!.id, woNo, batchNo, planned: units, lines: lines.length, planLabel, rnd, requestNo };
+      const first = issued[0];
+      return { id: first.id, woNo: first.woNo, batchNo: first.batchNo, issued,
+               planned: units, lines: lines.length, planLabel, rnd, requestNo, plansMade };
     });
 
-    bump(out.id);
+    for (const w of out.issued) bump(w.id);
+    const many = out.issued.length > 1;
     return {
       ok: true,
       message:
-        `${out.rnd ? '연구용 샘플 ' : ''}지시서 ${out.woNo} · 배치 ${out.batchNo}를 발행했습니다. ` +
+        (many
+          ? `지시서 ${out.issued.length}건을 발행했습니다 - ${out.issued.map((w) => `${w.woNo} · 배치 ${w.batchNo}`).join(', ')}. ` +
+            '배치마다 착수 묶음을 인쇄해 현장에 내리십시오. '
+          : `${out.rnd ? '연구용 샘플 ' : ''}지시서 ${out.woNo} · 배치 ${out.batchNo}를 발행했습니다. `) +
         (out.planned ? `예정 ${out.planned}개. ` : '') +
         (out.lines ? `주문 줄 ${out.lines}개에 걸었습니다. ` : '') +
         (out.planLabel ? `배치 계획 ${out.planLabel}에 이었습니다. ` : '') +
+        (out.plansMade ? `배치 계획 ${out.plansMade}건을 일정에 넣었습니다. ` : '') +
         (out.requestNo ? `요청 ${out.requestNo}에 이었습니다. ` : '') +
-        '작업 지시서를 인쇄해 현장에 내리십시오.',
+        (many ? '' : '작업 지시서를 인쇄해 현장에 내리십시오.'),
       /*
        * 발행 뒤 인쇄로 가는 길 (UI/UX 검수 2026-11-11). 전에는 «인쇄해 내리십시오»
        * 라고만 하고 갈 곳이 없어, 목록에서 배치를 찾아 열어야 했다. 여는 것은
        * 미리보기이고 남기는 것은 그 화면의 인쇄 단추다.
        */
-      href: `/print/work-order/${out.id}`,
+      href: many ? '/production' : `/print/work-order/${out.id}`,
     };
   } catch (e) {
     return { error: dbMessage(e) };

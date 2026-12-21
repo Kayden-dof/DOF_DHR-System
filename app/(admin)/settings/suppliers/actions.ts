@@ -118,7 +118,8 @@ export async function saveShelfLife(_p: FormState, form: FormData): Promise<Form
          String(form.get('effective_from') ?? ''),
          String(form.get('study_report_no') ?? '').trim(),
          txt(form.get('study_date')), me.id]));
-    revalidatePath('/settings/suppliers');
+    /* 사용기간 화면은 설정 › 제품 › 사용기간 (메뉴 위치 감사 2026-12-18) */
+    revalidatePath('/settings/shelf-life');
     return {
       ok: true,
       message: '사용기간을 등록했습니다. 이미 만들어진 제품 로트의 유효기한은 바뀌지 않습니다.',

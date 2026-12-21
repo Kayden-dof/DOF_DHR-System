@@ -581,7 +581,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
           <Empty hint="출고 · 생산 · 입고가 기록되면 달별로 나뉩니다">기록이 없습니다</Empty>
         ) : (
           <div className="qd-table-scroll">
-            <table className="qd-table qd-table--hangul">
+            {/* 기록 · 수치 표라 늘어나는 열이 없다 - 남는 폭을 모든 열이 같은 몫으로 나눈다 (사용자 12-15 «열 간격 다시 잡아줘») */}
+            <table className="qd-table qd-table--hangul" data-grow="0">
               <thead>
                 <tr>
                   <th className="th">달</th>

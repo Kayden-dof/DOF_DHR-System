@@ -19,7 +19,8 @@ export interface PurchaseForms {
  */
 export const RECEIVE_ORDERS_SQL =
   `select id, po_no, item_id, supplier_id, qty, po_price(id) as unit_price,
-          po_received(id) as received
+          po_received(id) as received,
+          order_qty, order_uom, po_received_order(id) as received_order   -- 0226
      from purchase_order where status = 'ORDERED' order by ordered_at desc`;
 
 /**

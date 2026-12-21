@@ -5,7 +5,7 @@ import type { FormState } from '@/lib/forms';
 import { Msg } from '@/components/ui';
 import { InfoTip, InfoLine } from '@/components/info-tip';
 import { Dialog, useDialog } from '@/components/dialog';
-import { createOrder, cancelOrder, restoreOrder } from '../actions';
+import { createOrder, cancelOrder, restoreOrder, updateOrder } from '../actions';
 
 export interface OrderRow {
   id: string; po_no: string; qty: string; unit_price: string | null;
@@ -16,6 +16,8 @@ export interface OrderRow {
   supplier_status?: string;
   /** 그 발주로 들어온 양 (사용 단위). 0102 의 po_received */
   received: string;
+  /** 발주 단위로 받은 양 (0226). 사용 단위로 낸 발주면 null */
+  received_order?: string | null;
   /** 발주 총액 · 발주서의 수량과 단위 (0170). 사용 단위로 냈으면 단위는 비어 있다 */
   total_amount?: string | null; order_qty?: string | null; order_uom?: string | null;
   /** 구매 발주서 번호 · 발주일 · 금액(VAT 별도) · 메모 (0195). 기안 금액 옆에 둔다 */
@@ -82,6 +84,8 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
   const [qtyIn, setQtyIn] = useState(presetQty && presetQty > 0 ? String(Number(presetQty.toFixed(6))) : '');
   const [price, setPrice] = useState('');
   const [total, setTotal] = useState('');
+  /* 단가를 무엇 당으로 적나 (사용자 2026-12-18 «단가가 1g 당 단가로 들어가는거 같은데»). 발주 단위로 내면 그 단위가 먼저 */
+  const [basis, setBasis] = useState<'order' | 'usage'>('order');
   const usage = item?.usage_uom ?? '';
   const unit = uom.trim() || usage;
   const known: Record<string, string> = {};
@@ -91,6 +95,9 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
   const f = foreign ? Number(factor || known[unit] || '') : 1;
   const usageQty = Number(qtyIn) * (f > 0 ? f : NaN);
   const derived = !price && Number(total) > 0 && usageQty > 0 ? Number((Number(total) / usageQty).toFixed(4)) : null;
+  const byOrder = foreign && basis === 'order';
+  /* 발주 단위 단가를 사용 단위로 나눈 값 - DB 에 들어가는 값 */
+  const perUsage = byOrder && Number(price) > 0 && f > 0 ? Number((Number(price) / f).toFixed(6)) : null;
 
   /* 줄에서 열면 늘 그 품목으로 시작한다 */
   const start = () => {
@@ -183,9 +190,25 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
           </div>
         )}
         <div>
-          <label className="label" htmlFor={`${uid}-unit_price`}>단가{usage ? ` (원 / ${usage})` : ''}</label>
+          <label className="label" htmlFor={`${uid}-unit_price`}>
+            단가{foreign ? ' (원 / ' : usage ? ` (원 / ${usage})` : ''}
+            {foreign && (
+              <select aria-label="단가 기준" value={basis} onChange={(e) => setBasis(e.target.value as 'order' | 'usage')}
+                      className="bg-transparent font-semibold text-ink">
+                <option value="order">{unit}</option>
+                <option value="usage">{usage}</option>
+              </select>
+            )}
+            {foreign ? ')' : ''}
+          </label>
           <input id={`${uid}-unit_price`} name="unit_price" type="number" step="any" min="0"
                  value={price} onChange={(e) => setPrice(e.target.value)} className="input tnum" />
+          <input type="hidden" name="price_basis" value={byOrder ? 'order' : 'usage'} />
+          {perUsage != null && (
+            <p className="mt-1 text-xs text-muted">
+              <span className="tnum">{perUsage.toLocaleString('ko-KR', { maximumFractionDigits: 6 })}</span>원 / {usage}로 적습니다.
+            </p>
+          )}
           {derived != null && (
             <p className="mt-1 text-xs text-muted">
               비워 두면 총액 ÷ 수량 <span className="tnum">{derived.toLocaleString('ko-KR')}</span>원으로 적습니다.
@@ -221,6 +244,139 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
     </>
   );
 }
+
+/*
+ * 발주 고치기 (사용자 2026-12-18 «우리 발주 수정 기능이 없었나?? … 단가 수정기능이 필요한데 발주 에 대해서»).
+ * 수량 · 단가 · 총액 · 입고 예정일 · 구매 발주서 칸을 고친다. 품목 · 공급자 · 발주 단위는 그대로 - 틀렸으면 취소하고
+ * 다시 낸다. 단가는 발주 단위(예: 원 / kg)로 적을 수 있다. 셈은 lib/po-edit.ts, 사유는 감사추적에 남는다.
+ */
+export function EditOrder({ o }: { o: OrderRow }) {
+  const uid = useId();
+  const [state, action, pending] = useActionState<FormState, FormData>(updateOrder, {});
+  const { open, setOpen } = useDialog(state);
+
+  const byOrder = !!o.order_uom && Number(o.order_qty) > 0;
+  /* 발주 단위 1 = 사용 단위 몇 (발주 때 정한 값) */
+  const factor = byOrder ? Number(o.qty) / Number(o.order_qty) : 1;
+  const unitOf = (b: 'order' | 'usage') => (b === 'order' && byOrder ? o.order_uom! : o.usage_uom);
+  const fmt6 = (n: number) => String(Number(n.toFixed(6)));
+  const priceIn = (b: 'order' | 'usage') =>
+    o.unit_price == null ? '' : fmt6(Number(o.unit_price) * (b === 'order' && byOrder ? factor : 1));
+
+  const [basis, setBasis] = useState<'order' | 'usage'>(byOrder ? 'order' : 'usage');
+  const [qty, setQty] = useState(fmt6(Number(byOrder ? o.order_qty : o.qty)));
+  const [price, setPrice] = useState(priceIn(byOrder ? 'order' : 'usage'));
+  const [total, setTotal] = useState(o.total_amount == null ? '' : fmt6(Number(o.total_amount)));
+
+  /* 기준을 바꾸면 적힌 단가를 새 기준으로 옮긴다 - 같은 값을 다른 단위로 보는 것뿐이다 */
+  const switchBasis = (b: 'order' | 'usage') => {
+    if (b === basis) return;
+    const p = Number(price);
+    if (price !== '' && Number.isFinite(p)) setPrice(fmt6(b === 'order' ? p * factor : p / factor));
+    setBasis(b);
+  };
+
+  const usageQty = Number(qty) * factor;
+  const perUsage = price !== '' && Number(price) >= 0
+    ? Number(price) / (basis === 'order' && byOrder ? factor : 1) : null;
+  const sum = perUsage != null && usageQty > 0 ? Math.round(perUsage * usageQty) : null;
+
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className="qd-text-action">고치기</button>
+      <Dialog open={open} onClose={() => setOpen(false)} wide title={`발주 고치기 · ${o.po_no}`}
+              note={`${o.item_code} · ${o.item_name} · ${o.supplier_name}`}>
+        <form action={action}>
+          <input type="hidden" name="id" value={o.id} />
+          <input type="hidden" name="price_basis" value={basis} />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="label" htmlFor={`${uid}-qty`}>수량 ({unitOf('order')})</label>
+              <input id={`${uid}-qty`} name="qty" type="number" step="any" min="0.0001" required
+                     value={qty} onChange={(e) => setQty(e.target.value)} className="input tnum" />
+              {byOrder && usageQty > 0 && (
+                <p className="mt-1 text-xs text-muted">
+                  어림 <span className="tnum">{num6(usageQty)}</span> {o.usage_uom} (1 {o.order_uom} = {num6(factor)} {o.usage_uom})
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="label" htmlFor={`${uid}-unit_price`}>
+                단가 (원 /{' '}
+                {byOrder ? (
+                  <select aria-label="단가 기준" value={basis}
+                          onChange={(e) => switchBasis(e.target.value as 'order' | 'usage')}
+                          className="bg-transparent font-semibold text-ink">
+                    <option value="order">{o.order_uom}</option>
+                    <option value="usage">{o.usage_uom}</option>
+                  </select>
+                ) : o.usage_uom})
+              </label>
+              <input id={`${uid}-unit_price`} name="unit_price" type="number" step="any" min="0"
+                     value={price} onChange={(e) => setPrice(e.target.value)} className="input tnum" />
+              {basis === 'order' && byOrder && perUsage != null && (
+                <p className="mt-1 text-xs text-muted">
+                  <span className="tnum">{num6(perUsage)}</span>원 / {o.usage_uom}로 적습니다.
+                </p>
+              )}
+              {sum != null && (
+                <p className="mt-1 text-xs text-muted">단가 x 수량 <span className="tnum">{num6(sum)}</span>원</p>
+              )}
+            </div>
+            <div className="has-tip">
+              <label className="label" htmlFor={`${uid}-total_amount`}>발주 총액 (원)</label>
+              <input id={`${uid}-total_amount`} name="total_amount" type="number" step="any" min="0"
+                     value={total} onChange={(e) => setTotal(e.target.value)} className="input tnum" />
+              <InfoTip label="발주 총액 (원)">부가세 별도 · 운송비 등을 포함한 견적 금액. 단가를 비우면 총액 ÷ 수량을 단가로 적습니다.</InfoTip>
+            </div>
+            <div>
+              <label className="label" htmlFor={`${uid}-expected_at`}>입고 예정일</label>
+              <input id={`${uid}-expected_at`} name="expected_at" type="date"
+                     defaultValue={o.expected_at ? String(o.expected_at).slice(0, 10) : ''} className="input tnum" />
+            </div>
+            <div>
+              <label className="label" htmlFor={`${uid}-doc_no`}>구매 발주서 번호</label>
+              <input id={`${uid}-doc_no`} name="doc_no" autoComplete="off" defaultValue={o.doc_no ?? ''}
+                     className="input font-mono" />
+            </div>
+            <div>
+              <label className="label" htmlFor={`${uid}-doc_on`}>발주서 발주일</label>
+              <input id={`${uid}-doc_on`} name="doc_on" type="date" defaultValue={o.doc_on ?? ''} className="input tnum" />
+            </div>
+            <div className="has-tip">
+              <label className="label" htmlFor={`${uid}-doc_amount`}>발주서 금액 (원)</label>
+              <input id={`${uid}-doc_amount`} name="doc_amount" type="number" step="any" min="0"
+                     defaultValue={o.doc_amount == null ? '' : fmt6(Number(o.doc_amount))} className="input tnum" />
+              <InfoTip label="발주서 금액 (원)">
+                구매팀이 실제로 낸 발주서의 이 품목 몫 (VAT 별도). 적혀 있으면 입고 단가 · 원가는 기안 단가보다 이 금액 ÷ 수량을 먼저 씁니다.
+              </InfoTip>
+            </div>
+            <div>
+              <label className="label" htmlFor={`${uid}-doc_note`}>발주서 메모</label>
+              <input id={`${uid}-doc_note`} name="doc_note" autoComplete="off" defaultValue={o.doc_note ?? ''}
+                     className="input" />
+            </div>
+            <div className="sm:col-span-2 lg:col-span-4">
+              <label className="label" htmlFor={`${uid}-reason`}>고치는 사유</label>
+              <input id={`${uid}-reason`} name="reason" required autoComplete="off"
+                     placeholder="예: 견적 단가 다시 받음" className="input" />
+            </div>
+          </div>
+          <InfoLine className="mt-3">
+            이 발주로 이미 들어온 로트는 단가가 새 값으로 따라갑니다 (로트에서 따로 고친 단가는 그대로). 품목 · 공급자 · 발주 단위가 틀렸으면 취소하고 다시 내십시오.
+          </InfoLine>
+          <Msg state={state} />
+          <div className="mt-4 flex gap-2">
+            <button type="submit" disabled={pending} className="btn-primary">고치기</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
+          </div>
+        </form>
+      </Dialog>
+    </>
+  );
+}
+
+const num6 = (n: number) => n.toLocaleString('ko-KR', { maximumFractionDigits: 6 });
 
 export function CancelOrder({ id, poNo }: { id: string; poNo: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(cancelOrder, {});

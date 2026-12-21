@@ -148,7 +148,7 @@ for name, pairs in groups:
         f"  src: url('/fonts/pretendard/pretendard-{name}.woff2') format('woff2-variations');\n"
         '  font-weight: 100 900;\n'
         '  font-style: normal;\n'
-        '  font-display: fallback;\n'
+        '  font-display: block;\n'
         f'  unicode-range: {rng(pairs)};\n'
         '}'
     )

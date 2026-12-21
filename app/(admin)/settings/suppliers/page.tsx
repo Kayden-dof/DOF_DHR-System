@@ -1,5 +1,5 @@
+import { redirect } from 'next/navigation';
 import { requireUser, canWrite, blocksScreen, hasRole } from '@/lib/session';
-import { fixAt } from '@/lib/unblock';
 import Denied from '@/components/denied';
 import { withActor } from '@/lib/db';
 import { PageShell } from '@/components/shell';
@@ -8,7 +8,7 @@ import { settingsNav } from '../../sections';
 import { fmtDate } from '@/lib/fmt';
 import { Panel, Empty } from '@/components/ui';
 import {
-  NewSupplierForm, SupplierRowView, PriceForm, ShelfLifeForm,
+  NewSupplierForm, SupplierRowView, PriceForm,
   type SupplierRow, type ItemOption,
 } from './supplier-forms';
 
@@ -26,17 +26,16 @@ interface PriceRow {
   price: string; effective_from: string; registered_by_name: string;
 }
 
-interface ShelfRow {
-  item_code: string; months: number; effective_from: string;
-  study_report_no: string; study_date: string | null; approved_by_name: string;
-}
-
 export default async function SuppliersPage({ searchParams }: {
   searchParams: Promise<{ shelf?: string }>;
 }) {
   const user = await requireUser();
-  /* 품목 수정 창에서 «사용기간 이력으로 바꾸기» 로 넘어온 형명 (UI/UX 검수 2026-11-11) */
+  /*
+   * 사용기간은 설정 › 제품 › 사용기간으로 옮겼다 (메뉴 위치 감사 2026-12-18). 완제품 유효기한의 근거라
+   * 공급자가 아니라 제품 기준정보다. 옛 링크(?shelf=)로 온 사람은 그리로 넘긴다.
+   */
   const pick = (await searchParams).shelf;
+  if (pick !== undefined) redirect(`/settings/shelf-life?shelf=${encodeURIComponent(pick)}`);
   /* 열람자에게 열어 둔 화면이 아니다. 주소를 직접 쳐도 들어가지 못한다 */
   if (blocksScreen(user, '/settings/suppliers')) return <Denied what="이 화면" need="생산관리자 또는 시스템관리자" />;
 
@@ -66,20 +65,13 @@ export default async function SuppliersPage({ searchParams }: {
          join supplier s on s.id = h.supplier_id
          join app_user u on u.id = h.registered_by
         order by h.registered_at desc limit 20`),
-    shelf: await db.rows<ShelfRow>(
-      `select i.code as item_code, h.months, h.effective_from, h.study_report_no,
-              h.study_date, u.full_name as approved_by_name
-         from shelf_life_history h
-         join item i on i.id = h.item_id
-         join app_user u on u.id = h.approved_by
-        order by h.registered_at desc limit 20`),
     today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
   }));
 
   return (
     <PageShell
       section="설정"
-      title="공급자 · 단가 · 사용기간"
+      title="공급자 · 단가"
       lede="승인 상태는 경고 표시에만 쓰입니다. 미승인 공급자의 자재도 등록과 사용을 막지 않습니다."
       action={writable ? <NewSupplierForm /> : null}
       nav={<SubNav items={settingsNav(user.seat, user.screens)} />}
@@ -115,69 +107,31 @@ export default async function SuppliersPage({ searchParams }: {
         )}
       </Panel>
 
-      {/* 두 판을 나란히 두면 1024 px 에서 입력칸이 40 px 로 눌렸다 (2026-11-09). 1280 px 부터 나란히 */}
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Panel title="단가 등록" note="사용 단위 기준 공급가액">
-          {writable && <PriceForm items={d.items} suppliers={d.suppliers} today={d.today ?? ''} />}
-          {d.prices.length > 0 && (
-            <div className="overflow-x-auto border-t border-line">
-              <table className="qd-table qd-table--hangul">
-                <thead>
-                  <tr>
-                    <th className="th">품목</th><th className="th">공급자</th>
-                    <th className="th text-right">단가</th><th className="th">적용일</th>
+      <Panel title="단가 등록" note="사용 단위 기준 공급가액">
+        {writable && <PriceForm items={d.items} suppliers={d.suppliers} today={d.today ?? ''} />}
+        {d.prices.length > 0 && (
+          <div className="overflow-x-auto border-t border-line">
+            <table className="qd-table qd-table--hangul">
+              <thead>
+                <tr>
+                  <th className="th">품목</th><th className="th">공급자</th>
+                  <th className="th text-right">단가</th><th className="th">적용일</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.prices.map((p, i) => (
+                  <tr key={i}>
+                    <td className="td font-mono ">{p.item_code}</td>
+                    <td className="td ">{p.supplier_name}</td>
+                    <td className="td tnum text-right">{Number(p.price).toLocaleString()}</td>
+                    <td className="td tnum text-muted">{fmtDate(p.effective_from)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {d.prices.map((p, i) => (
-                    <tr key={i}>
-                      <td className="td font-mono ">{p.item_code}</td>
-                      <td className="td ">{p.supplier_name}</td>
-                      <td className="td tnum text-right">{Number(p.price).toLocaleString()}</td>
-                      <td className="td tnum text-muted">{fmtDate(p.effective_from)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
-
-        {/* 품목 화면이 #shelf-life 로 바로 보낸다. 판 높이 맞춤은 그대로 (flex) */}
-        <div id="shelf-life" className="flex min-w-0 flex-col">
-        <Panel className="flex-1" title="사용기간 등록" info="완제품 유효기한의 근거입니다. 안정성 시험 보고서 번호가 필요합니다.">
-          {writable && <ShelfLifeForm items={d.items} today={d.today ?? ''} pick={pick}
-                                       fix={fixAt(user, '/settings/items', '?type=FIN')} />}
-          {d.shelf.length > 0 && (
-            <div className="overflow-x-auto border-t border-line">
-              <table className="qd-table qd-table--hangul" data-grow="4">
-                <thead>
-                  <tr>
-                    <th className="th">형명</th><th className="th text-right">개월</th>
-                    <th className="th">적용일</th><th className="th">보고서</th>
-                    <th className="th">시험 일자</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.shelf.map((h, i) => (
-                    <tr key={i}>
-                      <td className="td font-mono ">{h.item_code}</td>
-                      <td className="td tnum text-right">{h.months}</td>
-                      <td className="td tnum text-muted">{fmtDate(h.effective_from)}</td>
-                      <td className="td font-mono ">{h.study_report_no}</td>
-                      {/* 서면에 날짜가 없으면 비어 있는 것이 사실이다 (§1) */}
-                      <td className="td tnum text-muted">
-                        {h.study_date ? fmtDate(h.study_date) : ''}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
-        </div>
-      </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
     </PageShell>
   );
 }

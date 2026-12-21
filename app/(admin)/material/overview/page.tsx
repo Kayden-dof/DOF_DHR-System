@@ -44,6 +44,8 @@ export const metadata = { title: '자재 개요' };
 interface WaitingPo {
   id: string; po_no: string; qty: string; received: string; expected_at: string | null;
   item_code: string; item_name: string; usage_uom: string; supplier_name: string;
+  /** 발주 단위로 낸 발주 (0170) · 그 단위로 받은 양 (0226) */
+  order_qty: string | null; order_uom: string | null; received_order: string | null;
 }
 interface RecentLot {
   id: string; lot_no: string; item_code: string; item_name: string; usage_uom: string;
@@ -93,11 +95,13 @@ export default async function MaterialOverview() {
       today, failed: short === null, needs: overviewNeeds(short, alerts), uncounted,
       pos: await db.rows<WaitingPo>(
         `select po.id, po.po_no, po.qty, po_received(po.id) as received, po.expected_at::text as expected_at,
+                po.order_qty, po.order_uom, po_received_order(po.id) as received_order,
                 i.code as item_code, i.name as item_name, i.usage_uom, s.name as supplier_name
            from purchase_order po
            join item i on i.id = po.item_id
            join supplier s on s.id = po.supplier_id
-          where po.status = 'ORDERED' and po_received(po.id) < po.qty
+          /* 다 받았는지는 발주 상태가 정한다 - kg 으로 낸 발주는 kg 으로 (sync_po_status · 0226) */
+          where po.status = 'ORDERED'
           order by po.expected_at nulls last, po.ordered_at`),
       recent: await db.rows<RecentLot>(
         `select ml.id, ml.lot_no, i.code as item_code, i.name as item_name, i.usage_uom, ml.qty_received,
@@ -183,6 +187,9 @@ export default async function MaterialOverview() {
         </Panel>
       )}
 
+      {/* 세 표는 같은 열 격자를 쓴다 (사용자 12-16 «표 열 너비 정리해줘. 중구난방» · «너비 맘에 안들어»).
+          품목을 모두 첫 열 28% 로 두고, 그 뒤 경계를 46 · 64 · 78 · 92% 에 맞춘다 (.qd-table--grid · colgroup).
+          몫으로 나누는 보통 표 규칙은 표마다 글 길이에 따라 열이 서는 자리가 달라 위아래 표가 어긋났다. */}
       {(needs.length > 0 || d.failed) && (
         <div id="material-needs" className="scroll-mt-6">
           <Panel title="발주가 필요한 자재" info="열린 수주 전부를 생산 차례대로 놓고 셉니다"
@@ -191,7 +198,8 @@ export default async function MaterialOverview() {
               <Empty>재고선 아래인 품목이 없습니다</Empty>
             ) : (
               <div className="qd-table-scroll">
-                <table className="qd-table qd-table--hangul" data-grow="1">
+                <table className="qd-table qd-table--hangul qd-table--grid">
+                  <colgroup><col style={{ width: '28%' }} /><col style={{ width: '9%' }} /><col style={{ width: '9%' }} /><col style={{ width: '9%' }} /><col style={{ width: '9%' }} /><col style={{ width: '14%' }} /><col style={{ width: '14%' }} /><col style={{ width: '8%' }} /></colgroup>
                   <thead>
                     <tr>
                       <th className="th">품목</th>
@@ -235,9 +243,9 @@ export default async function MaterialOverview() {
                               {n.reasons.includes('MIN') && <Tag tone="quiet">재고선 아래</Tag>}
                             </span>
                           </td>
-                          <td className="td text-right">
+                          <td className="td whitespace-nowrap text-right">
                             {n.solution ? (
-                              can('/material/movement') ? <Link href="/material/movement" className="qd-text-action">원액 제조</Link> : null
+                              can('/production/solution') ? <Link href="/production/solution" className="qd-text-action">원액 제조</Link> : null
                             ) : f ? (
                               <NewOrder items={f.items} suppliers={f.suppliers} today={f.today} label="발주"
                                         presetItem={n.itemId} presetQty={Number(n.short.toFixed(6))} />
@@ -259,11 +267,12 @@ export default async function MaterialOverview() {
           <Panel title="입고 기다리는 발주" note="입고 예정일이 이른 것부터"
                  action={can('/material/orders') ? <Link href="/material/orders" className="text-xs font-semibold text-brand hover:underline">발주</Link> : undefined}>
             <div className="qd-table-scroll">
-              <table className="qd-table qd-table--hangul">
+              <table className="qd-table qd-table--hangul qd-table--grid">
+                <colgroup><col style={{ width: '28%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /><col style={{ width: '14%' }} /><col style={{ width: '14%' }} /><col style={{ width: '8%' }} /></colgroup>
                 <thead>
                   <tr>
-                    <th className="th">발주</th>
                     <th className="th">품목</th>
+                    <th className="th">발주</th>
                     <th className="th">공급자</th>
                     <th className="th text-right">받음 / 발주</th>
                     <th className="th">입고 예정</th>
@@ -275,20 +284,31 @@ export default async function MaterialOverview() {
                     const left = daysUntilKST(p.expected_at);
                     return (
                       <tr key={p.id}>
-                        <td className="td font-mono text-sm">{p.po_no}</td>
                         <td className="td">
                           <div className="text-sm">{p.item_name}</div>
                           <div className="font-mono text-xs text-faint">{p.item_code}</div>
                         </td>
+                        <td className="td font-mono text-sm">{p.po_no}</td>
                         <td className="td text-sm">{p.supplier_name}</td>
-                        <td className="td tnum text-right">{qty(p.received)} / {qty(p.qty)} {p.usage_uom}</td>
+                        {/* kg 으로 낸 발주는 kg 으로 견주고 들어온 장 수를 아래에 (사용자 2026-12-16) */}
+                        <td className="td tnum text-right">
+                          {p.order_uom ? (
+                            <>
+                              {qty(p.received_order ?? 0)} / {qty(p.order_qty ?? 0)} {p.order_uom}
+                              {Number(p.received) > 0 && <span className="block text-xs text-faint">{qty(p.received)} {p.usage_uom} 들어옴</span>}
+                            </>
+                          ) : <>{qty(p.received)} / {qty(p.qty)} {p.usage_uom}</>}
+                        </td>
                         <td className={`td tnum ${left != null && left < 0 ? 'text-warn' : ''}`}>
                           {p.expected_at ? `${md(p.expected_at)} · ${dLeft(left, '')}` : <span className="text-faint">예정일 없음</span>}
                         </td>
+                        {/* 입고 · 라벨 인쇄는 위아래로 - 좁은 끝 열 밖으로 밀려 표가 옆으로 굴러가지 않게 (사용자 2026-12-16) */}
                         <td className="td text-right">
                           {f && (
-                            <ReceiveForm items={f.receiveItems} suppliers={f.suppliers} orders={f.receiveOrders}
-                                         today={f.today} presetPo={p.id} label="입고" />
+                            <div className="flex flex-col items-end gap-1">
+                              <ReceiveForm items={f.receiveItems} suppliers={f.suppliers} orders={f.receiveOrders}
+                                           today={f.today} presetPo={p.id} label="입고" />
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -303,31 +323,32 @@ export default async function MaterialOverview() {
 
       {d.recent.length > 0 && (
         <Panel title="최근 입고" note="지난 7일"
-               action={can('/material') ? <Link href="/material" className="text-xs font-semibold text-brand hover:underline">자재 로트</Link> : undefined}>
+               action={can('/material') ? <Link href="/material" className="text-xs font-semibold text-brand hover:underline">입고 · 로트</Link> : undefined}>
           <div className="qd-table-scroll">
-            <table className="qd-table qd-table--hangul">
+            <table className="qd-table qd-table--hangul qd-table--grid">
+              <colgroup><col style={{ width: '28%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /><col style={{ width: '14%' }} /><col style={{ width: '22%' }} /></colgroup>
               <thead>
                 <tr>
-                  <th className="th">로트</th>
                   <th className="th">품목</th>
+                  <th className="th">로트</th>
+                  <th className="th">발주</th>
                   <th className="th text-right">수량</th>
                   <th className="th">입고일</th>
-                  <th className="th">발주</th>
                 </tr>
               </thead>
               <tbody>
                 {d.recent.map((r) => (
                   <tr key={r.id}>
-                    <td className="td font-mono text-sm">
-                      <Link href={`/material?q=${encodeURIComponent(r.lot_no)}`} className="hover:underline">{r.lot_no}</Link>
-                    </td>
                     <td className="td">
                       <div className="text-sm">{r.item_name}</div>
                       <div className="font-mono text-xs text-faint">{r.item_code}</div>
                     </td>
+                    <td className="td font-mono text-sm">
+                      <Link href={`/material?q=${encodeURIComponent(r.lot_no)}`} className="hover:underline">{r.lot_no}</Link>
+                    </td>
+                    <td className="td font-mono text-sm">{r.po_no ?? <span className="text-faint">-</span>}</td>
                     <td className="td tnum text-right">{qty(r.qty_received)} {r.usage_uom}</td>
                     <td className="td tnum">{md(r.received_on)}</td>
-                    <td className="td font-mono text-xs">{r.po_no ?? <span className="text-faint">-</span>}</td>
                   </tr>
                 ))}
               </tbody>

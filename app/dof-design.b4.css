@@ -1,0 +1,113 @@
+/* =============================================================================
+   DOF Design 시스템 · B4 «직각 모노» (사용자 2026-12-15)
+
+   시안: «DHR 화면 디자인 방향 시안» 캔버스의 B4. 사용자 말
+     «모던 심플» · «Island 를 써도 되는데 둥근 모서리 같은 건 쓰지 않았으면» · «B4 계열이 차라리 나은듯».
+
+   이 파일이 맨 뒤에 와서 세 가지만 덮는다. 짜임(간격 · 글자 사다리)은 그대로다.
+     1. 색   웜그레이 바탕 · 보라 포인트 → 무채색. 주 동작은 먹색(#171717), 색은 상태에만.
+     2. 모서리  모두 직각. 사람 얼굴 자리(--qd-radius-circle)만 둥글게 둔다.
+     3. 고른 표시  차림표는 면 대신 왼쪽 먹선, 글자 밑 짧은 선은 걷는다.
+
+   종이(.sheet · 인쇄)는 건드리지 않는다. 색은 @media screen 안에서만, 종이는 dof.palette.css 의
+   .sheet 값이 그대로 이긴다 (아래 선택자에 .sheet 를 넣지 않았다). 인쇄 모서리는 .print-scale 이 따로 정한다.
+
+   회사 표시 설정의 강조색(--qd-company-brand)은 이 판에서 읽지 않는다. 포인트가 먹색 하나라서다.
+   다시 회사 색을 쓰려면 아래 «포인트» 줄을 지우면 된다.
+
+   대비 (바탕 #FAFAFA 위)
+     보조 글자 #525252  7.6 · 옅은 글자 #6B6B6B  5.1 · 조작 윤곽 #8A8A8A  3.3 (흰 면 위 3.4)
+   ============================================================================= */
+@media screen {
+  html:root:not([data-theme='dark']),
+  html:root[data-theme] {
+    /* 면 */
+    --dhr-canvas:      #FAFAFA;
+    --dhr-canvas-deep: #F2F2F2;
+    --dhr-surface:     #FFFFFF;
+    --dhr-surface-sub: #F4F4F4;
+    --dhr-surface-low: #F2F2F2;
+    --dhr-line:        #EBEBEB;
+    --dhr-line-soft:   #EBEBEB;
+    --dhr-line-strong: #D4D4D4;
+    /* 글자 */
+    --dhr-ink:   #171717;
+    --dhr-body:  #262626;
+    --dhr-muted: #525252;
+    --dhr-faint: #6B6B6B;
+    --dhr-scrim: #171717;
+    /* 머리 띠 */
+    --dhr-indigo:       #F4F4F4;
+    --dhr-indigo-deep:  #EFEFEF;
+    --dhr-indigo-soft:  #FAFAFA;
+    --dhr-on-dark:      #171717;
+    --dhr-on-dark-mute: #525252;
+    /* 포인트 */
+    --dhr-brand:      #171717;
+    --dhr-brand-deep: #000000;
+    --dhr-brand-mid:  #525252;
+    --dhr-brand-soft: #F5F5F5;
+    --dhr-brand-tint: #F0F0F0;
+    --dhr-brand-line: #D4D4D4;
+    --dhr-brand-pale: #A3A3A3;
+    --qd-ctl-src: #8A8A8A;
+    /* 그림자는 떠 있는 층에만, 옅게 */
+    --sh-1: 0 1px 2px rgb(0 0 0 / .05);
+    --sh-2: 0 4px 12px rgb(0 0 0 / .08);
+    --sh-3: 0 12px 32px rgb(0 0 0 / .12);
+  }
+
+  /* 모서리. 부품 · 유틸리티(rounded-*) 가 모두 이 이름을 읽는다 */
+  html:root {
+    --qd-radius: 0px;
+    --qd-radius-sm: 0px;
+    --qd-radius-md: 0px;
+    --qd-radius-lg: 0px;
+    --qd-radius-xl: 0px;
+    --qd-radius-2xl: 0px;
+    --qd-radius-3xl: 0px;
+    --qd-radius-full: 0px;
+    --qd-radius-mark: 0px;
+    --qd-radius-card: 0px;
+    --qd-radius-control: 0px;
+    --qd-radius-control-src: 0px;
+    --qd-card-radius: 0px;
+  }
+
+  /* 회사를 보여 주는 어두운 얼굴(로그인 왼쪽 · 자리 비움 잠금)도 무채 먹색으로 */
+  html:root [data-face='dark'] {
+    --dhr-indigo:       #141414;
+    --dhr-indigo-deep:  #0A0A0A;
+    --dhr-indigo-soft:  #262626;
+    --dhr-on-dark-mute: #A3A3A3;
+  }
+
+  /* 값을 직접 적은 모서리 (레일 접기 단추 · 이름 풍선 · 스크롤 막대) */
+  .qd-rail-iconbtn, .qd-rail-tip { border-radius: 0; }
+  *::-webkit-scrollbar-thumb { border-radius: 0; }
+
+  /* 표 칸에 배지 둘 이상(상태 + 연구용 샘플)을 쌓을 때 폭을 넓은 쪽에 맞춘다 (사용자 12-16) */
+  .qd-tag-stack { display: inline-grid; gap: 4px; justify-items: stretch; }
+  .qd-tag-stack > .qd-tag { justify-content: center; }
+
+  /* 같은 화면에 쌓인 표들이 같은 열 격자를 쓸 때 (자재 개요 · 사용자 12-16 «너비 맘에 안들어»).
+     열 폭은 화면 코드의 colgroup(%) 이 정한다. 몫 규칙(width 1% · 한 줄 고정)을 풀고, 좁은 화면에서도 가로로 굴리지 않는다 */
+  /* 옆으로 굴리지 않는다 (사용자 12-16 «오른쪽으로 스크롤이 되면 안돼겟지?»). 좁으면 칸 안에서 말줄임 */
+  .qd-table.qd-table--grid { table-layout: fixed; min-width: 0; }
+  .qd-table.qd-table--grid > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+    width: auto; overflow: hidden; text-overflow: ellipsis;
+  }
+  /* 꺾이는 것은 첫 열(품목)뿐. 숫자 · 날짜 · 번호는 한 줄로 */
+  .qd-table.qd-table--grid > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
+    --qd-cell-wrap: normal; white-space: normal; overflow-wrap: anywhere;
+  }
+
+  /* 차림표에서 고른 항목: 면 대신 왼쪽 먹선 */
+  .qd-nav-item.is-active {
+    background: var(--qd-surface);
+    box-shadow: inset 2px 0 0 var(--qd-text);
+  }
+  .qd-nav-item.is-active .qd-nav-icon { color: var(--qd-text); }
+  .qd-nav-item.is-active .qd-nav-label { padding-bottom: 0; margin-bottom: 0; }
+  .qd-nav-item.is-active .qd-nav-label::after { content: none; }
+}

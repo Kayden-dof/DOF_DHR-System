@@ -1,4 +1,5 @@
 import { requireUser, blocksScreen } from '@/lib/session';
+import { canOpen } from '@/lib/access';
 import { fixAt } from '@/lib/unblock';
 import Denied from '@/components/denied';
 import { withActor } from '@/lib/db';
@@ -6,13 +7,13 @@ import { RECEIVE_ORDERS_SQL } from '@/lib/purchase-forms-db';
 import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
-import { fmtDate, fmtDateTime, num } from '@/lib/fmt';
+import { fmtDateTime } from '@/lib/fmt';
 import Link from 'next/link';
 import { MOVEMENT_TYPE_LABEL } from '@/lib/forms';
 import type { ItemOpt as ReceiveItemOpt, SupplierOpt, OrderOpt } from '../receive-form';
 import { Panel, Empty, Tag } from '@/components/ui';
 import {
-  MovementForm, SolutionLotForm, type LotOpt, type WoOpt, type SolutionItemOpt,
+  MovementForm, type LotOpt, type WoOpt,
 } from './movement-forms';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,7 @@ export const dynamic = 'force-dynamic';
  * 이름이 붙어야 한다. 전부 "DOF DHR" 이면 탭을 여러 개 열어도 어느 것이
  * 무엇인지 알 수 없어 여는 의미가 없다.
  */
-export const metadata = { title: '증감 · 원액' };
+export const metadata = { title: '증감' };
 
 interface MoveRow {
   id: string; type: string; qty: string; reason_code: string; reason_detail: string | null;
@@ -55,23 +56,6 @@ export default async function MovementPage() {
                or (ml.status = 'EXPIRED' and ml.qty_available > 0))
           and not ml.is_research   -- 연구용 시약 로트는 자재 › 재고 «연구용 로트» 에만 (0198)
         order by i.code, ml.lot_no`),
-    /* 원액 제조에서 고를 수 있는 품목. 유형이 원액인 것만 (T2 가 다른 품목의 제조일을 거부한다) */
-    solutions: await db.rows<SolutionItemOpt>(
-      `select id, code, name, usage_uom, shelf_life_months
-         from item where type = 'SOLUTION' and is_active order by code`),
-    /*
-     * 원액 로트와 그 PBS 제조기록서 (0145 · 사용자 2026-11-20 «원액 제조 때»). 적은 칸 수만 센다 -
-     * 빈 칸은 양식을 채워 봐야 알므로 로트 화면에서 본다.
-     */
-    solutionLots: await db.rows<{ id: string; lot_no: string; item_name: string; made_on: string;
-                                  qty_available: string; usage_uom: string; entries: number }>(
-      `select ml.id, ml.lot_no, i.name as item_name, ml.made_on::text as made_on,
-              ml.qty_available::text as qty_available, i.usage_uom,
-              (select count(*)::int from solution_br_entry e
-                where e.material_lot_id = ml.id and e.value <> '') as entries
-         from material_lot ml join item i on i.id = ml.item_id
-        where ml.made_on is not null
-        order by ml.made_on desc, ml.lot_no desc limit 30`),
     orders: await db.rows<WoOpt>(
       `select id, batch_no, wo_no from work_order
         where status in ('ISSUED','IN_PROCESS','CUT') order by issued_at desc`),
@@ -127,45 +111,25 @@ export default async function MovementPage() {
   return (
     <PageShell
       section="자재"
-      title="재고 증감 · 원액 제조"
+      title="재고 증감"
       lede="반납은 원 로트로 복귀시킵니다. 성적서 연결을 유지하기 위함입니다."
+      /*
+       * 원액 제조는 생산 › 원액으로 옮겼다 (메뉴 위치 감사 2026-12-18) - 기록서가 있는 제조 일이다.
+       * 원액 제조 · 원료 차감 줄은 재고가 움직인 기록이라 아래 «최근 기록» 에 그대로 남는다.
+       */
+      action={canOpen('/production/solution', user.seat, user.screens)
+        ? <Link href="/production/solution" className="btn-ghost">원액 제조</Link> : null}
       nav={<SubNav items={MATERIAL_NAV} />}
     >
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title="재고 증감" note="반납 · 폐기 · 조정">
-          <MovementForm lots={d.lots} orders={d.orders} fix={fixAt(user, '/material')}
-                        lotless={d.lotless} receive={d.receive} />
-        </Panel>
-        <Panel title="원액 제조" note="원료 차감 · 원액 로트">
-          <SolutionLotForm items={d.solutions} lots={d.lots} fix={fixAt(user, '/material')} />
-        </Panel>
-      </div>
-
-      <Panel title="원액 로트 · 제조기록서" info="로트마다 한 번 적습니다">
-        {d.solutionLots.length === 0 ? (
-          <Empty hint="위 원액 제조로 로트를 세우면 여기 나옵니다">원액 로트가 없습니다</Empty>
-        ) : (
-          <ul className="divide-y divide-line-soft">
-            {d.solutionLots.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5">
-                <span className="font-mono text-sm font-semibold text-ink">{l.lot_no}</span>
-                <span className="text-sm text-muted">{l.item_name}</span>
-                <span className="tnum text-xs text-faint">제조 {fmtDate(l.made_on)} · 남은 {num(l.qty_available)} {l.usage_uom}</span>
-                <span className="ml-auto flex items-center gap-3">
-                  <span className="text-xs text-muted">{l.entries > 0 ? `적은 칸 ${l.entries}` : '아직 적지 않음'}</span>
-                  <Link href={`/trace/material/${l.id}?correct=1#correct`} className="qd-text-action">투입량 정정</Link>
-                  <Link href={`/material/solution/${l.id}`} className="qd-text-action">제조기록서</Link>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+      <Panel title="재고 증감" note="반납 · 폐기 · 조정">
+        <MovementForm lots={d.lots} orders={d.orders} fix={fixAt(user, '/material')}
+                      lotless={d.lotless} receive={d.receive} />
       </Panel>
 
       <Panel title="최근 기록">
         {d.moves.length === 0 ? (
-          <Empty hint="위에서 반납 · 폐기 · 조정 · 원액 제조를 적거나 자재를 입고하면 여기 남습니다">
+          <Empty hint="반납 · 폐기 · 조정 · 원액 제조를 적거나 자재를 입고하면 여기 남습니다">
             기록이 없습니다
           </Empty>
         ) : (

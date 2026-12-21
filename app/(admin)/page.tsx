@@ -14,7 +14,7 @@ import { statRows, mono } from '@/components/stat-rows';
 import { Table, Th, Td, IdCell, TwoLine, ActionTh, RowLink } from '@/components/table';
 import AuditTable from '@/components/audit-table';
 import { withRefs } from '@/lib/audit-refs';
-import { type AuditEntry } from './settings/audit/entry';
+import { type AuditEntry } from './trace/audit/entry';
 
 export const dynamic = 'force-dynamic';
 
@@ -532,7 +532,7 @@ export default async function Dashboard() {
         <Panel
           title="최근 활동"
           action={admin
-            ? <Link href="/settings/audit" className="text-xs font-semibold text-brand hover:underline">감사추적</Link>
+            ? <Link href="/trace/audit" className="text-xs font-semibold text-brand hover:underline">감사추적</Link>
             : null}
         >
           {/* 감사추적 화면과 같은 표다 (components/audit-table.tsx) */}

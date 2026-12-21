@@ -276,16 +276,13 @@ export default function F705({ facts, req }: {
           <Bar>3 생산팀 검토 &amp; 지시사항</Bar>
           <tr style={{ height: '30.4mm' }}>
             <C span={GRID.length} top bb>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '4mm' }}>
-                <span>완료예정일: {sys(req?.complete_by)}</span>
-                <span style={{ fontSize: '8pt' }}>공정 순서 및 자재 소요량은 다음 장에 이어집니다.</span>
-              </div>
+              {/* 지시서는 이 한 장이다 (사용자 2026-12-16) */}
+              <div>완료예정일: {sys(req?.complete_by)}</div>
               {req?.instruction && (
                 <div style={{ whiteSpace: 'pre-line', color: BLUE, fontSize: '10pt' }}>{req.instruction}</div>
               )}
               {/*
-                * 지시의 사실 - 시스템이 발행한 값 그대로. 공정 순서와 자재 소요량은
-                * 다음 장에 이어진다. 양식에 없던 줄이라 작게 넣어 칸 높이 안에 둔다.
+                * 지시의 사실 - 시스템이 발행한 값 그대로. 양식에 없던 줄이라 작게 넣어 칸 높이 안에 둔다.
                 * 줄마다 열을 정해 둔다 - 차례대로 흘리면 예정 생산이 없는 지시에서
                 * 긴 줄이 좁은 열로 밀려 접히고 칸이 넘친다.
                 */}

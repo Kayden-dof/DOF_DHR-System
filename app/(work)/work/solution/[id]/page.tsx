@@ -5,7 +5,7 @@ import Denied from '@/components/denied';
 import { withActor } from '@/lib/db';
 import { solutionSheet } from '@/lib/br-sheet';
 import type { SheetLot } from '@/app/(work)/work/[id]/br-sheet';
-import SolutionSheetClient from '@/app/(admin)/material/solution/[id]/sheet-client';
+import SolutionSheetClient from '@/app/(admin)/production/solution/[id]/sheet-client';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
    작성하는쪽으로»)
 
    알칼리 처리 투입에서 20X PBS 재고가 없으면 그 자리에서 원액을 만들고 여기로 온다. 관리 화면의
-   원액 로트 화면(/material/solution/[id])과 같은 기록서를 같은 처리로 적는다. 닫으면 그 배치로 돌아간다.
+   원액 로트 화면(/production/solution/[id])과 같은 기록서를 같은 처리로 적는다. 닫으면 그 배치로 돌아간다.
 --------------------------------------------------------------------------- */
 export default async function WorkSolutionSheetPage({ params, searchParams }: {
   params: Promise<{ id: string }>;

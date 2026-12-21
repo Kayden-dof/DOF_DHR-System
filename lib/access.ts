@@ -62,31 +62,34 @@ export const ACCESS_ROWS: AccessRow[] = [
   { group: '현황 · 경영', label: '원가',        path: '/board/cost',           marks: '●●-X●' },
 
   { group: '생산', label: '개요',        path: '/production/overview',   marks: '●●-●●' },
+  /* 요청 대장 (0201 · 12-10 출하로 옮겼다가 12-17 생산으로 되돌림). 열린 그대로 칸만 둔다 */
+  { group: '생산', label: '요청',        path: '/production/requests',   marks: '●●-●●' },
   { group: '생산', label: '작업 지시',   path: '/production',            marks: '●●-●●' },
   { group: '생산', label: '일정',        path: '/production/plan',       marks: '●●-●●' },
-  { group: '생산', label: '제품',        path: '/production/setup',      marks: '●●-XX' },
+  /* 원액 제조 (메뉴 위치 감사 2026-12-18 · 자재 › 증감 · 원액에서 떼어 옴). 여는 사람은 전과 같다 */
+  { group: '생산', label: '원액',        path: '/production/solution',   marks: '●●-XX' },
 
   { group: '자재', label: '개요',        path: '/material/overview',     marks: '●●-XX' },
-  { group: '자재', label: '자재 로트',   path: '/material',              marks: '●●-●X' },
-  { group: '자재', label: '품목',        path: '/material/items',        marks: '●●-XX' },
-  { group: '자재', label: '발주',        path: '/material/orders',       marks: '●●-XX' },
-  { group: '자재', label: '재고',        path: '/material/stock',        marks: '●●-X●' },
   { group: '자재', label: '소요 · 부족', path: '/material/needs',        marks: '●●-XX' },
-  { group: '자재', label: '증감 · 원액', path: '/material/movement',     marks: '●●-XX' },
+  { group: '자재', label: '발주',        path: '/material/orders',       marks: '●●-XX' },
+  { group: '자재', label: '입고 · 로트', path: '/material',              marks: '●●-●X' },
+  { group: '자재', label: '재고',        path: '/material/stock',        marks: '●●-X●' },
+  { group: '자재', label: '증감',        path: '/material/movement',     marks: '●●-XX' },
+  { group: '자재', label: '품목',        path: '/material/items',        marks: '●●-XX' },
 
   { group: '설비', label: '설비',        path: '/equipment',             marks: '●●-●X' },
   { group: '설비', label: '배치도',      path: '/equipment/plan',        marks: '●●-●X' },
 
-  { group: '출하', label: '개요',        path: '/shipping',              marks: '●●-X-' },
-  { group: '출하', label: '수주',        path: '/shipping/orders',       marks: '●●-X●' },
-  /* 요청 대장 (0201 · 2026-12-10 생산에서 옮김). 전에는 표에 없어 권한 화면에서 닫을 수 없었다 - 열린 그대로 칸만 둔다 */
-  { group: '출하', label: '요청',        path: '/shipping/requests',     marks: '●●-●●' },
-  { group: '출하', label: '멸균 위탁',   path: '/shipping/steril',       marks: '●●-XX' },
-  { group: '출하', label: '출고',        path: '/shipping/ship',         marks: '●●-XX' },
-  { group: '출하', label: '공급내역',    path: '/shipping/supply',       marks: '●●-XX' },
+  { group: '수주 · 출하', label: '개요',        path: '/shipping',              marks: '●●-X-' },
+  { group: '수주 · 출하', label: '수주',        path: '/shipping/orders',       marks: '●●-X●' },
+  { group: '수주 · 출하', label: '멸균 위탁',   path: '/shipping/steril',       marks: '●●-XX' },
+  { group: '수주 · 출하', label: '출고',        path: '/shipping/ship',         marks: '●●-XX' },
+  { group: '수주 · 출하', label: '공급내역',    path: '/shipping/supply',       marks: '●●-XX' },
 
   { group: '조회', label: '계보 추적',   path: '/trace',                 marks: '●●-●●' },
   { group: '조회', label: '인쇄물 조회', path: '/trace/verify',          marks: '●●-●X' },
+  /* 설정 › 사람에서 옮겨 옴 (메뉴 위치 감사 2026-12-18) - 경영열람 레일에 설정이 없어 길이 없었다 */
+  { group: '조회', label: '감사추적',    path: '/trace/audit',           marks: '●●-●●' },
 
   { group: '설정', label: '개요',        path: '/settings',              marks: '●●-●X' },
   { group: '설정', label: '회사 표시',   path: '/settings/brand',        marks: '●X-XX' },
@@ -96,11 +99,12 @@ export const ACCESS_ROWS: AccessRow[] = [
   { group: '설정', label: '공급자',      path: '/settings/suppliers',    marks: '●●-●X' },
   { group: '설정', label: '제품 세우기', path: '/settings/product',      marks: '●●-●X' },
   { group: '설정', label: '제품표준서',  path: '/settings/dmr',          marks: '●●-●X' },
+  /* 공급자 화면 안에 있던 완제품 사용기간 (메뉴 위치 감사 2026-12-18). 여는 사람은 공급자와 같다 */
+  { group: '설정', label: '사용기간',    path: '/settings/shelf-life',   marks: '●●-●X' },
   { group: '설정', label: '문서 대조',   path: '/settings/docs',         marks: '●●-●X' },
   { group: '설정', label: '사용자',      path: '/settings/users',        marks: '●●-●X' },
   { group: '설정', label: '백업',        path: '/settings/backup',       marks: '●X-XX' },
   { group: '설정', label: '권한',        path: '/settings/access',       marks: '●●-XX' },
-  { group: '설정', label: '감사추적',    path: '/settings/audit',        marks: '●●-●●' },
 
   { group: '현장', label: '현장',        path: '/work',                  marks: '●●●--' },
 ];

@@ -12,7 +12,7 @@ import type { FormState } from '@/lib/forms';
 import { Msg } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
 import { saveWorkRequest } from './request-actions';
-import { linkWorkOrder } from '../../shipping/requests/actions';
+import { linkWorkOrder } from '../requests/actions';
 import { InfoLine } from '@/components/info-tip';
 
 export interface ReqValue {
@@ -50,7 +50,7 @@ export default function WorkRequestForm({ woId, woNo, value, productName }: {
         {value ? '작업요청 고치기' : '작업요청 옮겨 적기'}
       </button>
       {value?.request_id && (
-        <Link href={`/shipping/requests/${value.request_id}`} className="btn-quiet font-mono">{value.request_no}</Link>
+        <Link href={`/production/requests/${value.request_id}`} className="btn-quiet font-mono">{value.request_no}</Link>
       )}
       <Dialog open={open} onClose={() => setOpen(false)} wide
               title="작업요청 옮겨 적기"

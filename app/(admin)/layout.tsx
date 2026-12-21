@@ -159,7 +159,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
          * 어디까지 왔는지, 무엇이 남았는지를 경영이 묻는다. 칸은 여는 첫 탭으로 바로 간다.
          */
         { href: '/material', label: '자재' },
-        { href: '/shipping', label: '출하' },
+        { href: '/shipping', label: '수주 · 출하' },
         { href: '/trace', label: '조회' },
       ]
     : [
@@ -168,7 +168,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: '/production', label: '생산' },
         { href: '/material', label: '자재' },
         { href: '/equipment', label: '설비' },
-        { href: '/shipping', label: '출하' },
+        { href: '/shipping', label: '수주 · 출하' },
         { href: '/trace', label: '조회' },
         /*
          * 설정은 생산관리자에게도 연다 (사용자 지시 2026-09-01). 품목 · 공급자 ·

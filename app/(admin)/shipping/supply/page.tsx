@@ -29,7 +29,7 @@ export default async function SupplyPage({ searchParams }: { searchParams: Promi
 
   return (
     <PageShell
-      section="출하"
+      section="수주 · 출하"
       title="공급내역"
       lede="고른 달에 출고한 제품입니다. 요청 대장 인계 · 불량 · 멸균 위탁은 공급이 아니라 넣지 않습니다."
       nav={<SubNav items={SHIPPING_NAV} />}

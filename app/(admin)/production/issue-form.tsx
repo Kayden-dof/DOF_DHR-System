@@ -99,6 +99,10 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
    */
   /* 예정 생산 수량. 형명이 아니라 개수만 받는다 (§3 ① 형명은 재단에서 정해진다) */
   const [units, setUnits] = useState(fromPlan?.units ? String(fromPlan.units) : '');
+  /* 한 번에 낼 배치 수 (사용자 2026-12-16 · 서버 MAX_BATCHES 와 같은 1~10). 지시서 하나에 배치 하나는 그대로 */
+  const [count, setCount] = useState(1);
+  /* 시작일 (사용자 2026-12-16). 적으면 발행과 함께 배치 계획이 일정에 들어간다. 계획에서 열었으면 받지 않는다 */
+  const [startOn, setStartOn] = useState('');
   const plannedUnits = Number(units) || 0;
 
   /* 현행 판만 고른다 - 작성 중 · 시행 전 · 지난 개정은 DB 가 발행을 거부한다 (0061 · 0196) */
@@ -123,6 +127,13 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
    */
   const [purpose, setPurpose] = useState<'STD' | 'RND'>(fromRequest?.purpose ?? 'STD');
   const rnd = purpose === 'RND';
+  /* 작업 요청 (F705 첫 장 · 사용자 2026-12-16 «작업 지시서 발행할때 나한테 요청을 해») */
+  const [reqMode, setReqMode] = useState<'new' | 'pick' | 'none'>(
+    fromRequest || openRequests.length > 0 ? 'pick' : 'new');
+  const [reqPurpose, setReqPurpose] = useState('SALES');
+  useEffect(() => {
+    if (rnd && reqMode === 'none') setReqMode(openRequests.length > 0 ? 'pick' : 'new');
+  }, [rnd, reqMode, openRequests.length]);
   const [endOp, setEndOp] = useState<string | null>(null);
   const dmOps = dmSel?.ops ?? [];
   const endSel = endOp && dmOps.some((o) => o.id === endOp)
@@ -142,6 +153,8 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
   const lotSel = lot === null
     ? rawLots.find((l) => !expired(l))
     : rawLots.find((l) => l.id === lot);
+  // 여러 건이면 장입 합계가 로트 잔여를 넘을 때 미리 알린다 - 서버도 같은 판정으로 거부한다.
+  const over = count > 1 && !!lotSel && count * sheets > Number(lotSel.qty_available);
 
   // 발행자는 아무나 고를 수 없다. 지시서에는 생산과 품질 두 사람의 서명란이
   // 나가므로, 그 역할을 가진 사람이 먼저 나와야 한다. 다만 목록을 잘라 내지는
@@ -225,12 +238,14 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
       <div className="flex items-center gap-1.5">
         <h3 className="text-sm font-semibold text-ink">작업 지시 발행</h3>
         <InfoTip label="작업 지시 발행">
-          지시서번호와 배치번호는 채번 규칙이 만듭니다. 원재료 로트는 배치당 하나입니다.
+          지시서번호와 배치번호는 채번 규칙이 만듭니다. 지시서번호(WO-YYMMDD)는 발행한 날, 배치번호(BYYMMDD)는
+          그 배치가 시작하는 날(시작일, 계획에서 내면 계획 시작일, 비우면 오늘)입니다. 원재료 로트는 배치당 하나입니다.
         </InfoTip>
       </div>
       {fromRequest && (
         <>
           <input type="hidden" name="request_id" value={fromRequest.id} />
+          <input type="hidden" name="req_mode" value="pick" />
           <p className="qd-notice mt-2 block" data-tone="neutral" role="note">
             요청 <b className="font-mono">{fromRequest.request_no}</b>{fromRequest.who ? ` (${fromRequest.who})` : ''} 으로
             발행합니다. 발행하면 이 지시가 그 요청에 이어지고, 작업 지시서 첫 장에 그 요청이 나갑니다.
@@ -301,7 +316,26 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
                  value={sheets} onChange={(e) => setSheets(Number(e.target.value))}
                  className="input tnum" />
         </div>
-        <div className="sm:col-span-2 has-tip">
+        <div className="has-tip">
+          <label className="label" htmlFor={`${uid}-batch_count`}>한 번에 낼 배치 수</label>
+          <input id={`${uid}-batch_count`} name="batch_count" type="number" min={1} max={10} required
+                 value={fromPlan || rnd ? 1 : count}
+                 disabled={!!fromPlan || rnd}
+                 onChange={(e) => setCount(Math.min(10, Math.max(1, Math.trunc(Number(e.target.value)) || 1)))}
+                 className="input tnum" />
+          <InfoTip label="한 번에 낼 배치 수">
+            같은 판 · 원재료 로트 · 장입 수량 · 발행자로 지시서를 여러 건 냅니다. 지시서 하나에 배치 하나는 그대로입니다.
+            배치 계획에서 열었거나 연구용 샘플이면 1건씩 냅니다.
+          </InfoTip>
+          {count > 1 && !fromPlan && !rnd && (
+            <p className={over ? 'mt-1 text-xs tnum font-semibold text-warn' : 'mt-1 text-xs tnum text-muted'}>
+              지시서 {count}건 · 배치 {count}개 · 장입 합계 {count * sheets}{dmSel?.load_unit ?? ''}
+              {lotSel ? ` (로트 잔여 ${num(lotSel.qty_available)})` : ''}
+              {over ? ' · 잔여보다 많아 발행되지 않습니다' : ''}
+            </p>
+          )}
+        </div>
+        <div className="has-tip">
           {/*
             * 예정 생산 수량. 형명이 아니라 개수만 받는다.
             *
@@ -322,7 +356,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             value={units}
             onChange={(e) => setUnits(e.target.value)}
             placeholder="예: 204"
-            className="input w-44 tnum"
+            className="input tnum"
           />
           <InfoTip label="예정 생산 수량">
             포장재 소요량 계산에 씁니다. 비워 두면
@@ -331,6 +365,37 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             지시서에는 개수만 나가고, 형명별 수량은 그 기록에 남습니다.
           </InfoTip>
         </div>
+        {!fromPlan && (
+          <>
+            <div className="has-tip">
+              <label className="label" htmlFor={`${uid}-start_on`}>시작일</label>
+              <input id={`${uid}-start_on`} name="start_on" type="date"
+                     value={startOn} onChange={(e) => setStartOn(e.target.value)}
+                     className="input tnum" />
+              <InfoTip label="시작일">
+                배치번호의 날짜가 됩니다 (예: 12-16 발행 · 12-17 시작 → WO-261216-01 · B261217-01).
+                적으면 발행과 함께 이 지시에 이은 배치 계획이 생산 &gt; 일정에 들어가고, 착수 묶음에 일정표가 붙습니다.
+                비워 두면 계획 없이 발행하고 배치번호는 오늘 날짜입니다.
+              </InfoTip>
+            </div>
+            <div>
+              <label className="label" htmlFor={`${uid}-start_time`}>시작 시각</label>
+              <input id={`${uid}-start_time`} name="start_time" type="time" defaultValue="09:00"
+                     required={!!startOn} disabled={!startOn}
+                     className="input tnum" />
+            </div>
+            <div className="has-tip">
+              <label className="label" htmlFor={`${uid}-gap_days`}>배치 간격 (일)</label>
+              <input id={`${uid}-gap_days`} name="gap_days" type="number" min={0} max={60} defaultValue={7}
+                     required={!!startOn && count > 1 && !rnd}
+                     disabled={!startOn || count < 2 || rnd}
+                     className="input tnum" />
+              <InfoTip label="배치 간격 (일)">
+                여러 건을 낼 때 둘째 배치부터 앞 배치 시작일에서 며칠 뒤에 시작하는지입니다. 겹침은 생산 &gt; 일정에서 봅니다.
+              </InfoTip>
+            </div>
+          </>
+        )}
         <div className="lg:col-span-3">
           <p className="label">용도</p>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -346,24 +411,88 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             <p className="mt-1 text-xs text-muted">주문 줄에 이어진 배치 계획이라 연구용 샘플로 낼 수 없습니다.</p>
           )}
           {/*
-            * 연구용 샘플은 요청(F705)에 이어 낸다 (사용자 2026-12-03 «연구용 샘플배치도 작업지시서를 받을거니까 ... 연결되게»).
-            * 요청 대장에서 열었으면 위에서 이미 싣는다. 바로 낼 때는 여기서 고르고, 서버도 빈 요청을 거부한다.
+            * 작업 요청 (F705 첫 장 · 사용자 2026-12-16 «이거 왜 자꾸 비어.. 작업 지시서 발행할때 나한테 요청을 해»).
+            * 여기서 적거나, 열린 요청을 고르거나, 요청서 없이(정식만) 낸다. 요청 대장에서 열었으면 위에서 이미 싣는다.
+            * 연구용 샘플은 요청 없이 내지 못한다 - 서버도 빈 요청을 거부한다.
             */}
-          {rnd && !fromRequest && (
-            <div className="mt-2 max-w-md has-tip">
-              <label className="label" htmlFor={`${uid}-request_id`}>요청 (F705)</label>
-              <select id={`${uid}-request_id`} name="request_id" required defaultValue="" className="input">
-                <option value="">요청을 고르십시오</option>
-                {openRequests.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select>
-              <InfoTip label="요청 (F705)">
-                연구용 샘플은 요청(F705)에 이어 발행합니다. 작업 지시서 첫 장에 그 요청이 나갑니다.
-              </InfoTip>
-              {openRequests.length === 0 && (
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  열린 요청이 없습니다. <Link href="/shipping/requests" className="underline">요청 대장</Link>에 먼저 적으십시오.
-                </p>
+          {!fromRequest && (
+            <div className="mt-3 rounded-lg border border-line p-3">
+              <p className="label">작업 요청 (F705 첫 장)</p>
+              <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="req_mode" value="new" checked={reqMode === 'new'}
+                         onChange={() => setReqMode('new')} /> 여기서 적기
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="req_mode" value="pick" checked={reqMode === 'pick'}
+                         disabled={openRequests.length === 0}
+                         onChange={() => setReqMode('pick')} /> 열린 요청 고르기{openRequests.length === 0 ? ' (없음)' : ''}
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="req_mode" value="none" checked={reqMode === 'none'} disabled={rnd}
+                         onChange={() => setReqMode('none')} /> 요청서 없이
+                </label>
+              </div>
+              {reqMode === 'pick' && (
+                <div className="mt-2 max-w-md">
+                  <label className="label" htmlFor={`${uid}-request_id`}>요청 (F705)</label>
+                  <select id={`${uid}-request_id`} name="request_id" required defaultValue="" className="input">
+                    <option value="">요청을 고르십시오</option>
+                    {openRequests.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  </select>
+                </div>
               )}
+              {reqMode === 'new' && (
+                <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="label" htmlFor={`${uid}-request_dept`}>요청부서</label>
+                    <input id={`${uid}-request_dept`} name="request_dept" required placeholder="예: 영업팀" className="input" />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor={`${uid}-requester`}>담당자</label>
+                    <input id={`${uid}-requester`} name="requester" required className="input" />
+                  </div>
+                  <div>
+                    <p className="label">작업구분</p>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" name="urgent" value="1" /> 긴급 생산
+                    </label>
+                  </div>
+                  <div className="sm:col-span-3">
+                    <p className="label">작업목적</p>
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+                      {([['SALES', '영업/주문'], ['PLAN', '재고/생산 계획'], ['RND', '연구/개발'], ['OTHER', '기타']] as const).map(([v, l]) => (
+                        <label key={v} className="flex items-center gap-2">
+                          <input type="radio" name="req_purpose" value={v} checked={reqPurpose === v}
+                                 onChange={() => setReqPurpose(v)} /> {l}
+                        </label>
+                      ))}
+                      {reqPurpose === 'OTHER' && (
+                        <input name="req_purpose_note" aria-label="기타 작업목적" className="input max-w-xs" />
+                      )}
+                    </div>
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="label" htmlFor={`${uid}-req_notes`}>특이사항 및 요구사항</label>
+                    <textarea id={`${uid}-req_notes`} name="req_notes" rows={2} className="input" />
+                  </div>
+                  <p className="sm:col-span-3 text-xs text-muted">
+                    품목 줄은 이 배치의 제품 · 예정 생산 수량 · 완료예정일로 채워 요청 대장에 함께 남습니다.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+          {(reqMode !== 'none' || fromRequest) && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="label" htmlFor={`${uid}-complete_by`}>완료예정일</label>
+                <input id={`${uid}-complete_by`} type="date" name="complete_by" className="input" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor={`${uid}-instruction`}>생산팀 검토 &amp; 지시사항</label>
+                <input id={`${uid}-instruction`} name="instruction" className="input" />
+              </div>
             </div>
           )}
           {rnd && (

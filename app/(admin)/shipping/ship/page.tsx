@@ -209,7 +209,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
 
   return (
     <PageShell
-      section="출하"
+      section="수주 · 출하"
       title="출고"
       lede="발주 업체와 주문 줄을 고르고, 로트의 «출고» 를 눌러 수량과 출고일을 적습니다. 형명 검토가 다른 로트는 출고하지 않습니다."
       nav={<SubNav items={SHIPPING_NAV} />}
@@ -230,7 +230,8 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
             출고할 주문이 없습니다.
           </Empty>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          /* 판은 위 선만 긋고 안쪽 여백이 없다 - 단추가 선에 붙지 않게 띄운다 (사용자 12-15) */
+          <div className="flex flex-wrap gap-2 pt-4">
             {d.customers.map((c) => (
               <Link key={c.id} href={`/shipping/ship?c=${c.id}`}
                     className={c.id === cId ? 'btn-primary' : 'btn-ghost'}>
@@ -477,7 +478,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
                   <tr key={h.id}>
                     <td className="td tnum ">{fmtDate(h.handed_on)}</td>
                     <td className="td font-mono text-sm">
-                      <Link href={`/shipping/requests/${h.request_id}`} className="underline">{h.request_no}</Link>
+                      <Link href={`/production/requests/${h.request_id}`} className="underline">{h.request_no}</Link>
                     </td>
                     <td className="td text-sm">{h.request_dept ? `${h.request_dept} · ` : ''}{h.receiver}</td>
                     <td className="td font-mono font-semibold">{h.lot_no}</td>

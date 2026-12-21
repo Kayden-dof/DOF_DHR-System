@@ -267,7 +267,8 @@ export default async function ProductionOverview() {
                   <Td nowrap><Progress done={b.ops_done} total={b.ops_total} /></Td>
                   <Td right>{b.sheet_count}</Td>
                   <Td>
-                    <div className="flex flex-wrap gap-1">
+                    {/* 상태 · 연구용 배지를 세로로 쌓고 폭을 넓은 쪽에 맞춘다 (사용자 12-16 «네모칸 사이즈 맞춰줘») */}
+                    <div className="qd-tag-stack">
                       <Tag tone={b.status === 'IN_PROCESS' ? 'brand' : b.status === 'CUT' ? 'info' : 'quiet'}>
                         {WO_STATUS_LABEL[b.status] ?? b.status}
                       </Tag>

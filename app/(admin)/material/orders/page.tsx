@@ -9,7 +9,7 @@ import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
 import { fmtDate, num } from '@/lib/fmt';
 import { Panel, Empty, Tag } from '@/components/ui';
-import { NewOrder, CancelOrder, RestoreOrder, type OrderRow } from './order-forms';
+import { NewOrder, EditOrder, CancelOrder, RestoreOrder, type OrderRow } from './order-forms';
 import ReceiveForm from '../receive-form';
 
 export const dynamic = 'force-dynamic';
@@ -45,7 +45,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               po.status, i.code as item_code, i.name as item_name, i.usage_uom,
               s.name as supplier_name, s.status as supplier_status, u.full_name as ordered_by_name,
               (select count(*)::int from material_lot ml where ml.purchase_order_id = po.id) as lot_count,
-              po_received(po.id) as received
+              po_received(po.id) as received, po_received_order(po.id) as received_order
          from purchase_order po
          join item i on i.id = po.item_id
          join supplier s on s.id = po.supplier_id
@@ -174,12 +174,17 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                           </Link>
                         )}
                       </td>
+                      {/*
+                        * 발주 단위로 낸 발주는 발주서의 수량이 먼저다 (0170). 무게로 사는 자재(kg)의 장 수는
+                        * 발주 때 적은 환산의 어림이고, 마감도 kg 으로 한다 (0226 · 사용자 2026-12-16)
+                        */}
                       <td className="td tnum text-right">
-                        {num(o.qty)} {o.usage_uom}
-                        {/* 발주 단위로 낸 발주는 발주서의 수량도 함께 (0170) */}
-                        {o.order_uom && (
-                          <div className="text-xs text-faint">발주 {num(o.order_qty)} {o.order_uom}</div>
-                        )}
+                        {o.order_uom ? (
+                          <>
+                            {num(o.order_qty)} {o.order_uom}
+                            <div className="text-xs text-faint">어림 {num(o.qty)} {o.usage_uom}</div>
+                          </>
+                        ) : <>{num(o.qty)} {o.usage_uom}</>}
                       </td>
                       {/*
                         * 얼마나 들어왔는지를 줄에서 바로 보인다. 전에는 상태
@@ -187,7 +192,17 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                         * 같아 보였다.
                         */}
                       <td className="td tnum text-right">
-                        {Number(o.received) > 0 ? (
+                        {Number(o.received) > 0 && o.order_uom ? (
+                          <>
+                            {num(o.received_order)} {o.order_uom}
+                            {o.status === 'ORDERED' && Number(o.received_order) < Number(o.order_qty) && (
+                              <span className="ml-1 text-xs text-warn">
+                                남은 {num(Number(o.order_qty) - Number(o.received_order))} {o.order_uom}
+                              </span>
+                            )}
+                            <div className="text-xs text-faint">{num(o.received)} {o.usage_uom}</div>
+                          </>
+                        ) : Number(o.received) > 0 ? (
                           <>
                             {num(o.received)}
                             {Number(o.received) < Number(o.qty) && (
@@ -220,9 +235,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                             <ReceiveForm items={d.receiveItems} suppliers={d.suppliers}
                                          orders={d.receiveOrders} today={d.today ?? ''}
                                          presetPo={o.id} label="입고 등록" />
+                            <EditOrder o={o} />
                             <CancelOrder id={o.id} poNo={o.po_no} />
                           </span>
                         )}
+                        {/* 다 받은 발주도 단가 · 발주서 금액은 고친다 - 이은 로트 단가가 따라간다 (사용자 2026-12-18) */}
+                        {o.status === 'RECEIVED' && !viewer && <EditOrder o={o} />}
                         {/* 잘못 취소한 발주를 되살린다 (0189 · 사용자 2026-11-30) */}
                         {o.status === 'CANCELLED' && !viewer && <RestoreOrder id={o.id} poNo={o.po_no} />}
                       </td>
@@ -246,7 +264,7 @@ function PoAmount({ o }: { o: OrderRow }) {
   if (o.doc_amount == null) {
     return (
       <>
-        {o.unit_price ? num(o.unit_price) : ''}
+        <UnitPrice o={o} />
         {o.total_amount && <div className="text-xs text-faint">총액 {num(o.total_amount)}</div>}
       </>
     );
@@ -268,4 +286,23 @@ function PoAmount({ o }: { o: OrderRow }) {
       )}
     </>
   );
+}
+
+/*
+ * 단가에 단위를 붙인다 (사용자 2026-12-18 «단가가 1g 당 단가로 들어가는거 같은데»). 전에는 숫자만 있어 g 당인지
+ * kg 당인지 알 수 없었다. 발주 단위로 낸 발주는 그 단위 당 값을 먼저, 사용 단위 당 값을 아래에 둔다.
+ */
+function UnitPrice({ o }: { o: OrderRow }) {
+  if (!o.unit_price) return null;
+  const per = Number(o.unit_price);
+  if (o.order_uom && Number(o.order_qty) > 0) {
+    const perOrder = per * Number(o.qty) / Number(o.order_qty);
+    return (
+      <>
+        <div>{num(Math.round(perOrder * 100) / 100)} 원/{o.order_uom}</div>
+        <div className="text-xs text-faint">{num(Math.round(per * 10000) / 10000)} 원/{o.usage_uom}</div>
+      </>
+    );
+  }
+  return <div>{num(per)} 원/{o.usage_uom}</div>;
 }

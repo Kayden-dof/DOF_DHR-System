@@ -225,8 +225,8 @@ export default [
     const cases = [
       ['app/(admin)/material/actions.ts', "where id=$1 and status <> 'CANCELLED' returning id", '이미 취소한 발주입니다'],
       ['app/(admin)/production/actions.ts', "where id=$1 and status <> 'CANCELLED' returning id`, [id]);", '취소한 작업 지시는 종료하지 않습니다'],
-      ['app/(admin)/shipping/requests/actions.ts', 'and unlinked_at is null returning id', '이미 푼 이음입니다'],
-      ['app/(admin)/shipping/requests/actions.ts', 'and cancelled_at is null returning id', '이미 취소한 인계입니다'],
+      ['app/(admin)/production/requests/actions.ts', 'and unlinked_at is null returning id', '이미 푼 이음입니다'],
+      ['app/(admin)/production/requests/actions.ts', 'and cancelled_at is null returning id', '이미 취소한 인계입니다'],
     ];
     for (const [f, sql, msg] of cases) {
       const s = src(f);
