@@ -201,8 +201,10 @@ export function Field({
    빠르다 · 늦다를 말하지 않는다. 끝난 공정 수를 전체로 나눈 값일 뿐이고,
    숫자를 나란히 적어 막대가 무엇을 줄인 것인지 늘 보이게 한다.
 --------------------------------------------------------------------------- */
-export function Progress({ done, total, width = 'var(--qd-carnet-progress-width)' }: {
+export function Progress({ done, total, width = 'var(--qd-carnet-progress-width)', percent = false }: {
   done: number; total: number; width?: string;
+  /** 앞에 백분율을 크게 적는다 (경영 현황 · 사용자 2026-12-21 «배치별 % 현황»). 공정 수는 그 옆에 그대로 */
+  percent?: boolean;
 }) {
   if (total <= 0) return null;
   const pct = Math.max(0, Math.min(100, (done / total) * 100));
@@ -214,8 +216,11 @@ export function Progress({ done, total, width = 'var(--qd-carnet-progress-width)
             style={{ width }}>
         <span className="qd-progress-fill" style={{ width: `${pct}%` }} />
       </span>
+      {percent && (
+        <b className={`tnum text-sm ${done === total ? 'text-brand' : 'text-ink'}`}>{Math.round(pct)}%</b>
+      )}
       <span className="tnum text-xs text-muted">
-        <b className={done === total ? 'text-brand' : 'text-ink'}>{done}</b>/{total}
+        {percent ? <>{done}/{total} 공정</> : <><b className={done === total ? 'text-brand' : 'text-ink'}>{done}</b>/{total}</>}
       </span>
     </span>
   );

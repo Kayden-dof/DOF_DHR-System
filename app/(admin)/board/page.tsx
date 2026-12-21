@@ -6,7 +6,10 @@ import { fmtDate, num, chem } from '@/lib/fmt';
 import { md } from '@/lib/timeline';
 import { PageShell, StatStrip, type StatItem } from '@/components/shell';
 import { statRows as rows, mono } from '@/components/stat-rows';
-import { Panel, Empty, Tag } from '@/components/ui';
+import { Panel, Empty, Tag, Progress } from '@/components/ui';
+import { Table, Th, Td, IdCell, TwoLine, ActionTh, RowLink } from '@/components/table';
+import { openBatches } from '@/lib/production-db';
+import { WO_STATUS_LABEL } from '@/lib/forms';
 import { SubNav } from '../nav';
 import { boardNav } from '../sections';
 import { canOpen } from '@/lib/access';
@@ -197,6 +200,13 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
         where so_status(o.id) in ('OPEN', 'PARTIAL')
         order by o.ship_by nulls last, o.ordered_on, o.customer_po_no, l.seq, i.code`),
 
+    /*
+     * 공정 진행 중인 배치 (사용자 2026-12-21 «생산 배치별 % 현황 · 지금 공정 진행중인 배치에 대해서만»).
+     * 셈은 현황 · 생산 개요의 «진행 중인 배치» 와 같은 질의 (lib/production-db) - 끝난 공정 ÷ 전체 공정.
+     * 발행만 하고 아직 착수 전인 배치와 연구용 샘플(0197)은 아래에서 뺀다.
+     */
+    batches: await openBatches(db, 200),
+
     /* 거래처 계약 (0184). 셈은 lib/customer-contract 한 곳 (시험 47) */
     contracts: canOrders ? await db.rows<CustomerContract>(CONTRACTS_SQL) : [],
 
@@ -243,6 +253,11 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   }));
 
   const today = d.today ?? '';
+  /* 공정 진행 중 = 진행 중 · 재단 완료. 발행(착수 전)은 0% 라 «진행» 이 아니다. 배치번호 차례로 */
+  const running = d.batches
+    .filter((b) => (b.status === 'IN_PROCESS' || b.status === 'CUT') && b.purpose !== 'RND')
+    .sort((a, b) => a.batch_no.localeCompare(b.batch_no));
+  const canProd = canOpen('/production', user.seat, user.screens);
   const customers = groupByCustomer(d.customerMonths);
   const weekFrom = d.weekFrom ?? '';
   const thisMonth = today.slice(0, 7);
@@ -376,13 +391,54 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
     <PageShell
       section="경영"
       title="경영 현황"
-      lede="출고할 수주 · 거래처 계약과 오늘 · 이번 주 · 달별, 수입 · 지출 · 거래처별 순서로 놓았습니다."
+      lede="공정 진행 중인 배치 · 출고할 수주 · 거래처 계약과 오늘 · 이번 주 · 달별, 수입 · 지출 · 거래처별 순서로 놓았습니다."
       stats={<StatStrip items={stats} />}
       nav={<SubNav items={boardNav(hasRole(user, 'SYS_ADMIN', 'PROD_MGR', 'VIEWER'))} />}
     >
 
       {/* 오늘 ── 무엇이 나왔나 --------------------------------------------- */}
       {/* 숫자 띠가 #board-today 로 내린다 (UI/UX 검수 2026-11-11) */}
+      {/* 공정 진행 중인 배치 ── 배치마다 어디쯤인가 (사용자 2026-12-21). 없으면 판을 내지 않는다 */}
+      {running.length > 0 && (
+      <div id="board-batches" className="scroll-mt-6">
+      <Panel title="공정 진행 중인 배치" note={`${running.length}건 · 끝난 공정 ÷ 전체 공정`}
+             action={canProd ? (
+               <Link href="/production?status=OPEN" className="text-xs font-semibold text-brand hover:underline">작업 지시</Link>
+             ) : undefined}>
+        <Table grow={2}>
+          <thead>
+            <tr>
+              <Th>배치 · 지시서</Th>
+              <Th>제품</Th>
+              <Th>진행</Th>
+              <Th>최근 공정</Th>
+              <Th>상태</Th>
+              {canProd && <ActionTh />}
+            </tr>
+          </thead>
+          <tbody>
+            {running.map((b) => {
+              const cells = (
+                <>
+                  <IdCell id={b.batch_no} sub={b.wo_no} tone={b.status === 'IN_PROCESS' ? 'brand' : undefined} />
+                  <TwoLine top={b.item_name} bottom={b.item_code} />
+                  <Td nowrap><Progress done={b.ops_done} total={b.ops_total} width="8rem" percent /></Td>
+                  <Td nowrap className="text-muted">{b.last_op ?? '착수 전'}</Td>
+                  <Td>
+                    <Tag tone={b.status === 'IN_PROCESS' ? 'brand' : 'info'}>{WO_STATUS_LABEL[b.status] ?? b.status}</Tag>
+                  </Td>
+                </>
+              );
+              return canProd
+                ? <RowLink key={b.id} href={`/production/${b.id}`}>{cells}</RowLink>
+                : <tr key={b.id}>{cells}</tr>;
+            })}
+          </tbody>
+        </Table>
+      </Panel>
+      </div>
+      )}
+
       {/* 진행 중인 수주. 없으면 판을 내지 않는다 - 숫자 띠의 0 이 그 사실을 말한다 */}
       {d.orders.length > 0 && (
       <div id="board-orders" className="scroll-mt-6">
