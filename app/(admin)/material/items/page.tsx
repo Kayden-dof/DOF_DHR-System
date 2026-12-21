@@ -68,12 +68,12 @@ export default async function MaterialItemsPage({ searchParams }: { searchParams
 
       <div className="card flex flex-wrap items-center gap-2 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <a href={link()} className={`chip ${!type ? 'bg-brand text-white' : 'bg-canvas text-muted'}`}>
+          <a href={link()} className={`chip ${!type ? 'bg-brand text-on-accent' : 'bg-canvas text-muted'}`}>
             전체 {total}
           </a>
           {ITEM_TYPES.filter((x) => x.code !== 'FIN').map((x) => (
             <a key={x.code} href={link(x.code)}
-               className={`chip ${type === x.code ? 'bg-brand text-white' : 'bg-canvas text-muted'}`}>
+               className={`chip ${type === x.code ? 'bg-brand text-on-accent' : 'bg-canvas text-muted'}`}>
               {x.label} {byType.get(x.code) ?? 0}
             </a>
           ))}

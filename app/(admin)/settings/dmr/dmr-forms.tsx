@@ -1630,12 +1630,12 @@ export function NewProduct({
         <div className="flex flex-wrap gap-1.5">
           {finished.length > 0 && (
             <button type="button" onClick={() => setUseExisting(true)}
-                    className={`chip ${useExisting ? 'bg-brand text-white' : 'bg-surface text-muted'}`}>
+                    className={`chip ${useExisting ? 'bg-brand text-on-accent' : 'bg-surface text-muted'}`}>
               이미 있는 형명에서
             </button>
           )}
           <button type="button" onClick={() => setUseExisting(false)}
-                  className={`chip ${!useExisting ? 'bg-brand text-white' : 'bg-surface text-muted'}`}>
+                  className={`chip ${!useExisting ? 'bg-brand text-on-accent' : 'bg-surface text-muted'}`}>
             새 형명 만들기
           </button>
         </div>

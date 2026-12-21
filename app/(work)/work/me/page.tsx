@@ -13,12 +13,12 @@ export const metadata = { title: '내 설정' };
 export default async function WorkMePage() {
   const user = await requireUser();
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-[880px] space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-ink">내 설정</h1>
         <p className="mt-1.5 text-sm text-muted">{user.full_name} 님 계정에만 적용됩니다.</p>
       </div>
-      <MySettings user={user} />
+      <MySettings user={user} pad />
     </div>
   );
 }

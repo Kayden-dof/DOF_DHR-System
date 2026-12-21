@@ -32,7 +32,7 @@ export default function AssignCell({ userId, path, state, roleOpen }: {
             aria-pressed={state === want}
             className={`h-7 rounded-md px-2 text-xs font-semibold transition-colors
               ${state === want
-                ? want === 'open' ? 'bg-brand text-white'
+                ? want === 'open' ? 'bg-brand text-on-accent'
                   : want === 'closed' ? 'bg-danger text-white'
                   : 'bg-surface-sub text-ink ring-1 ring-line'
                 : 'text-muted hover:bg-surface-sub'}`}>

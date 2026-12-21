@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { THEME_PREFS, type ThemeArea, type ThemePref } from '@/lib/theme';
 import { saveTheme } from '@/app/ui-pref-actions';
@@ -19,6 +19,8 @@ export default function ThemeToggle({ area, pref, big = false, compact = false }
   const [err, setErr] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const router = useRouter();
+  /* 다른 자리(레일 · 내 설정)에서 바꾸면 새로 받은 값으로 맞춘다 - 두 단추가 서로 다른 값을 말하지 않게 */
+  useEffect(() => { setCur(pref); }, [pref]);
 
   const pick = (v: ThemePref) => {
     if (v === cur) return;

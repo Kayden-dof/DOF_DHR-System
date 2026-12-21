@@ -84,7 +84,7 @@ export default function WorkRequestForm({ woId, woNo, value, productName }: {
             <div className="flex flex-wrap items-center gap-1.5">
               {PURPOSES.map((p) => (
                 <button key={p.code} type="button" onClick={() => setPurpose(purpose === p.code ? '' : p.code)}
-                        className={`chip ${purpose === p.code ? 'bg-brand text-white' : 'bg-surface text-muted'}`}>
+                        className={`chip ${purpose === p.code ? 'bg-brand text-on-accent' : 'bg-surface text-muted'}`}>
                   {purpose === p.code ? '■' : '□'} {p.label}
                 </button>
               ))}
@@ -99,11 +99,11 @@ export default function WorkRequestForm({ woId, woNo, value, productName }: {
             <span className="label">작업구분</span>
             <div className="flex gap-1.5">
               <button type="button" onClick={() => setUrgent(false)}
-                      className={`chip ${!urgent ? 'bg-brand text-white' : 'bg-surface text-muted'}`}>
+                      className={`chip ${!urgent ? 'bg-brand text-on-accent' : 'bg-surface text-muted'}`}>
                 {!urgent ? '■' : '□'} 일반 생산
               </button>
               <button type="button" onClick={() => setUrgent(true)}
-                      className={`chip ${urgent ? 'bg-brand text-white' : 'bg-surface text-muted'}`}>
+                      className={`chip ${urgent ? 'bg-brand text-on-accent' : 'bg-surface text-muted'}`}>
                 {urgent ? '■' : '□'} 긴급 생산
               </button>
             </div>

@@ -435,7 +435,7 @@ export function EquipCard({ e, ops, warnDays, writable = true }: {
                       const on = linked.has(o.id);
                       return (
                         <button key={o.id} type="submit" name="toggle" value={`${o.id}:${on ? '0' : '1'}`}
-                                className={`chip ${on ? 'bg-brand text-white' : 'bg-canvas text-muted hover:text-ink'} transition-colors`}>
+                                className={`chip ${on ? 'bg-brand text-on-accent' : 'bg-canvas text-muted hover:text-ink'} transition-colors`}>
                           {chem(o.name)}
                         </button>
                       );
@@ -445,7 +445,7 @@ export function EquipCard({ e, ops, warnDays, writable = true }: {
                   /* 읽기 전용이면 같은 모양을 글자로만 놓는다. 걸린 곳은 보이되 눌리지 않는다 */
                   <div className="flex flex-wrap gap-1.5 border-t border-line-soft px-3 py-2.5">
                     {g.ops.map((o) => (
-                      <span key={o.id} className={`chip ${linked.has(o.id) ? 'bg-brand text-white' : 'bg-canvas text-muted'}`}>
+                      <span key={o.id} className={`chip ${linked.has(o.id) ? 'bg-brand text-on-accent' : 'bg-canvas text-muted'}`}>
                         {chem(o.name)}
                       </span>
                     ))}

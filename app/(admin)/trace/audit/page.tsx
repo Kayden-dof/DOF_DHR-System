@@ -262,7 +262,7 @@ function Filters({
       <Link
         href={base(undefined)}
         className={`chip ${!current
-          ? 'bg-brand text-white'
+          ? 'bg-brand text-on-accent'
           : 'bg-surface-sub text-muted ring-1 ring-line hover:text-ink'}`}
       >
         {all}
@@ -272,7 +272,7 @@ function Filters({
           key={o.code}
           href={base(o.code)}
           className={`chip ${current === o.code
-            ? 'bg-brand text-white'
+            ? 'bg-brand text-on-accent'
             : 'bg-surface-sub text-muted ring-1 ring-line hover:text-ink'}`}
         >
           {o.label}

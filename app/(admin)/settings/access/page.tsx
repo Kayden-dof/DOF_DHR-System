@@ -253,13 +253,13 @@ export default async function AccessPage({ searchParams }: {
               ) : (
                 <Link key={p.id}
                       href={on ? '/settings/access' : `/settings/access?u=${p.id}`}
-                      className={`chip ${on ? 'bg-brand text-white' : 'bg-surface-sub text-ink'}`}>
+                      className={`chip ${on ? 'bg-brand text-on-accent' : 'bg-surface-sub text-ink'}`}>
                   {p.full_name}
-                  <span className={`ml-1.5 font-mono text-xs ${on ? 'text-white/70' : 'text-faint'}`}>
+                  <span className={`ml-1.5 font-mono text-xs ${on ? 'text-on-accent/70' : 'text-faint'}`}>
                     {p.login_code}
                   </span>
                   {p.touched > 0 && (
-                    <span className={`ml-1.5 text-xs ${on ? 'text-white/70' : 'text-warn'}`}>
+                    <span className={`ml-1.5 text-xs ${on ? 'text-on-accent/70' : 'text-warn'}`}>
                       {p.touched}칸
                     </span>
                   )}

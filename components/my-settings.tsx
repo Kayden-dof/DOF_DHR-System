@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { SessionUser } from '@/lib/session';
 import { isAdmin, isWorker, ROLE_LABEL } from '@/lib/roles';
 import { withActor } from '@/lib/db';
-import { Panel, Field } from '@/components/ui';
+import { Panel } from '@/components/ui';
 import { IdleLockForm, LockMinutesForm } from './my-settings-forms';
 import { InstallApp } from './install-app';
 import ThemeToggle from './theme-toggle';
@@ -20,7 +20,21 @@ import { themePref } from '@/lib/theme';
      현장 화면 시간   작업자 역할이 있으면
      끄기 (0153)      관리자로 앉은 세션에만. 작업자 · 열람자 · 품질책임자는 늘 잠긴다
 --------------------------------------------------------------------------- */
-export async function MySettings({ user }: { user: SessionUser }) {
+/** 설정 줄 - 왼쪽 이름, 오른쪽 값 · 조작 (사용자 2026-12-21 «화면 디자인 좀» · Apple 설정 목록 꼴) */
+function Row({ name, children }: { name: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="dhr-set-row">
+      <div className="dhr-set-name">{name}</div>
+      <div className="dhr-set-ctl">{children}</div>
+    </div>
+  );
+}
+
+export async function MySettings({ user, pad = false }: {
+  user: SessionUser;
+  /** 현장 화면(/work/me) - 장갑 낀 손이라 테마 단추를 크게 */
+  pad?: boolean;
+}) {
   const row = await withActor(user.id, (db) =>
     db.one<{ off: boolean; desk: number | null; pad: number | null;
              theme: string | null; theme_pad: string | null }>(
@@ -39,27 +53,27 @@ export async function MySettings({ user }: { user: SessionUser }) {
     ? user.roles.map((r) => ROLE_LABEL[r]).join(' · ')
     : '역할 없음';
 
+  /*
+   * 판마다 같은 줄 꼴이다 (사용자 2026-12-21). 전에는 판마다 짜임이 달라 - 계정은 세 칸, 잠금은
+   * 좌우 두 칸, 테마는 크기가 다른 단추 둘 - 칸 폭 · 높이가 줄마다 어긋났다. 이제 이름은 왼쪽,
+   * 값과 조작은 오른쪽 같은 폭 칸에 선다. 본문은 880px 까지만 - 넓은 화면에서 이름과 칸이 멀어지지 않게.
+   */
   return (
-    <div className="space-y-6">
-      <Panel
-        title="계정"
-        action={<Link href="/password" className="btn-ghost">비밀번호 바꾸기</Link>}
-      >
-        <div className="grid gap-x-6 gap-y-3 px-4 py-3 sm:grid-cols-3">
-          <Field label="이름">{user.full_name}</Field>
-          <Field label="사번">{user.login_code}</Field>
-          <Field label="역할">{roleLine}</Field>
-        </div>
+    <div className="dhr-set max-w-[880px] space-y-6">
+      <Panel title="계정">
+        <Row name="이름">{user.full_name}</Row>
+        <Row name="사번"><span className="font-mono">{user.login_code}</span></Row>
+        <Row name="역할">{roleLine}</Row>
+        <Row name="비밀번호">
+          <Link href="/password" className="btn-ghost">비밀번호 바꾸기</Link>
+        </Row>
       </Panel>
 
       {(desk || worker) && (
         <Panel title="자동 잠금"
                info="자리를 비우면 화면을 덮습니다. 비밀번호를 누르면 하던 자리로 돌아갑니다.">
-          {/* 두 시간은 좌우로 놓는다 (사용자 2026-11-27 «좌우 배치»). 좁은 화면에서는 위아래 */}
-          <div className="grid items-start sm:grid-cols-2">
-            {desk && <LockMinutesForm place="desk" value={row?.desk ?? null} unused={off} />}
-            {worker && <LockMinutesForm place="pad" value={row?.pad ?? null} />}
-          </div>
+          {desk && <LockMinutesForm place="desk" value={row?.desk ?? null} unused={off} />}
+          {worker && <LockMinutesForm place="pad" value={row?.pad ?? null} />}
           {admin && <IdleLockForm off={row?.off === true} worker={worker} />}
         </Panel>
       )}
@@ -68,27 +82,23 @@ export async function MySettings({ user }: { user: SessionUser }) {
       {(desk || worker) && (
         <Panel title="화면 테마"
                info="시스템을 고르면 컴퓨터 · 패드의 밝기 설정을 따릅니다. 인쇄 화면은 늘 밝은 종이색입니다.">
-          <div className="grid items-start gap-4 px-4 py-4 sm:grid-cols-2">
-            {desk && (
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-ink">관리 화면</p>
-                <ThemeToggle area="desk" pref={themePref(row?.theme, 'desk')} compact />
-              </div>
-            )}
-            {worker && (
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-ink">현장 화면</p>
-                <ThemeToggle area="pad" pref={themePref(row?.theme_pad, 'pad')} compact big />
-              </div>
-            )}
-          </div>
+          {desk && (
+            <Row name="관리 화면">
+              <ThemeToggle area="desk" pref={themePref(row?.theme, 'desk')} compact big={pad} />
+            </Row>
+          )}
+          {worker && (
+            <Row name="현장 화면">
+              <ThemeToggle area="pad" pref={themePref(row?.theme_pad, 'pad')} compact big={pad} />
+            </Row>
+          )}
         </Panel>
       )}
 
       {/* 기기에 걸리는 것이라 계정과 상관없지만, 패드를 처음 맞출 때 찾는 자리가 여기다 */}
       <Panel title="앱으로 설치"
              info="홈 화면이나 시작 메뉴의 아이콘으로 바로 열고, 주소창 없이 화면을 넓게 씁니다">
-        <InstallApp />
+        <Row name="이 기기"><InstallApp bare /></Row>
       </Panel>
     </div>
   );
