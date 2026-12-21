@@ -230,7 +230,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       <td className="td tnum text-muted">{fmtDate(o.expected_at)}</td>
                       <td className="td">
                         <Tag tone={st.tone}>{st.label}</Tag>
-                        {o.lot_count > 0 && <span className="ml-1.5"><Tag tone="quiet">로트 {o.lot_count}</Tag></span>}
+                        {/* 로트 조각은 상태 아래로 - 옆에 두면 끝 열(입고 등록 · 고치기 · 취소)이 표 밖으로 밀려 안 보였다 (사용자 12-21) */}
+                        {o.lot_count > 0 && <div className="mt-1"><Tag tone="quiet">로트 {o.lot_count}</Tag></div>}
                       </td>
                       {/*
                         * 발주 줄에서 바로 입고로 간다 (사용자 결정 2026-09-08).
@@ -241,7 +242,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                         */}
                       <td className="td text-right">
                         {o.status === 'ORDERED' && !viewer && (
-                          <span className="inline-flex gap-1.5">
+                          /* 폭이 모자라면 줄을 바꾼다 - 한 줄로 고정하면 표가 넘쳐 단추 열이 가려진다 (사용자 12-21) */
+                          <span className="inline-flex flex-wrap justify-end gap-x-1.5">
                             <ReceiveForm items={d.receiveItems} suppliers={d.suppliers}
                                          orders={d.receiveOrders} today={d.today ?? ''}
                                          presetPo={o.id} label="입고 등록" />
@@ -291,7 +293,7 @@ function PoAmount({ o }: { o: OrderRow }) {
       {gap < 0 && <div className="text-xs text-warn">기안보다 {num(-gap)} 큼</div>}
       {o.doc_no && (
         <div className="font-mono text-xs text-faint" title={o.doc_note ?? undefined}>
-          {o.doc_no}{o.doc_on ? ` · ${fmtDate(o.doc_on)}` : ''}
+          {o.doc_no}{o.doc_on && <div>{fmtDate(o.doc_on)}</div>}
         </div>
       )}
     </>
