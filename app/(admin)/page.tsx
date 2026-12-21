@@ -3,7 +3,7 @@ import { requireUser, hasRole, blocksScreen } from '@/lib/session';
 import Denied from '@/components/denied';
 import { withUser } from '@/lib/db';
 import { openBatches, pendingDays } from '@/lib/production-db';
-import { getBrand } from '@/lib/brand';
+import { getBrand, EXPIRY_WARN_SQL } from '@/lib/brand';
 import { fmtDate, num, chem } from '@/lib/fmt';
 import {
   NUMBERING_TARGETS, M1_CRITICAL_TARGETS, WO_STATUS_LABEL, PL_STATUS_LABEL,
@@ -72,7 +72,7 @@ export default async function Dashboard() {
         (select count(*)::int from v_reorder_alert)                         as reorder,
         (select count(*)::int from material_lot
           where status = 'AVAILABLE' and expiry_date is not null
-            and expiry_date < (timezone('Asia/Seoul', now()))::date + 30)   as expiring,
+            and expiry_date < (timezone('Asia/Seoul', now()))::date + ${EXPIRY_WARN_SQL})   as expiring,
         (select count(*)::int from material_lot where status = 'EXPIRED')   as expired,
         /* 검교정 대상이 아닌 설비는 세지 않는다 (0126 · 설비 화면 숫자와 같은 셈) */
         (select count(*)::int from v_equipment_status s
@@ -80,7 +80,7 @@ export default async function Dashboard() {
             and not exists (select 1 from equipment e
                              where e.id = s.id and e.check_cycle = 'NONE')
             and (valid_until is null
-                 or valid_until < (timezone('Asia/Seoul', now()))::date + 30)) as eq_due,
+                 or valid_until < (timezone('Asia/Seoul', now()))::date + ${EXPIRY_WARN_SQL})) as eq_due,
         (select count(*)::int from v_equipment_status s
           where is_active
             and not exists (select 1 from equipment e
@@ -124,7 +124,7 @@ export default async function Dashboard() {
               (ml.expiry_date - (timezone('Asia/Seoul', now()))::date) as days_left
          from material_lot ml join item i on i.id = ml.item_id
         where ml.status = 'AVAILABLE' and ml.expiry_date is not null
-          and ml.expiry_date < (timezone('Asia/Seoul', now()))::date + 30
+          and ml.expiry_date < (timezone('Asia/Seoul', now()))::date + ${EXPIRY_WARN_SQL}
         order by ml.expiry_date limit 6`),
     /*
      * 마감하지 않은 일차. "미마감 일차" 숫자를 눌러 갈 곳이 없었다. 숫자만
@@ -191,7 +191,7 @@ export default async function Dashboard() {
              from material_lot ml join item i on i.id = ml.item_id
             where ml.status = 'EXPIRED'
                or (ml.status = 'AVAILABLE' and ml.expiry_date is not null
-                   and ml.expiry_date < (timezone('Asia/Seoul', now()))::date + 30)
+                   and ml.expiry_date < (timezone('Asia/Seoul', now()))::date + ${EXPIRY_WARN_SQL})
             order by ml.expiry_date nulls last limit 9) x)                 as expiring,
 
         (select coalesce(json_agg(x), '[]'::json) from (
@@ -206,7 +206,7 @@ export default async function Dashboard() {
               and not exists (select 1 from equipment e
                                where e.id = s.id and e.check_cycle = 'NONE')
               and (valid_until is null
-                   or valid_until < (timezone('Asia/Seoul', now()))::date + 30)
+                   or valid_until < (timezone('Asia/Seoul', now()))::date + ${EXPIRY_WARN_SQL})
             order by valid_until nulls first limit 9) x)                   as eq_due,
 
         (select coalesce(json_agg(x), '[]'::json) from (

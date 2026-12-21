@@ -1,6 +1,12 @@
 import { cache } from 'react';
 import { withActor } from './db';
 
+/**
+ * «임박» 잣대 - 설정 › 회사의 유효기한 알림 일수(org_brand.expiry_warn_days). SQL 안에서 날짜에 더해 쓴다.
+ * 화면마다 30 을 박아 두면 설정을 바꿔도 일부만 따라간다 (전수 감사 C-05). 비어 있으면 30 (getBrand 와 같게)
+ */
+export const EXPIRY_WARN_SQL = 'coalesce((select expiry_warn_days from org_brand limit 1), 30)';
+
 /* ---------------------------------------------------------------------------
    회사 표시 (M5-2 · §2.0)
 
@@ -74,7 +80,21 @@ const FALLBACK: Brand = {
   recordRetentionYears: 5,
 };
 
+/*
+ * 화면마다 이 설정을 트랜잭션으로 읽었다 - 운영 트랜잭션의 약 60% (전수 감사 C-12). 설정은 거의 바뀌지 않으니
+ * 서버 인스턴스마다 60초 기억한다. 설정 › 회사에서 저장하면 그 인스턴스는 forgetBrand 로 바로 잊고,
+ * 다른 인스턴스는 늦어도 60초 뒤에 새 값을 읽는다. 읽지 못한 때(FALLBACK)는 기억하지 않는다.
+ */
+const BRAND_TTL_MS = 60_000;
+let remembered: { at: number; brand: Brand } | null = null;
+
+/** 회사 설정을 저장한 뒤 부른다 - 이 인스턴스가 기억한 값을 버린다 */
+export function forgetBrand() {
+  remembered = null;
+}
+
 export const getBrand = cache(async (): Promise<Brand> => {
+  if (remembered && Date.now() - remembered.at < BRAND_TTL_MS) return remembered.brand;
   try {
     const row = await withActor(null, (db) =>
       db.one<{
@@ -97,7 +117,7 @@ export const getBrand = cache(async (): Promise<Brand> => {
            from org_brand limit 1`),
     );
     if (!row) return FALLBACK;
-    return {
+    const brand: Brand = {
       companyName: row.company_name,
       brandColor: row.brand_color,
       hasLogo: row.has_logo,
@@ -115,6 +135,8 @@ export const getBrand = cache(async (): Promise<Brand> => {
       expiryWarnDays: row.expiry_warn_days ?? 30,
       recordRetentionYears: row.record_retention_years ?? 5,
     };
+    remembered = { at: Date.now(), brand };
+    return brand;
   } catch {
     /* 설정 표가 아직 없어도 화면이 서 버리면 안 된다 */
     return FALLBACK;

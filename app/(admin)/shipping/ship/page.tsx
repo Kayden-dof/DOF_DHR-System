@@ -17,6 +17,7 @@ import {
   ShipList, RelinkShipment, SkipSterilReport, CancelSterilSkip,
   type PlOpt, type ShipLine, type ShipLot, type RelinkOpt, DeleteShipment,
 } from '../shipping-forms';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -184,7 +185,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
            left join app_user u on u.id = h.registered_by
           where h.cancelled_at is null
           order by h.handed_on desc, h.registered_at desc limit 100`),
-      today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
+      today: todayKST(),
       /*
        * 방금 기록한 출고 (?done=). 기본 수량대로 나가면 그 주문 줄이 닫히거나 로트가 바닥나 출고 폼이
        * 사라지므로, 결과를 폼 대신 화면 머리에 둔다 (수주 검토 M3 · 2026-11-26).

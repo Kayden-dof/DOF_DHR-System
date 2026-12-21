@@ -147,4 +147,38 @@ export default [
   },
 },
 
+{
+  id: 'HN-06', expect: '확인',
+  name: '부적합 답에 공정 중 부적합(장) · 출고 답에 샘플 인계를 붙인다 - 경영 현황과 같은 셈 (전수 감사 D-05)',
+  async run(t) {
+    const m = await master(t);
+    const today = await t.val(`select (timezone('Asia/Seoul', now()))::date::text`);
+    const rawLot = await newMaterialLot(t, m, m.raw, { thickness_band: '0510', qty: 50 });
+    const wo = await newWorkOrder(t, m, { rawLot, sheets: 20 });
+    await t.setActor(m.admin);
+    await t.rows(
+      `insert into wip_nonconformity (work_order_id, operation_id, sheets, outcome, reason_code, registered_by)
+       values ($1, $2, 3, 'SCRAP', '외관 불량', $3)`, [wo.id, m.ops['PI-DX2401-01'], m.admin]);
+
+    /* 기대값은 경영 현황 뷰에서 - 같은 DB 에 앞 시험의 기록이 있을 수 있다 */
+    const w = (await t.rows(
+      `select sheet_scrap, sheet_rework from v_board_period where period = 'day' and bucket = $1::date`, [today]))[0];
+    t.ok(Number(w.sheet_scrap) >= 3, `오늘 재단 전 폐기 장수 (${w.sheet_scrap})`);
+    const a = await answerFromDb(t, '오늘 불량 몇 개야', today, () => true);
+    t.ok(a?.includes(`공정 중 부적합은 폐기 ${Number(w.sheet_scrap).toLocaleString('ko-KR')}장 · 재작업 ${Number(w.sheet_rework).toLocaleString('ko-KR')}장`),
+         `공정 중 부적합 줄 (${a})`);
+    t.ok(a?.includes('발행일 기준'), '장 수의 기준일을 밝힌다');
+
+    /* 샘플 인계 - 인계일 기준, 취소한 것은 뺀다 (v_board_money 와 같은 규칙) */
+    const handed = Number(await t.val(
+      `select coalesce(sum(qty), 0) from request_handover where cancelled_at is null and handed_on = $1::date`, [today]));
+    const b = await answerFromDb(t, '오늘 출고 몇 개야', today, () => true);
+    t.ok(handed ? b?.includes(`샘플 인계 ${handed.toLocaleString('ko-KR')}개`) : !b?.includes('샘플 인계'),
+         `샘플 인계는 있을 때만 (${handed} · ${b})`);
+    const src83 = src('lib/help/facts.ts');
+    t.ok(src83.includes('from request_handover') && src83.includes('cancelled_at is null'), '인계는 취소를 뺀 장부에서 센다');
+    await t.setActor(null);
+  },
+},
+
 ];

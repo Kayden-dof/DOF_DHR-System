@@ -9,6 +9,7 @@ import { SHIPPING_NAV } from '../../sections';
 import { Panel, Empty } from '@/components/ui';
 import { SterilForm, SterilRow, type PlOpt, type SbRow } from '../shipping-forms';
 import { num } from '@/lib/fmt';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,7 +60,7 @@ export default async function SterilPage() {
          from steril_batch sb
         order by sb.shipped_at desc nulls first, sb.batch_no desc
         limit 100`),
-    today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
+    today: todayKST(),
     /*
      * 박스 수량은 제품표준서가 정한다 (0069). 그런데 **어느 제품표준서인가**
      * 를 전역으로 골랐다 (6차 감사 N4) - 제품이 둘이면 한쪽 값이 다른 쪽

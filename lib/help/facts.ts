@@ -155,6 +155,8 @@ async function batchText(db: Reader, r: Range): Promise<string> {
 interface PeriodSum {
   lots: number; produced: number; sampled: number; shipped: number;
   rework: number; concession: number; scrap: number;
+  /* 재단 전 공정 중 부적합 - 장 단위, 배치 발행일 기준 (경영 현황과 같은 뷰 · 전수 감사 D-05) */
+  sheet_scrap: number; sheet_rework: number;
 }
 
 async function periodSum(db: Reader, r: Range): Promise<PeriodSum> {
@@ -162,7 +164,8 @@ async function periodSum(db: Reader, r: Range): Promise<PeriodSum> {
     `select coalesce(sum(lots), 0)::int as lots, coalesce(sum(produced), 0)::int as produced,
             coalesce(sum(sampled), 0)::int as sampled, coalesce(sum(shipped), 0)::int as shipped,
             coalesce(sum(rework), 0)::int as rework, coalesce(sum(concession), 0)::int as concession,
-            coalesce(sum(scrap), 0)::int as scrap
+            coalesce(sum(scrap), 0)::int as scrap,
+            coalesce(sum(sheet_scrap), 0)::int as sheet_scrap, coalesce(sum(sheet_rework), 0)::int as sheet_rework
        from v_board_period
       where period = 'day' and bucket between $1::date and $2::date`, [r.from, r.to]);
   return s;
@@ -177,6 +180,14 @@ async function shipMoney(db: Reader, r: Range): Promise<{ won: number; unpriced:
        left join sales_order_line l on l.id = sh.sales_order_line_id
       where sh.shipped_at between $1::date and $2::date`, [r.from, r.to]);
   return { won: n0(s?.won), unpriced: n0(s?.unpriced) };
+}
+
+/* 요청 대장으로 넘긴 샘플 - 출고가 아니다. 인계일 기준 · 취소한 것은 뺀다 (v_board_money 0213 과 같은 규칙 · D-05) */
+async function handedQty(db: Reader, r: Range): Promise<number> {
+  const [s] = await db.rows<{ qty: number }>(
+    `select coalesce(sum(qty), 0)::int as qty from request_handover
+      where cancelled_at is null and handed_on between $1::date and $2::date`, [r.from, r.to]);
+  return n0(s?.qty);
 }
 
 const BOARD = '[경영 › 경영 현황](/board)';
@@ -205,19 +216,24 @@ export async function answerFromDb(
         : `${r.label} 생산은 없습니다. 제조일 기준이며 연구용은 뺐습니다. ${BOARD}`);
     }
     if (k === 'ship' && sum) {
-      if (!sum.shipped) out.push(`${r.label} 출고는 없습니다. ${BOARD}`);
+      const handed = await handedQty(db, r);
+      const hand = handed ? ` 샘플 인계 ${num(handed)}개는 출고가 아니라 이 수에 넣지 않았습니다.` : '';
+      if (!sum.shipped) out.push(`${r.label} 출고는 없습니다.${hand} ${BOARD}`);
       else {
         const m = await shipMoney(db, r);
         const money = m.won ? ` · ${num(m.won)}원` : '';
         const unpriced = m.unpriced ? ` 단가가 없는 ${num(m.unpriced)}개는 금액에 들지 않았습니다.` : '';
-        out.push(`${r.label} 출고는 ${num(sum.shipped)}개${money}입니다. 출고일 기준이며 금액은 주문 줄 단가(무상분 뺌)로 셉니다.${unpriced} ${BOARD}`);
+        out.push(`${r.label} 출고는 ${num(sum.shipped)}개${money}입니다. 출고일 기준이며 금액은 주문 줄 단가(무상분 뺌)로 셉니다.${unpriced}${hand} ${BOARD}`);
       }
     }
     if (k === 'nc' && sum) {
       const any = sum.scrap || sum.concession || sum.rework;
+      const wip = sum.sheet_scrap || sum.sheet_rework
+        ? ` 공정 중 부적합은 폐기 ${num(sum.sheet_scrap)}장 · 재작업 ${num(sum.sheet_rework)}장입니다(배치 발행일 기준).`
+        : '';
       out.push(any
-        ? `${r.label} 부적합은 불량 ${num(sum.scrap)}개 · 특채 ${num(sum.concession)}개 · 재작업 ${num(sum.rework)}개입니다. 제조일 기준입니다. ${BOARD}`
-        : `${r.label} 부적합(불량 · 특채 · 재작업)은 없습니다. 제조일 기준입니다. ${BOARD}`);
+        ? `${r.label} 부적합은 불량 ${num(sum.scrap)}개 · 특채 ${num(sum.concession)}개 · 재작업 ${num(sum.rework)}개입니다. 제조일 기준입니다.${wip} ${BOARD}`
+        : `${r.label} 제품 부적합(불량 · 특채 · 재작업)은 없습니다. 제조일 기준입니다.${wip} ${BOARD}`);
     }
   }
   /* 같은 화면 링크는 한 번만 - 마지막 것만 남긴다 */

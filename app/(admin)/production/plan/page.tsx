@@ -18,6 +18,7 @@ import { PRODUCTION_NAV } from '../../sections';
 import { PlanForm, DeletePlan, CalendarForm, type DmOption, type WoOption } from './plan-forms';
 import { OrderPlan, type OrderPlanLine, type Occupied } from './order-plan';
 import { num } from '@/lib/fmt';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: '일정' };
@@ -129,7 +130,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       `select wo.id, wo.device_master_id as dm, wo.wo_no || ' · ' || wo.batch_no as label
          from work_order wo where wo.status not in ('DONE', 'CANCELLED')
         order by wo.issued_at desc limit 100`);
-    const today = (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`)) ?? '';
+    const today = (todayKST()) ?? '';
     /*
      * 주문에서 계획의 읽기는 savepoint 안에서 한다. 여기서 던져도 트랜잭션을 되살려 배치 계획 · 달력은 그리고,
      * 판 자리에는 읽지 못했다는 안내만 낸다 (0167). 오류는 삼키지 않고 로그에 남긴다.

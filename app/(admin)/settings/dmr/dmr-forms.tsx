@@ -37,7 +37,7 @@ export interface Tier {
   id: string; min_sheets: number; max_sheets: number | null; qty: string; qty_max: string | null;
 }
 /** "292~293" · "292" */
-export const tierQty = (t: Pick<Tier, 'qty' | 'qty_max'>) =>
+const tierQty = (t: Pick<Tier, 'qty' | 'qty_max'>) =>
   t.qty_max != null && Number(t.qty_max) > Number(t.qty)
     ? `${num(t.qty)}~${num(t.qty_max)}` : `${num(t.qty)}`;
 export interface ItemOption { id: string; code: string; name: string; usage_uom: string; type: string }

@@ -3,12 +3,12 @@ import { requireUser, canWrite, blocksScreen } from '@/lib/session';
 import Denied from '@/components/denied';
 import { withUser } from '@/lib/db';
 import { RECEIVE_ORDERS_SQL, RECEIVE_ITEMS_SQL } from '@/lib/purchase-forms-db';
-import { getBrand } from '@/lib/brand';
+import { getBrand, EXPIRY_WARN_SQL } from '@/lib/brand';
 import { PageShell, FilterBar } from '@/components/shell';
 import { SubNav } from '../nav';
 import { MATERIAL_NAV } from '../sections';
 import { fmtDate, num } from '@/lib/fmt';
-import { daysUntilKST } from '@/lib/kst';
+import { daysUntilKST, todayKST } from '@/lib/kst';
 import { MATERIAL_STATUS_LABEL } from '@/lib/forms';
 import { Panel, Empty, Truncated, Tag } from '@/components/ui';
 import { Table, Th, Td, IdCell, TwoLine } from '@/components/table';
@@ -66,7 +66,7 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
   const q = (sp.q || '').trim() || null;
   /*
    * due=expiry 는 현황의 «기한 임박 자재» 가 센 것만 본다 (UI/UX 검수 2026-11-11):
-   * 기한 경과로 넘어간 것 + 사용 가능인데 30일 안에 기한이 닿는 것. 현황과 같은
+   * 기한 경과로 넘어간 것 + 사용 가능인데 알림 일수(설정 › 회사, 기본 30일) 안에 기한이 닿는 것. 현황과 같은
    * 잣대여야 숫자와 목록이 맞는다. 기한이 이른 것부터 놓는다.
    */
   const due = sp.due === 'expiry' ? 'expiry' : null;
@@ -102,7 +102,7 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
           and ($3::text is null
                or ml.status = 'EXPIRED'
                or (ml.status = 'AVAILABLE' and ml.expiry_date is not null
-                   and ml.expiry_date < (timezone('Asia/Seoul', now()))::date + 30))
+                   and ml.expiry_date < (timezone('Asia/Seoul', now()))::date + ${EXPIRY_WARN_SQL}))
         order by case when $3::text is not null then ml.expiry_date end nulls last,
                  ml.received_at desc, ml.lot_no desc
         limit 200`, [status, q, due]),
@@ -121,7 +121,7 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
      * ORDERED 로 남으므로 (0102), 나눠 들어오는 발주가 목록에 계속 있다.
      */
     orders: await db.rows<OrderOpt>(RECEIVE_ORDERS_SQL),
-    today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
+    today: todayKST(),
     counts: await db.rows<{ status: string; n: number }>(
       `select status::text as status, count(*)::int as n from material_lot group by status`),
   }));
@@ -279,13 +279,13 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
                         <Link href={`/print/label/${l.id}`} className="qd-text-action">라벨 인쇄</Link>
                         {!l.made_on && <AmendLotForm lot={{
                         id: l.id, lot_no: l.lot_no, item_name: l.item_name,
-                        coa_no: l.coa_no ?? '', coa_date: l.coa_date as unknown as string | null,
+                        coa_no: l.coa_no ?? '', coa_date: l.coa_date,
                         supplier_lot_no: l.supplier_lot_no ?? '',
-                        expiry_date: l.expiry_date as unknown as string | null,
+                        expiry_date: l.expiry_date,
                         location: l.location ?? null,
                         unit_price: l.unit_price,
                         thickness_band: l.thickness_band,
-                        qc_passed_on: l.qc_passed_on as unknown as string | null,
+                        qc_passed_on: l.qc_passed_on,
                       }} />}
                         {!l.used && <DeleteLotForm lot={{ id: l.id, lot_no: l.lot_no, item_name: l.item_name }} />}
                       </RowMenu>

@@ -11,6 +11,7 @@ import { SubNav } from '../../nav';
 import { settingsNav } from '../../sections';
 import { SetupSteps, type SetupStep } from '../setup-steps';
 import { NewProduct } from '../dmr/dmr-forms';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -154,8 +155,7 @@ export default async function ProductSetupPage() {
         where i.type = 'FIN' and i.is_active
           and not exists (select 1 from device_master dm where dm.item_id = i.id)
         order by i.code limit 200`),
-    today: (await db.val<string>(
-      `select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`)) ?? '',
+    today: (todayKST()) ?? '',
   }));
   /*
    * 제품 등록을 이 화면 머리에도 둔다 (UI/UX 검수 2026-11-11 «제품 등록이 생산 쪽에만»).

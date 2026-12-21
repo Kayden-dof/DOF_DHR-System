@@ -7,6 +7,7 @@
 import type { Db } from './db';
 import type { ItemOpt, SupplierOpt } from '@/app/(admin)/material/orders/order-forms';
 import type { ItemOpt as ReceiveItemOpt, OrderOpt } from '@/app/(admin)/material/receive-form';
+import { todayKST } from './kst.ts';
 
 export interface PurchaseForms {
   items: ItemOpt[]; suppliers: SupplierOpt[]; receiveItems: ReceiveItemOpt[]; receiveOrders: OrderOpt[]; today: string;
@@ -60,6 +61,6 @@ export async function loadPurchaseForms(db: Db): Promise<PurchaseForms> {
      */
     receiveItems: await db.rows<ReceiveItemOpt>(RECEIVE_ITEMS_SQL),
     receiveOrders: await db.rows<OrderOpt>(RECEIVE_ORDERS_SQL),
-    today: (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`)) ?? '',
+    today: (todayKST()) ?? '',
   };
 }

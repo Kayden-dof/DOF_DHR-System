@@ -14,6 +14,7 @@ import { Dialog, useDialog } from '@/components/dialog';
 import { saveWorkRequest } from './request-actions';
 import { linkWorkOrder } from '../requests/actions';
 import { InfoLine } from '@/components/info-tip';
+import { REQUEST_PURPOSES } from '@/lib/request-ledger';
 
 export interface ReqValue {
   request_dept: string | null; requester: string | null;
@@ -24,12 +25,8 @@ export interface ReqValue {
   request_id?: string | null; request_no?: string | null;
 }
 
-const PURPOSES = [
-  { code: 'SALES', label: '영업/주문' },
-  { code: 'PLAN', label: '재고/생산 계획' },
-  { code: 'RND', label: '연구/개발' },
-  { code: 'OTHER', label: '기타' },
-];
+/* F705 작업목적은 lib/request-ledger 한 곳에 (전수 감사 C-15) */
+const PURPOSES = REQUEST_PURPOSES;
 
 export default function WorkRequestForm({ woId, woNo, value, productName }: {
   woId: string; woNo: string; value: ReqValue | null;

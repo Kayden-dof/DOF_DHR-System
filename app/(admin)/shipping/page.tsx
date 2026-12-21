@@ -7,7 +7,7 @@ import { canOpen } from '@/lib/access';
 import { withUser } from '@/lib/db';
 import { num } from '@/lib/fmt';
 import { md as mdDay } from '@/lib/timeline';
-import { daysUntilKST } from '@/lib/kst';
+import { daysUntilKST, todayKST } from '@/lib/kst';
 import { PageShell, StatStrip, type StatItem } from '@/components/shell';
 import { statRows, mono } from '@/components/stat-rows';
 import { Panel, Empty, Tag } from '@/components/ui';
@@ -63,7 +63,7 @@ export default async function ShippingOverview() {
   const canOrders = canOpen('/shipping/orders', user.seat, user.screens);
 
   const d = await withUser(user, async (db) => ({
-    today: (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`)) ?? '',
+    today: (todayKST()) ?? '',
     lines: await db.rows<OpenLine>(
       `select l.id::text as line_id, o.id::text as order_id, c.id::text as customer_id, c.name as customer_name,
               o.customer_po_no, i.code as item_code, i.name as item_name,

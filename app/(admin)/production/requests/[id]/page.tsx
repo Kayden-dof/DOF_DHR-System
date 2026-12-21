@@ -11,6 +11,7 @@ import {
   type RequestValue, type WoOpt, type LotOpt,
 } from '../request-forms';
 import { REQUEST_PURPOSE_LABEL as PURPOSE_LABEL } from '@/lib/request-ledger';
+import { todayKST } from '@/lib/kst';
 
 /* ---------------------------------------------------------------------------
    요청 한 건 (0201). F705 1 · 2번 칸, 이어진 배치(3번 칸은 그 배치 화면), 인계, 닫기.
@@ -103,7 +104,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         `select i.code, sum(h.qty)::int as qty
            from request_handover h join product_lot pl on pl.id = h.product_lot_id join item i on i.id = pl.item_id
           where h.request_id = $1 and h.cancelled_at is null group by i.code`, [id]),
-      today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`),
+      today: todayKST(),
     };
   });
   if (!d) notFound();

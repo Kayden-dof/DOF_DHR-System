@@ -10,7 +10,11 @@
  *   RS-01    지우기 · 취소 넷에 사람이 적는 사유 (F-09)
  *   SV-01    출고 · 주문 바꾸기는 쓰기 전에 형명 일괄 검토를 지나야 한다 (F-14)
  *   SA-01    서버 동작은 오류를 dbMessage 로 한글 문장으로 돌린다 (F-14)
- *   (F-10 은 60_auto_written_issue WA-05)
+ *   UC-01    서버 파일은 'use client' 파일에서 함수 · 상수를 가져다 쓰지 않는다 - 리포 전체 (C-04)
+ *   EW-01    «임박» 잣대는 설정의 알림 일수 하나로 (C-05)
+ *   DP-01    «걸린 시간 칸» 판정 - 화면(br-sheet durationCell)과 DB(br_cell_unit)가 같은 칸을 고른다 (C-08)
+ *   BT-01    클라이언트는 lib/br-form 에서 타입만, 칸 글 도우미는 lib/br-text 에서 (C-13)
+ *   (F-10 은 60_auto_written_issue WA-05 · D-05 는 83_help_numbers HN-06 · SQL 조각 끝 줄 주석은 77 SHIP-SQL-02)
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -316,6 +320,162 @@ export default [
     }
     t.ok(seen > 100, `서버 동작 ${seen}개를 보았다`);
     t.eq(bad, [], 'dbMessage 없는 동작');
+  },
+},
+
+{
+  id: 'UC-01', expect: '확인',
+  name: "서버 파일은 'use client' 파일에서 함수 · 상수를 가져다 쓰지 않는다 - 컴포넌트와 타입만 (C-04 · 운영 React 441 · 빌드 실패 «PURPOSES.map»)",
+  async run(t) {
+    const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+    const all = [];
+    for (const top of ['app', 'lib', 'components']) {
+      (function walk(d) {
+        for (const n of readdirSync(d)) {
+          const p = path.join(d, n);
+          if (statSync(p).isDirectory()) walk(p);
+          else if (/\.(ts|tsx)$/.test(n)) all.push(p);
+        }
+      })(path.join(ROOT, top));
+    }
+    const text = new Map(all.map((f) => [f, readFileSync(f, 'utf8')]));
+    const isClient = (f) => /^\s*['"]use client['"]/m.test(text.get(f).replace(/^\s*(\/\/[^\n]*|\/\*[\s\S]*?\*\/)\s*/g, ''));
+    const client = new Set(all.filter(isClient));
+    /* 서버에서만 도는 것이 확실한 파일: 화면 · 틀 · API · 서버 동작 · DB 를 읽는 파일 */
+    const isServer = (f) => !client.has(f) && (
+      /^(page|layout|route|not-found|error)\.tsx?$/.test(path.basename(f))
+      || /^\s*['"]use server['"]/m.test(text.get(f))
+      || /from ['"](@\/lib\/db|\.\.?\/db|server-only)['"]/.test(text.get(f)));
+    const resolve = (from, spec) => {
+      const base = spec.startsWith('@/') ? path.join(ROOT, spec.slice(2))
+        : spec.startsWith('.') ? path.resolve(path.dirname(from), spec) : null;
+      if (!base) return null;
+      for (const ext of ['', '.ts', '.tsx', path.sep + 'index.ts', path.sep + 'index.tsx']) {
+        if (text.has(base + ext)) return base + ext;
+      }
+      return null;
+    };
+    let checked = 0;
+    const bad = [];
+    for (const f of all.filter(isServer)) {
+      const s = text.get(f);
+      for (const m of s.matchAll(/import\s+(type\s+)?(?:(\w+)\s*,?\s*)?(?:\{([^}]*)\})?\s*from\s*['"]([^'"]+)['"]/g)) {
+        if (m[1]) continue;                              // import type { ... }
+        const target = resolve(f, m[4]);
+        if (!target || !client.has(target)) continue;
+        checked += 1;
+        const names = [m[2], ...(m[3] ?? '').split(',')]
+          .map((x) => (x ?? '').trim()).filter((x) => x && !x.startsWith('type '))
+          .map((x) => x.split(/\s+as\s+/)[0]);
+        /* 컴포넌트(대문자로 시작 · 소문자가 섞임)만 된다. 소문자 함수 · 대문자 상수(PURPOSES)는 서버에서 부르면 깨진다 */
+        for (const n of names) {
+          if (!/^[A-Z](?=.*[a-z])/.test(n)) bad.push(`${path.relative(ROOT, f)} ← ${n} (${path.relative(ROOT, target)})`);
+        }
+      }
+    }
+    t.ok(client.size > 50 && checked > 30, `살핀 'use client' 파일 ${client.size} · 서버에서 가져다 쓰는 곳 ${checked}`);
+    t.eq(bad, [], "서버가 'use client' 파일에서 가져다 쓰는 함수 · 상수 - 공용 lib 로 옮길 것");
+  },
+},
+
+{
+  id: 'EW-01', expect: '확인',
+  name: '«임박» 잣대는 설정 › 회사의 알림 일수 하나로 - SQL 에 30 을 박지 않는다 (C-05)',
+  async run(t) {
+    t.ok(src('lib/brand.ts').includes("export const EXPIRY_WARN_SQL = 'coalesce((select expiry_warn_days from org_brand limit 1), 30)'"),
+         '설정을 읽는 SQL 조각 하나');
+    const ROOT = fileURLToPath(new URL('../../app/', import.meta.url));
+    const bad = [];
+    (function walk(d) {
+      for (const n of readdirSync(d)) {
+        const p = path.join(d, n);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.(ts|tsx)$/.test(n) && /(expiry_date|valid_until)\s*<\s*\(timezone\('Asia\/Seoul', now\(\)\)\)::date \+ \d+/.test(readFileSync(p, 'utf8'))) bad.push(n);
+      }
+    })(ROOT);
+    t.eq(bad, [], '기한 · 유효기간 비교에 박힌 일수');
+    /* 설정을 바꾸면 SQL 조각이 그 값을 쓴다 */
+    const before = await t.val(`select expiry_warn_days from org_brand limit 1`);
+    await t.setActor((await master(t)).admin);
+    try {
+      await t.rows(`update org_brand set expiry_warn_days = 45`);
+      t.eq(Number(await t.val(`select coalesce((select expiry_warn_days from org_brand limit 1), 30)`)), 45, '설정값을 읽는다');
+    } finally {
+      await t.rows(`update org_brand set expiry_warn_days = $1`, [before]);
+      await t.setActor(null);
+    }
+  },
+},
+
+{
+  id: 'DP-01', expect: '확인',
+  name: '«걸린 시간 칸» 판정 - 화면(br-sheet durationCell)과 DB(br_cell_unit)가 같은 칸을 고른다 (C-08 · 0181)',
+  async run(t) {
+    const { fillForm } = await import('../../lib/br-form.ts');
+    /* 화면 잣대는 원본에서 읽는다 - 'use client' 파일이라 가져올 수 없다 */
+    const sheet = src('app/(work)/work/[id]/br-sheet.tsx');
+    const re = new RegExp(/const durationCell = \(c: FormCell\) => c\.k === 'number' && \/(.+?)\/\.test/.exec(sheet)[1]);
+    const W = 100;
+    const table = (ncol, rows) => ({ x: 0, y: 0, w: ncol * W, cols: Array(ncol).fill(W), rows: rows.map((cells) => ({ h: 20, cells })) });
+    const row = (a, b, c, d = undefined) => [{ c: 0, t: a }, { c: 1, t: b }, { c: 2, t: c }, d ? { c: 3, t: d } : { c: 3 }, { c: 4 }, { c: 5 }];
+    /* 운영 양식에 있는 모양 - 기준 칸에서 빌린 분 · 시간 · min, 칸에 찍힌 min · h, 시간이 아닌 단위 */
+    const form = { page: { w: 842, h: 595 }, pages: [{ texts: [], tables: [table(6, [
+      [{ c: 0, t: '세부공정' }, { c: 1, t: '관리항목' }, { c: 2, t: '허용범위' }, { c: 3, t: '결과' }, { c: 4, t: '작업(검사)자' }, { c: 5, t: '일자' }],
+      row('H2O2 처리', '처리 시간', '30 ~ 35 분'),
+      row('교반', '교반 시간', '1 ~ 2 시간'),
+      row('초음파', '처리 시간', '10 min'),
+      row('건조', '건조 시간', '24', 'h'),
+      row('건조2', '건조 시간', '30', 'min'),
+      row('칭량', '무게', '160 g'),
+      row('세척', '회전수', '65 rpm'),
+      row('확인', '수량', '1 ~ 20 장'),
+    ])] }] };
+    const BASE = { batchNo: 'B261221-01', productLotNo: null, productModel: null, rawItemCode: 'RM-006', rawLotNo: 'R1',
+      sheets: 12, loadUnit: '장', worker: '갑', workDate: '2026-12-21', issues: [], notes: [], noLotCodes: [] };
+    const pages = fillForm(form, BASE).pages;
+    const nums = pages.flatMap((pg, pi) => pg.tables.flatMap((tb, ti) => tb.rows.flatMap((r, ri) =>
+      r.cells.filter((c) => c.k === 'number').map((c) => ({ id: `p${pi}t${ti}r${ri}c${c.c}`, u: c.u ?? '' })))));
+    const diff = [];
+    let dur = 0;
+    for (const c of nums) {
+      const screen = re.test(c.u.trim());
+      const db = (await t.val(`select br_cell_unit($1::jsonb, $2)`, [JSON.stringify(form), c.id])) !== null;
+      if (screen) dur += 1;
+      if (screen !== db) diff.push(`${c.id} 단위 «${c.u}» 화면 ${screen} · DB ${db}`);
+    }
+    t.ok(dur >= 5 && nums.length - dur >= 3, `시간 칸 ${dur} · 시간이 아닌 수치 칸 ${nums.length - dur}`);
+    t.eq(diff, [], '두 잣대가 다르게 고른 칸');
+  },
+},
+
+{
+  id: 'BT-01', expect: '확인',
+  name: "클라이언트('use client')는 lib/br-form 에서 타입만 가져가고 칸 글 도우미는 lib/br-text 에서 (C-13)",
+  async run(t) {
+    const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+    const bad = [];
+    let clients = 0;
+    for (const top of ['app', 'components']) {
+      (function walk(d) {
+        for (const n of readdirSync(d)) {
+          const p = path.join(d, n);
+          if (statSync(p).isDirectory()) { walk(p); continue; }
+          if (!/\.tsx?$/.test(n)) continue;
+          const s = readFileSync(p, 'utf8');
+          if (!/^\s*['"]use client['"]/.test(s)) continue;
+          for (const m of s.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]@\/lib\/br-form['"]/g)) {
+            clients += 1;
+            const vals = m[1] ? [] : m[2].split(',').map((x) => x.trim()).filter((x) => x && !x.startsWith('type '));
+            if (vals.length) bad.push(`${path.relative(ROOT, p)} ← ${vals.join(', ')}`);
+          }
+        }
+      })(path.join(ROOT, top));
+    }
+    t.ok(clients >= 2, `br-form 을 가져가는 클라이언트 ${clients}`);
+    t.eq(bad, [], 'br-form 에서 값을 가져가는 클라이언트');
+    const { blankTokens, isPageLabel } = await import('../../lib/br-form.ts');
+    t.eq(blankTokens('____ : ____').filter((x) => x.k).map((x) => x.k).join(','), 'hh,mm', 'br-form 이 그대로 다시 내보낸다');
+    t.eq(isPageLabel('1 / 2'), true, '쪽 번호');
   },
 },
 

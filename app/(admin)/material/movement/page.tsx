@@ -15,6 +15,7 @@ import { Panel, Empty, Tag } from '@/components/ui';
 import {
   MovementForm, type LotOpt, type WoOpt,
 } from './movement-forms';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,7 +72,7 @@ export default async function MovementPage() {
       suppliers: await db.rows<SupplierOpt>(
         `select id, name, status from supplier order by (status = 'APPROVED') desc, name`),
       orders: await db.rows<OrderOpt>(RECEIVE_ORDERS_SQL),
-      today: (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`)) ?? '',
+      today: (todayKST()) ?? '',
     },
     lotless: await db.rows<{ id: string; code: string; name: string }>(
       `select i.id, i.code, i.name from item i

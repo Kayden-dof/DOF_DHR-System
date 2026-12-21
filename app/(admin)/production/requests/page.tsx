@@ -9,6 +9,7 @@ import { PageShell, FilterBar } from '@/components/shell';
 import { Table, Th, Td, IdCell, TwoLine, ActionTh, RowLink } from '@/components/table';
 import { NewRequestForm } from './request-forms';
 import { REQUEST_PURPOSES as PURPOSES, REQUEST_PURPOSE_LABEL as PURPOSE_LABEL } from '@/lib/request-ledger';
+import { todayKST } from '@/lib/kst';
 
 /* ---------------------------------------------------------------------------
    요청 대장 (0201 · 사용자 2026-12-03 «A F705 올리기»)
@@ -66,7 +67,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Sea
        ) x
        where ($2::text is null or x.stage = $2)
        order by x.received_on desc, x.request_no desc limit 200`, [purpose, stage, q]),
-    today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`),
+    today: todayKST(),
   }));
 
   const link = (k: 'purpose' | 'status', v: string | null) => {

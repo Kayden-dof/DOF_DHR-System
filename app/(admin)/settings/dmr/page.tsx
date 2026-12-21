@@ -7,6 +7,7 @@ import { NewDeviceMaster, NewProduct, type ItemOption, type PrevRevision } from 
 import { SubNav } from '../../nav';
 import { settingsNav } from '../../sections';
 import { DmrWorkbench } from './workbench';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,8 +58,7 @@ export default async function DmrPage({
             where i.type = 'FIN' and i.is_active
               and not exists (select 1 from device_master dm where dm.item_id = i.id)
             order by i.code limit 200`),
-        today: (await db.val<string>(
-          `select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`)) ?? '',
+        today: (todayKST()) ?? '',
       }))
     : null;
 

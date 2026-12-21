@@ -20,6 +20,7 @@ import {
   NonconformityForm, WipNonconformityForm, type OpOpt, type NcRec,
   type LotRow, type FinOpt,
 } from './batch-forms';
+import { todayKST } from '@/lib/kst';
 
 const FIELD_LABEL: Record<string, string> = {
   day_no: '일차', work_date: '작업일', started_at: '시작', ended_at: '종료',
@@ -290,7 +291,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
             and not exists (select 1 from work_order_so_line w
                              where w.work_order_id = $1 and w.sales_order_line_id = l.id and w.unlinked_at is null)
           order by coalesce(o.ship_by, o.due_on) nulls last, o.customer_po_no, l.seq`, [id, wo.device_master_id]),
-      today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
+      today: todayKST(),
       /* 마감 안 된 공정 · 남은 로트 - 배치 종료의 «아직 남은 것» (lib/batch-open) */
       openSteps: await openSteps(db, id),
       /*

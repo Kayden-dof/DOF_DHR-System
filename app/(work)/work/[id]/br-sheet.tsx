@@ -26,7 +26,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { FormBody } from '@/components/print-frame';
 import NumPad from '@/components/num-pad';
-import { blankCount, blankTokens, optionBlank, pairSep, type FormCell, type SolutionCheckRow } from '@/lib/br-form';
+import type { FormCell, SolutionCheckRow } from '@/lib/br-form';
+import { blankCount, blankTokens, optionBlank, pairSep } from '@/lib/br-text';   // 칸 글 도우미만 (C-13)
 import type { BrSheet, BrFormTab } from '@/lib/br-sheet';
 import { Tag } from '@/components/ui';
 import { daysUntilKST, todayKST } from '@/lib/kst';

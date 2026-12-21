@@ -9,7 +9,7 @@ import { openBatches, pendingDays } from '@/lib/production-db';
 import type { LineOutlook, QueueHeld, QueueLine, QueueResult } from '@/lib/production-queue';
 import { num } from '@/lib/fmt';
 import { addDays, md } from '@/lib/timeline';
-import { daysUntilKST } from '@/lib/kst';
+import { daysUntilKST, todayKST } from '@/lib/kst';
 import { WO_STATUS_LABEL } from '@/lib/forms';
 import { PageShell, StatStrip, type StatItem } from '@/components/shell';
 import { statRows, mono } from '@/components/stat-rows';
@@ -86,7 +86,7 @@ export default async function ProductionOverview() {
   const writable = hasRole(user, 'SYS_ADMIN', 'PROD_MGR');
 
   const d = await withUser(user, async (db) => {
-    const today = (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`)) ?? '';
+    const today = (todayKST()) ?? '';
     /* 차례 셈은 savepoint 안에서 한다 - 판 · 시간표 자료가 어긋나도 배치 · 마감 대기 판은 그린다 */
     let q: { lines: QueueLine[]; held: QueueHeld[]; result: QueueResult } | null = null;
     await db.rows('savepoint overview_queue');

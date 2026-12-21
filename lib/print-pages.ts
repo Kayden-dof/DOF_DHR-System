@@ -25,29 +25,3 @@ export function chunkRows<T>(xs: T[], first: number, next: number): T[][] {
   return out;
 }
 
-/**
- * 무게를 재어 담는다.
- *
- * 작업 지시서의 공정 표는 자재 수만큼 rowSpan 이 걸려 있어, 줄 가운데를
- * 자르면 표가 깨진다. 공정 단위로 담되 그 공정이 차지하는 줄 수를 무게로
- * 삼는다.
- */
-export function chunkByWeight<T>(
-  xs: T[], weight: (x: T) => number, first: number, next: number,
-): T[][] {
-  if (xs.length === 0) return [[]];
-  const out: T[][] = [[]];
-  let budget = first;
-  let used = 0;
-  for (const x of xs) {
-    const w = Math.max(1, weight(x));
-    if (used > 0 && used + w > budget) {
-      out.push([]);
-      budget = next;
-      used = 0;
-    }
-    out[out.length - 1].push(x);
-    used += w;
-  }
-  return out;
-}

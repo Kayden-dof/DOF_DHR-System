@@ -8,6 +8,7 @@ import { loadCalendar } from '@/lib/timeline-db';
 import { loadDmPlanInputs, pickPlates, virtualBatches, orderMaterialCheck, type VirtualBatch, type StockRow } from '@/lib/order-plan-db';
 import { proposeBatches, firstStepMin } from '@/lib/order-plan';
 import { num } from '@/lib/fmt';
+import { todayKST } from '@/lib/kst';
 
 /* ---------------------------------------------------------------------------
    수주 (0159 · 사용자 2026-11-25 «DHR 은 주문 장부와 출고 연결에만 집중하면 됨.»)
@@ -241,7 +242,7 @@ export async function estimateOrder(input: {
 
       const picks = await pickPlates(db, [...shipUnits.keys(), ...makeUnits.keys()]);
       const calendar = await loadCalendar(db);
-      const today = (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`)) ?? '';
+      const today = (todayKST()) ?? '';
       const inputs = await loadDmPlanInputs(db, [...picks.map((x) => x.dm ?? ''), ...others.map((x) => x.dm_id)], calendar);
       const propose = (dm: string, units: number, perSheet: number | null, sheetMin: number | null, sheetMax: number | null) => {
         const info = inputs.get(dm);

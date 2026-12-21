@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { withActor, dbMessage } from '@/lib/db';
 import { requireUser, hasRole } from '@/lib/session';
 import type { FormState } from '@/lib/forms';
+import { REQUEST_PURPOSES } from '@/lib/request-ledger';
 
 /* ---------------------------------------------------------------------------
    요청 대장 (0201 · 사용자 2026-12-03 «A F705 올리기»)
@@ -11,7 +12,7 @@ import type { FormState } from '@/lib/forms';
    종이 F705 작업요청서를 작업 지시 없이 먼저 옮겨 적고, 그 요청에 배치를 잇고, 만든 샘플을 넘긴 것(인계)을
    남긴다. 번호 · 닫힌 요청 · 인계 수량 · 취소 사유는 DB 가 본다. 생산관리자 · 시스템관리자만 쓴다.
 --------------------------------------------------------------------------- */
-const PURPOSES = new Set(['SALES', 'PLAN', 'RND', 'OTHER']);
+const PURPOSES = new Set<string>(REQUEST_PURPOSES.map((p) => p.code));   // lib 한 곳 (C-15)
 const txt = (v: FormDataEntryValue | null) => String(v ?? '').trim() || null;
 
 async function mgr() {

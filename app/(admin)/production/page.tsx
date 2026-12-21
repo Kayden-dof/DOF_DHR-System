@@ -12,6 +12,7 @@ import { fixAt } from '@/lib/unblock';
 import IssueForm, {
   type DmOpt, type RawLotOpt, type UserOpt, type FinOpt, type OrderLineOpt, type FromPlan, type FromRequest,
 } from './issue-form';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -204,7 +205,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
          from request_ledger where status = 'OPEN' order by received_on desc, request_no desc limit 100`),
     finished: await db.rows<FinOpt>(
       `select id, code, name from item where type = 'FIN' and is_active order by code`),
-    today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
+    today: todayKST(),
     counts: await db.rows<{ status: string; n: number }>(
       `select status::text as status, count(*)::int as n from work_order group by status`),
   }));

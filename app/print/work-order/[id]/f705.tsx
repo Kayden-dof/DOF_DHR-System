@@ -32,6 +32,7 @@
    양식 번호 · 개정 · 시행일은 원본 꼬리 그대로다. 양식이 개정되면 여기를 고친다.
 --------------------------------------------------------------------------- */
 import type { CSSProperties, ReactNode } from 'react';
+import { REQUEST_PURPOSES } from '@/lib/request-ledger';
 
 const FORM_NO = 'F705-01(Rev.02)';
 const FORM_DATE = '26.09.01';
@@ -81,12 +82,8 @@ export interface F705Facts {
   issuers: string;
 }
 
-const PURPOSES: { code: WorkRequest['purpose']; label: string }[] = [
-  { code: 'SALES', label: '영업/주문' },
-  { code: 'PLAN', label: '재고/생산 계획' },
-  { code: 'RND', label: '연구/개발' },
-  { code: 'OTHER', label: '기타' },
-];
+/* F705 작업목적은 lib/request-ledger 한 곳에 (전수 감사 C-15) */
+const PURPOSES = REQUEST_PURPOSES;
 
 /** 시스템이 채운 값 */
 const sys = (v: string | null | undefined) =>

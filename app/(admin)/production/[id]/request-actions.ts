@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { withActor, dbMessage } from '@/lib/db';
 import { requireUser, hasRole } from '@/lib/session';
 import type { FormState } from '@/lib/forms';
+import { REQUEST_PURPOSES } from '@/lib/request-ledger';
 
 /* ---------------------------------------------------------------------------
    작업요청 옮겨 적기 (F705-01 · 0136 · 사용자 2026-11-11)
@@ -12,7 +13,7 @@ import type { FormState } from '@/lib/forms';
    첫 장이 이 값으로 채워진다. 고칠 수 있고, 고친 사실은 감사추적에 이전 값과
    함께 남는다. 판정하지 않는다 - 요청 수량과 실제 생산을 견주지 않는다.
 --------------------------------------------------------------------------- */
-const PURPOSES = new Set(['SALES', 'PLAN', 'RND', 'OTHER']);
+const PURPOSES = new Set<string>(REQUEST_PURPOSES.map((p) => p.code));   // lib 한 곳 (C-15)
 const txt = (v: FormDataEntryValue | null) => String(v ?? '').trim() || null;
 
 export async function saveWorkRequest(_p: FormState, form: FormData): Promise<FormState> {

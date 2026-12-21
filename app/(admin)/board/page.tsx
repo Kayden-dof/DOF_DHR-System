@@ -13,6 +13,7 @@ import { canOpen } from '@/lib/access';
 import { CONTRACTS_SQL, type CustomerContract } from '@/lib/customer-contract';
 import { CUSTOMER_MONTHLY_SQL, groupByCustomer, type CustomerMonthRow } from '@/lib/customer-monthly';
 import { InfoLine } from '@/components/info-tip';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -95,7 +96,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   const canOrders = canOpen('/shipping/orders', user.seat, user.screens);
 
   const d = await withUser(user, async (db) => ({
-    today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
+    today: todayKST(),
     weekFrom: await db.val<string>(
       `select date_trunc('week', timezone('Asia/Seoul', now()))::date::text`),
 

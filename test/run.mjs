@@ -4,12 +4,18 @@
 //   node test/run.mjs                     PGlite(메모리)에 마이그레이션을 올려 실행
 //   DATABASE_URL=postgres://... node test/run.mjs   이 컴퓨터(localhost)의 실제 서버에 대고 실행
 //   OQ_REMOTE=<호스트> DATABASE_URL=... node test/run.mjs   그 밖의 서버 (정본 OQ, remote-guard.mjs)
+//   OQ_NO_CACHE=1 node test/run.mjs       PGlite 이관 결과 캐시를 쓰지 않고 이관을 처음부터 올린다
+//
+// PGlite 는 이관 전부를 올린 상태를 node_modules/.cache/dhr-oq 에 하루 단위로 남긴다 (전수 감사 C-11).
+// 열쇠는 이관 파일 이름 · 내용 · 오늘 날짜(Asia/Seoul) - 이관을 하나라도 고치거나 날이 바뀌면 다시 올린다.
+// cases 폴더에 있는데 SECTIONS 에 없는 파일은 실패로 적는다 (손으로 적는 목록이 빠뜨리지 않게).
 //
 // 출력이 그대로 OQ 각본이 되도록 규칙 번호와 기대 결과를 함께 찍는다 (§8.1).
 // 실운영 DB를 가리키지 말 것. 시험 데이터가 그대로 남는다.
 // =============================================================================
 
-import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeCtx, pad } from './harness.mjs';
@@ -135,13 +141,40 @@ async function openDb() {
     };
   }
   const { PGlite } = await import('@electric-sql/pglite');
-  const db = new PGlite();
+  /* 이관 결과 캐시 - 같은 이관 · 같은 날이면 올린 상태를 그대로 불러온다 (C-11) */
+  const cache = migrationCache();
+  const cached = cache && existsSync(cache.file);
+  const db = cached ? new PGlite({ loadDataDir: new Blob([readFileSync(cache.file)]) }) : new PGlite();
   return {
     target: 'PGlite (메모리)',
+    fromCache: cached ? path.basename(cache.file) : null,
+    /* 이관을 다 올린 뒤 부른다 - 처음 올린 날에만 남긴다 */
+    saveCache: async () => {
+      if (!cache || cached) return;
+      try {
+        mkdirSync(cache.dir, { recursive: true });
+        for (const f of readdirSync(cache.dir)) if (f.endsWith('.tgz')) rmSync(path.join(cache.dir, f));
+        const blob = await db.dumpDataDir('gzip');
+        writeFileSync(cache.file, Buffer.from(await blob.arrayBuffer()));
+      } catch (e) { console.warn(`이관 캐시를 남기지 못함 (다음에도 처음부터 올린다): ${e.message}`); }
+    },
     exec:  (sql) => db.exec(sql),
     query: (sql, params = []) => db.query(sql, params).then((r) => r.rows),
     close: () => db.close(),
   };
+}
+
+function migrationCache() {
+  if (process.env.OQ_NO_CACHE) return null;
+  const mdir = path.join(ROOT, 'db', 'migrations');
+  const h = createHash('sha256');
+  for (const f of readdirSync(mdir).filter((f) => f.endsWith('.sql')).sort()) {
+    h.update(f).update('\0').update(readFileSync(path.join(mdir, f))).update('\0');
+  }
+  /* 이관이 now() 로 적는 줄이 있어 날이 바뀌면 새로 올린다 */
+  h.update(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()));
+  const dir = path.join(ROOT, 'node_modules', '.cache', 'dhr-oq');
+  return { dir, file: path.join(dir, `${h.digest('hex').slice(0, 16)}.tgz`) };
 }
 
 // ---------------------------------------------------------------------------
@@ -157,7 +190,7 @@ async function main() {
   // --- 마이그레이션 ---------------------------------------------------------
   const mdir = path.join(ROOT, 'db', 'migrations');
   const files = readdirSync(mdir).filter((f) => f.endsWith('.sql')).sort();
-  for (const f of files) {
+  for (const f of db.fromCache ? [] : files) {
     try {
       await db.exec(readFileSync(path.join(mdir, f), 'utf8'));
     } catch (e) {
@@ -166,6 +199,7 @@ async function main() {
       process.exit(2);
     }
   }
+  await db.saveCache?.();
 
   const version = (await db.query('select version()'))[0].version;
   const now = (await db.query(
@@ -199,7 +233,7 @@ async function main() {
   say(` 실행 일시 : ${now} (Asia/Seoul)`);
   say(` 대상 DB   : ${db.target}`);
   say(` 엔진      : ${version.split(' on ')[0]}`);
-  say(` 마이그레이션: ${files.length}개 (${files[0]} ~ ${files[files.length - 1]})`);
+  say(` 마이그레이션: ${files.length}개 (${files[0]} ~ ${files[files.length - 1]})${db.fromCache ? ` · 오늘 올린 결과 캐시 ${db.fromCache}` : ''}`);
   if (onPglite) {
     say('');
     say(' * 이 실행은 메모리 엔진(PGlite)에서 돌았습니다. 개발 중 회귀 시험입니다.');
@@ -210,6 +244,14 @@ async function main() {
 
   let pass = 0;
   const failures = [];
+
+  /* cases 폴더의 파일이 목록에 다 있는가 (C-11) - 빠진 파일은 돌지 않으니 실패로 적는다 */
+  const unlisted = readdirSync(path.join(ROOT, 'test', 'cases'))
+    .filter((f) => f.endsWith('.mjs') && !(f in SECTIONS));
+  if (unlisted.length) {
+    failures.push({ id: 'RUN-01', name: '시험 파일이 SECTIONS 목록에 없다', detail: unlisted.join(' · ') });
+    say(` RUN-01  시험 파일이 SECTIONS 목록에 없다: ${unlisted.join(' · ')}   FAIL`);
+  }
 
   for (const file of Object.keys(SECTIONS)) {
     const cases = (await import(`./cases/${file}`)).default;

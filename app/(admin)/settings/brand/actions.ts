@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { withActor, dbMessage } from '@/lib/db';
 import { requireRole } from '@/lib/session';
+import { forgetBrand } from '@/lib/brand';
 import type { FormState } from '@/lib/forms';
 
 /* ---------------------------------------------------------------------------
@@ -38,7 +39,8 @@ const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const admin = () => requireRole(['SYS_ADMIN'], '시스템관리자만 회사 표시를 바꿀 수 있습니다');
 
 function bump() {
-  /* 머리줄 · 바닥글 · 로그인 · 인쇄물이 전부 이 값을 쓴다 */
+  /* 머리줄 · 바닥글 · 로그인 · 인쇄물이 전부 이 값을 쓴다. 기억한 설정도 버린다 (C-12) */
+  forgetBrand();
   revalidatePath('/', 'layout');
   revalidatePath('/login');
 }

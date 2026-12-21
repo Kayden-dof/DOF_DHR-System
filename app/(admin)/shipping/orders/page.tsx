@@ -11,6 +11,7 @@ import {
   NewOrderForm, EditOrder, CancelOrderButton, CancelLineButton, CustomerButton,
   type ModelOpt, type CustomerOpt, type OrderHead, type LineRow,
 } from './order-forms';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -99,7 +100,7 @@ export default async function SalesOrdersPage() {
         where type = 'FIN' and id <> research_item_id()   -- 연구용 샘플 품목은 주문받지 않는다 (0197)
           and (is_active or exists (select 1 from product_lot pl where pl.item_id = item.id and pl.qty_available > 0))
         order by is_active desc, code`),
-    today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
+    today: todayKST(),
   }));
 
   const open = d.orders.filter((o) => o.status === 'OPEN' || o.status === 'PARTIAL');

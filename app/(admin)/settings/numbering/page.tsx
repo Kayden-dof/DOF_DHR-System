@@ -6,6 +6,7 @@ import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { settingsNav } from '../../sections';
 import TargetCard, { type RuleRow } from './target-card';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,9 +68,7 @@ export default async function NumberingPage() {
       `select id, code, name from item
         where type = 'FIN' and is_active order by code`,
     ),
-    today: await db.val<string>(
-      `select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`,
-    ),
+    today: todayKST(),
   }));
 
   const byTarget = new Map<string, RuleRow[]>();

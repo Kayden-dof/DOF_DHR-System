@@ -10,6 +10,7 @@ import NewUserForm from './new-user-form';
 import UserRowView, { type UserRow } from './user-row';
 import { LabourRates, type RateRow } from './labour-rate';
 import { InfoLine } from '@/components/info-tip';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,8 +90,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Search
                             limit 1)) as current
          from labour_rate r join app_user u on u.id = r.registered_by
         order by r.role, r.effective_from desc, r.registered_at desc`),
-    rateToday: await db.val<string>(
-      `select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`),
+    rateToday: todayKST(),
     users: await db.rows<UserRow>(
       `select u.id, u.login_code, u.full_name, u.is_active, u.is_developer, u.can_login,
               (u.pin_hash is not null) as has_pin,

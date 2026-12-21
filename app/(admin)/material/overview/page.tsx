@@ -9,7 +9,7 @@ import { loadProductionQueue, queueVirtualBatches, orderMaterialCheck } from '@/
 import { loadPurchaseForms, type PurchaseForms } from '@/lib/purchase-forms-db';
 import { overviewNeeds, type ReorderAlert } from '@/lib/material-overview';
 import type { StockRow } from '@/lib/order-plan-db';
-import { daysUntilKST } from '@/lib/kst';
+import { daysUntilKST, todayKST } from '@/lib/kst';
 import { bandLabel } from '@/lib/fmt';
 import { md as mdDay } from '@/lib/timeline';
 import { PageShell, StatStrip, type StatItem } from '@/components/shell';
@@ -19,6 +19,7 @@ import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
 import { NewOrder } from '../orders/order-forms';
 import ReceiveForm from '../receive-form';
+import { EXPIRY_WARN_SQL } from '@/lib/brand';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,7 +68,7 @@ export default async function MaterialOverview() {
   const can = (path: string) => canOpen(path, user.seat, user.screens);
 
   const d = await withUser(user, async (db) => {
-    const today = (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`)) ?? '';
+    const today = (todayKST()) ?? '';
     /*
      * 수주 셈은 savepoint 안에서 한다. 판 · 시간표 자료가 어긋나 여기서 던져도 발주 · 입고 판은 그린다
      * (일정 화면 «주문에서 계획» 과 같은 규율). 오류는 삼키지 않고 로그에 남긴다.
@@ -121,7 +122,7 @@ export default async function MaterialOverview() {
       expiry: await db.one<{ soon: number; gone: number }>(
         `select (select count(*)::int from material_lot
                   where status = 'AVAILABLE' and expiry_date is not null
-                    and expiry_date < (timezone('Asia/Seoul', now()))::date + 30) as soon,
+                    and expiry_date < (timezone('Asia/Seoul', now()))::date + ${EXPIRY_WARN_SQL}) as soon,
                 (select count(*)::int from material_lot where status = 'EXPIRED') as gone`),
       forms: writable ? await loadPurchaseForms(db) : null as PurchaseForms | null,
     };

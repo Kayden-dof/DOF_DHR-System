@@ -8,6 +8,7 @@ import { settingsNav } from '../../sections';
 import { fmtDate } from '@/lib/fmt';
 import { Panel, Empty } from '@/components/ui';
 import { ShelfLifeForm, type ItemOption } from '../suppliers/supplier-forms';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,7 @@ export default async function ShelfLifePage({ searchParams }: {
          join item i on i.id = h.item_id
          join app_user u on u.id = h.approved_by
         order by h.registered_at desc limit 50`),
-    today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
+    today: todayKST(),
   }));
 
   return (

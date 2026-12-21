@@ -11,6 +11,7 @@ import {
   NewSupplierForm, SupplierRowView, PriceForm,
   type SupplierRow, type ItemOption,
 } from './supplier-forms';
+import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,7 +66,7 @@ export default async function SuppliersPage({ searchParams }: {
          join supplier s on s.id = h.supplier_id
          join app_user u on u.id = h.registered_by
         order by h.registered_at desc limit 20`),
-    today: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()),'YYYY-MM-DD')`),
+    today: todayKST(),
   }));
 
   return (

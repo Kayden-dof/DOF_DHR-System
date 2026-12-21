@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import Barcode from './barcode';
-import { isPageLabel, type FormPage, type FormCell } from '@/lib/br-form';
+import type { FormPage, FormCell } from '@/lib/br-form';
+import { isPageLabel } from '@/lib/br-text';   // 칸 글 도우미만 (C-13)
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 export interface PrintMeta {

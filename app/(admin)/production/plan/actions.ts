@@ -7,6 +7,7 @@ import { loadCalendar } from '@/lib/timeline-db';
 import { loadDmPlanInputs } from '@/lib/order-plan-db';
 import { proposeBatches, planNote, firstStepMin, tooManyBatches, TOO_MANY_BATCHES } from '@/lib/order-plan';
 import type { FormState } from '@/lib/forms';
+import { todayKST } from '@/lib/kst';
 
 /* ---------------------------------------------------------------------------
    생산 > 일정의 저장 (0137). 배치 계획과 근무 달력은 계획이라 기록이 아니다 -
@@ -145,7 +146,7 @@ export async function addPlansFromOrder(_p: FormState, form: FormData): Promise<
       const info = (await loadDmPlanInputs(db, [dm], calendar)).get(dm);
       const steps = info?.steps ?? null;
       const startMin = info?.startMin ?? firstStepMin(null);
-      const today = (await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD')`)) ?? '';
+      const today = (todayKST()) ?? '';
 
       const p = proposeBatches({
         units, perSheet: row.per_sheet, sheetMin: row.sheet_min, sheetMax: row.sheet_max, sampleTiers: info?.tiers ?? [],
