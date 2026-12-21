@@ -5,7 +5,7 @@ import { withActor } from '@/lib/db';
 import { fmtDateTime } from '@/lib/fmt';
 import { KIND_LABEL, dataHash, viewHref } from '@/lib/print';
 import { dayRecordPayload, hashable } from '@/lib/print-payload';
-import { Panel, Empty, Tag, Field } from '@/components/ui';
+import { Panel, Empty, Tag, Field, Truncated } from '@/components/ui';
 import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { TRACE_NAV } from '../../sections';
@@ -104,7 +104,7 @@ export default async function VerifyPage({
     >
       <form className="card flex gap-2 py-3">
         <input
-          name="q"
+          aria-label="종이 지문" name="q"
           defaultValue={sp.q ?? ''}
           autoComplete="off"
           autoFocus
@@ -114,6 +114,7 @@ export default async function VerifyPage({
         <button className="btn-primary">찾기</button>
       </form>
 
+      {q.length >= 4 && <Truncated shown={hits.length} cap={20} hint="식별자를 더 길게 넣어 좁히십시오" />}
       {q.length >= 4 && (
         <Panel title={`결과 ${hits.length}건`}>
           {hits.length === 0 ? (

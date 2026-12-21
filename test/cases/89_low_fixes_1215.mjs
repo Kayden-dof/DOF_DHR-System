@@ -14,6 +14,10 @@
  *   EW-01    «임박» 잣대는 설정의 알림 일수 하나로 (C-05)
  *   DP-01    «걸린 시간 칸» 판정 - 화면(br-sheet durationCell)과 DB(br_cell_unit)가 같은 칸을 고른다 (C-08)
  *   BT-01    클라이언트는 lib/br-form 에서 타입만, 칸 글 도우미는 lib/br-text 에서 (C-13)
+ *   UL-01    입력 · 고르기 · 글상자는 모두 이름표가 있다 - 리포 전체 (U-14)
+ *   UD-01    대화 창은 초점을 가두고 돌려주며, 다시 열 때 지난 알림을 띄우지 않는다 (U-07 · U-08)
+ *   UL-02    발주 · 출고 · 멸균 · 수주 · 자재 증감에 찾기 칸, 상한이 있는 목록은 잘림을 알린다 (U-15)
+ *   UK-01    본문 건너뛰기 · 기록서 칸 키보드 · 휴대폰 폭 격자 · 상태 표시는 Tag 하나 (U-13 · U-21 · U-22)
  *   (F-10 은 60_auto_written_issue WA-05 · D-05 는 83_help_numbers HN-06 · SQL 조각 끝 줄 주석은 77 SHIP-SQL-02)
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -476,6 +480,119 @@ export default [
     const { blankTokens, isPageLabel } = await import('../../lib/br-form.ts');
     t.eq(blankTokens('____ : ____').filter((x) => x.k).map((x) => x.k).join(','), 'hh,mm', 'br-form 이 그대로 다시 내보낸다');
     t.eq(isPageLabel('1 / 2'), true, '쪽 번호');
+  },
+},
+
+{
+  id: 'UL-01', expect: '확인',
+  name: '입력 · 고르기 · 글상자는 모두 이름표가 있다 - aria-label · 이어진 label · 감싼 label 가운데 하나 (U-14)',
+  async run(t) {
+    const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+    /* 태그 끝 찾기: 중괄호 안의 > (화살표 함수 =>) 는 태그 끝이 아니다 */
+    const tagEnd = (s, i) => {
+      let depth = 0, q = null;
+      for (let j = i; j < s.length; j += 1) {
+        const c = s[j];
+        if (q) { if (c === q) q = null; continue; }
+        if (c === '"' || ((c === "'" || c === '`') && depth > 0)) { q = c; continue; }
+        if (c === '{') depth += 1;
+        else if (c === '}') depth -= 1;
+        else if (c === '>' && depth === 0) return j;
+      }
+      return s.length;
+    };
+    const bad = [];
+    let seen = 0;
+    for (const top of ['app', 'components']) {
+      (function walk(d) {
+        for (const n of readdirSync(d)) {
+          const p = path.join(d, n);
+          if (statSync(p).isDirectory()) { walk(p); continue; }
+          if (!n.endsWith('.tsx')) continue;
+          const s = readFileSync(p, 'utf8');
+          for (const m of s.matchAll(/<(input|select|textarea)\b/g)) {
+            const a = s.slice(m.index + m[0].length, tagEnd(s, m.index + m[0].length));
+            if (/type="(hidden|submit|checkbox|radio|file)"/.test(a)) continue;
+            seen += 1;
+            if (/aria-label|aria-labelledby|\{\.\.\./.test(a) || /\bid=/.test(a)) continue;
+            const before = s.slice(Math.max(0, m.index - 400), m.index);
+            if (before.lastIndexOf('<label') > before.lastIndexOf('</label>')) continue;
+            bad.push(`${path.relative(ROOT, p)}:${s.slice(0, m.index).split('\n').length}`);
+          }
+        }
+      })(path.join(ROOT, top));
+    }
+    t.ok(seen > 100, `본 입력 ${seen}`);
+    t.eq(bad, [], '이름표 없는 입력');
+  },
+},
+
+{
+  id: 'UD-01', expect: '확인',
+  name: '대화 창은 열 때 초점을 들이고 Tab 을 가두며 닫으면 돌려준다 · 다시 열 때 지난 결과를 띄우지 않는다 (U-07 · U-08)',
+  async run(t) {
+    const dlg = src('components/dialog.tsx');
+    t.ok(/e\.key !== 'Tab'/.test(dlg) && /last\.focus\(\)/.test(dlg) && /first\.focus\(\)/.test(dlg), 'Tab 이 창 안에서 돈다');
+    t.ok(/opener\?\.isConnected\) opener\.focus/.test(dlg), '닫으면 연 단추로 초점이 돌아간다');
+    t.ok(/ref=\{box\} tabIndex=\{-1\}/.test(dlg), '창 자체가 초점을 받는다');
+    t.ok(/markOpened\(states\)/.test(dlg), '여는 순간의 결과를 적는다');
+    t.ok(/if \(openedBefore\(state\)\) return null;/.test(src('components/ui.tsx')), 'Msg 는 적힌 결과를 그리지 않는다');
+    const { markOpened, openedBefore } = await import('../../components/dialog-notice.ts');
+    const old = { ok: true, message: '저장했습니다' };
+    t.eq(openedBefore(old), false, '열기 전 결과는 보인다');
+    markOpened([old, {}]);
+    t.eq(openedBefore(old), true, '열 때 있던 결과는 숨는다');
+    t.eq(openedBefore({ ok: true, message: '저장했습니다' }), false, '연 뒤에 낸 새 결과는 보인다');
+  },
+},
+
+{
+  id: 'UL-02', expect: '확인',
+  name: '발주 · 출고 · 멸균 · 수주 · 자재 증감에 찾기 칸이 있고 SQL 이 그 말로 거른다 · 상한 있는 목록은 Truncated 로 알린다 (U-15)',
+  async run(t) {
+    for (const f of ['app/(admin)/material/orders/page.tsx', 'app/(admin)/shipping/ship/page.tsx',
+      'app/(admin)/shipping/steril/page.tsx', 'app/(admin)/shipping/orders/page.tsx', 'app/(admin)/material/movement/page.tsx']) {
+      const s = src(f);
+      t.ok(/<ListSearch q=\{q\}/.test(s), `${f} 찾기 칸`);
+      t.ok(/\$1::text is null/.test(s) && /ilike concat\('%', \$1::text, '%'\)/.test(s), `${f} 찾는 말로 거른다`);
+    }
+    const capped = ['app/(admin)/material/page.tsx', 'app/(admin)/material/orders/page.tsx', 'app/(admin)/material/movement/page.tsx',
+      'app/(admin)/production/page.tsx', 'app/(admin)/production/requests/page.tsx', 'app/(admin)/production/solution/page.tsx',
+      'app/(admin)/shipping/ship/page.tsx', 'app/(admin)/shipping/steril/page.tsx', 'app/(admin)/shipping/orders/page.tsx',
+      'app/(admin)/trace/page.tsx', 'app/(admin)/board/cost/page.tsx'];
+    for (const f of capped) t.ok(/<Truncated shown=/.test(src(f)), `${f} 잘림 알림`);
+  },
+},
+
+{
+  id: 'UK-01', expect: '확인',
+  name: '본문 건너뛰기 · 기록서 칸 키보드 · 휴대폰 폭을 넘지 않는 격자 · 상태 표시는 Tag 하나 (U-13 · U-21 · U-22)',
+  async run(t) {
+    for (const f of ['app/(admin)/layout.tsx', 'app/(work)/layout.tsx']) {
+      const s = src(f);
+      t.ok(/href="#main" className="qd-skip"/.test(s) && /<main id="main" tabIndex=\{-1\}/.test(s), `${f} 본문 건너뛰기`);
+    }
+    const pf = src('components/print-frame.tsx');
+    t.ok(/tabIndex: 0, role: 'button'/.test(pf) && /e\.key === 'Enter' \|\| e\.key === ' '/.test(pf), '누를 수 있는 기록서 칸은 Tab · Enter 로 연다');
+    const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+    const wide = [], chips = [];
+    for (const top of ['app', 'components']) {
+      (function walk(d) {
+        for (const n of readdirSync(d)) {
+          const p = path.join(d, n);
+          if (statSync(p).isDirectory()) { walk(p); continue; }
+          if (!n.endsWith('.tsx')) continue;
+          const s = readFileSync(p, 'utf8');
+          /* 최소 폭이 휴대폰 본문 폭(320px)보다 넓은데 min(…, 100%) 로 감싸지 않은 격자 */
+          for (const g of s.matchAll(/gridTemplateColumns:\s*'[^']*?minmax\((\d+(?:\.\d+)?)(rem|px)/g)) {
+            if (Number(g[1]) * (g[2] === 'rem' ? 16 : 1) > 320) wide.push(path.relative(ROOT, p));
+          }
+          if (/className="chip[^"]*\b(bg-warn-bg|bg-danger-bg|bg-ok|bg-brand-soft)\b/.test(s)) chips.push(path.relative(ROOT, p));
+        }
+      })(path.join(ROOT, top));
+    }
+    t.eq(wide, [], '휴대폰 폭보다 넓은 격자 칸 최소 폭은 min(…, 100%) 로 감싼다');
+    t.eq(chips, [], '상태 표시를 손으로 만든 chip 대신 Tag');
   },
 },
 

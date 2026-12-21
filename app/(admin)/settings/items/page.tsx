@@ -116,7 +116,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
         </div>
         <form className="ml-auto flex gap-2">
           {type && <input type="hidden" name="type" value={type} />}
-          <input name="q" defaultValue={q ?? ''} placeholder="코드 또는 품목명"
+          <input aria-label="품목 찾기" name="q" defaultValue={q ?? ''} placeholder="코드 또는 품목명"
                  className="input w-56" autoComplete="off" />
           <button className="btn-ghost">검색</button>
         </form>

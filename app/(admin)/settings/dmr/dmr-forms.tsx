@@ -1414,7 +1414,7 @@ export function BomSetForm({ dm, opCodes }: { dm: string; opCodes: string[] }) {
         엑셀에서 붙여 넣어도 됩니다.
       </InfoLine>
       <textarea
-        name="bom"
+        aria-label="자재 구성표 붙여넣기" name="bom"
         required
         rows={8}
         spellCheck={false}
@@ -1533,7 +1533,7 @@ export function OperationSetForm({
         * 다른 일이다.
         */}
       <textarea
-        name="flow"
+        aria-label="공정 흐름" name="flow"
         required
         rows={10}
         spellCheck={false}
@@ -1641,7 +1641,7 @@ export function NewProduct({
         </div>
 
         {useExisting ? (
-          <select name="item_id" required className="input mt-2.5">
+          <select aria-label="기존 완제품 품목" name="item_id" required className="input mt-2.5">
             <option value="">선택하십시오</option>
             {finished.map((f) => (
               <option key={f.id} value={f.id}>{f.code} · {f.name}</option>

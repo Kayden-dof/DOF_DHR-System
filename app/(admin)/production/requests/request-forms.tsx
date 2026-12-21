@@ -71,11 +71,11 @@ function RequestFields({ value, today }: { value: RequestValue | null; today: st
         <div className="space-y-1.5">
           {lines.map((l, i) => (
             <div key={i} className="grid gap-1.5 sm:grid-cols-[1fr_9rem_5rem_7rem_1fr]">
-              <input name={`product_${i}`} defaultValue={l.product ?? ''} placeholder="제품명" autoComplete="off" className="input" />
-              <input name={`model_${i}`} defaultValue={l.model ?? ''} placeholder="형명" autoComplete="off" className="input font-mono" />
-              <input name={`qty_${i}`} defaultValue={l.qty ?? ''} placeholder="수량" autoComplete="off" className="input tnum" />
-              <input name={`due_${i}`} defaultValue={l.due ?? ''} placeholder="납기" autoComplete="off" className="input tnum" />
-              <input name={`note_${i}`} defaultValue={l.note ?? ''} placeholder="비고 (예: 3x3 2개)" autoComplete="off" className="input" />
+              <input aria-label={`${i + 1}째 줄 제품명`} name={`product_${i}`} defaultValue={l.product ?? ''} placeholder="제품명" autoComplete="off" className="input" />
+              <input aria-label={`${i + 1}째 줄 형명`} name={`model_${i}`} defaultValue={l.model ?? ''} placeholder="형명" autoComplete="off" className="input font-mono" />
+              <input aria-label={`${i + 1}째 줄 수량`} name={`qty_${i}`} defaultValue={l.qty ?? ''} placeholder="수량" autoComplete="off" className="input tnum" />
+              <input aria-label={`${i + 1}째 줄 납기`} name={`due_${i}`} defaultValue={l.due ?? ''} placeholder="납기" autoComplete="off" className="input tnum" />
+              <input aria-label={`${i + 1}째 줄 비고`} name={`note_${i}`} defaultValue={l.note ?? ''} placeholder="비고 (예: 3x3 2개)" autoComplete="off" className="input" />
             </div>
           ))}
         </div>

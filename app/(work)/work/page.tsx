@@ -213,7 +213,7 @@ export default async function WorkHome(
             어느 것입니까?
           </p>
           <div className="mt-3 grid gap-2" style={{
-            gridTemplateColumns: 'repeat(auto-fit, minmax(18rem, 1fr))' }}>
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(18rem, 100%), 1fr))' }}>
             {picked.map((c) => (
               <Link key={c.id} href={`/work/${c.id}`} className="tile no-select gap-0.5">
                 <span className="font-mono text-lg font-semibold text-ink">{c.batch_no}</span>
@@ -267,7 +267,8 @@ export default async function WorkHome(
           // auto-fit 이라 배치가 하나뿐이면 그 하나가 화면을 다 쓴다.
           // auto-fill 이면 빈 칸을 남겨 두어 타일이 한쪽에 몰린다.
           className="grid gap-3.5"
-          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(24rem, 1fr))' }}
+          /* 칸의 최소 폭이 화면보다 넓으면 휴대폰에서 가로로 넘친다 - 화면 폭을 넘지 않게 (전수 감사 U-22) */
+          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(24rem, 100%), 1fr))' }}
         >
           {batches.map((b) => (
             <Link key={b.id} href={`/work/${b.id}`}

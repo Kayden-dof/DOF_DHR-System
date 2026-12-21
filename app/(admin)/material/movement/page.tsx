@@ -11,7 +11,7 @@ import { fmtDateTime } from '@/lib/fmt';
 import Link from 'next/link';
 import { MOVEMENT_TYPE_LABEL } from '@/lib/forms';
 import type { ItemOpt as ReceiveItemOpt, SupplierOpt, OrderOpt } from '../receive-form';
-import { Panel, Empty, Tag } from '@/components/ui';
+import { Panel, Empty, Tag, ListSearch, Truncated } from '@/components/ui';
 import {
   MovementForm, type LotOpt, type WoOpt,
 } from './movement-forms';
@@ -34,11 +34,11 @@ interface MoveRow {
   solution_lot_id: string | null;
 }
 
-export default async function MovementPage() {
+export default async function MovementPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const user = await requireUser();
   /* 열람자에게 열어 둔 화면이 아니다. 주소를 직접 쳐도 들어가지 못한다 */
   if (blocksScreen(user, '/material/movement')) return <Denied what="이 화면" need="생산관리자 또는 시스템관리자" />;
-
+  const q = ((await searchParams).q || '').trim() || null;
 
   const d = await withActor(user.id, async (db) => ({
     lots: await db.rows<LotOpt>(
@@ -104,7 +104,14 @@ export default async function MovementPage() {
            left join app_user u on u.id = ml.registered_by
           where ml.made_on is null and not ml.is_research   -- 0198
        ) x
-       order by registered_at desc limit 100`),
+       where ($1::text is null
+              or x.lot_no ilike concat('%', $1::text, '%')
+              or x.item_code ilike concat('%', $1::text, '%')
+              or x.item_name ilike concat('%', $1::text, '%')
+              or x.batch_no ilike concat('%', $1::text, '%')
+              or x.reason_code ilike concat('%', $1::text, '%')
+              or x.reason_detail ilike concat('%', $1::text, '%'))
+       order by registered_at desc limit 100`, [q]),
   }));
 
   const label = (t: string) => (t === 'RECEIVE' ? '입고' : MOVEMENT_TYPE_LABEL[t] ?? t);
@@ -128,8 +135,13 @@ export default async function MovementPage() {
                       lotless={d.lotless} receive={d.receive} />
       </Panel>
 
-      <Panel title="최근 기록">
-        {d.moves.length === 0 ? (
+      <Truncated shown={d.moves.length} cap={100} hint="더 앞의 기록은 로트번호 · 품목 · 배치번호 · 사유로 검색하십시오" />
+
+      <Panel title="최근 기록"
+             action={<ListSearch q={q} label="증감 기록 찾기" placeholder="로트 · 품목 · 배치 · 사유" />}>
+        {d.moves.length === 0 && q ? (
+          <Empty hint="검색어를 지워 보십시오">찾는 기록이 없습니다</Empty>
+        ) : d.moves.length === 0 ? (
           <Empty hint="반납 · 폐기 · 조정 · 원액 제조를 적거나 자재를 입고하면 여기 남습니다">
             기록이 없습니다
           </Empty>

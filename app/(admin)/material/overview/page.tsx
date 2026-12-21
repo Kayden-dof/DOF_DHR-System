@@ -14,7 +14,7 @@ import { bandLabel } from '@/lib/fmt';
 import { md as mdDay } from '@/lib/timeline';
 import { PageShell, StatStrip, type StatItem } from '@/components/shell';
 import { statRows, mono } from '@/components/stat-rows';
-import { Panel, Empty, Tag } from '@/components/ui';
+import { Panel, Empty, Tag, Truncated } from '@/components/ui';
 import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
 import { NewOrder } from '../orders/order-forms';
@@ -321,6 +321,8 @@ export default async function MaterialOverview() {
           </Panel>
         </div>
       )}
+
+      <Truncated shown={d.recent.length} cap={30} hint="지난 7일 입고 전부는 자재 › 재고에서 보십시오" />
 
       {d.recent.length > 0 && (
         <Panel title="최근 입고" note="지난 7일"

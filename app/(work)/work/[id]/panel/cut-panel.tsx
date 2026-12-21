@@ -211,7 +211,7 @@ export function CutPanel({
                 * 날짜는 글자로 다룬다. toISOString() 은 UTC 라 아침 9시 이전
                 * 재단이 전날로 들어간다 (§10 · 2차 검수 결함 8).
                 */}
-              <input name="manufactured_on" type="date"
+              <input aria-label="제조일" name="manufactured_on" type="date"
                      defaultValue={cutDate}
                      className="input tnum" />
               {cutDate !== todayKST() && (

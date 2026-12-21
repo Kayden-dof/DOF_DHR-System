@@ -157,9 +157,9 @@ export function StartCard({ woId, day, dayDate, suggestDate, op, people, product
                   <span className="flex items-center gap-2 font-mono text-base font-semibold">
                     {q.code}
                     {gone && (
-                      <span className="chip bg-danger-bg text-danger">
+                      <Tag tone="danger">
                         {q.valid_until ? '밸리데이션 기한 경과' : '밸리데이션 기록 없음'}
-                      </span>
+                      </Tag>
                     )}
                   </span>
                   <span className="text-xs text-muted">

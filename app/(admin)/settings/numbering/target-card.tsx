@@ -5,6 +5,7 @@ import { fmtDate, fmtDateTime, shortId } from '@/lib/fmt';
 import { RESET_CYCLES, type FormState } from '@/lib/forms';
 import { retireRule } from './actions';
 import RuleForm, { type ItemOption } from './rule-form';
+import { Tag } from '@/components/ui';
 
 /*
  * 자재 로트만 종류별 규칙을 낸다 (0097). 사내 번호 체계가 원자재 R · 포장재 P ·
@@ -107,7 +108,7 @@ export default function TargetCard({
         <h2 className="text-sm font-semibold text-ink">{label}</h2>
         <code className="font-mono text-xs text-faint">{note}</code>
         {!active && (
-          <span className="chip bg-warn-bg text-warn">규칙 없음 · 채번 불가</span>
+          <Tag tone="warn">규칙 없음 · 채번 불가</Tag>
         )}
         <div className="ml-auto flex gap-2">
           {writable && !open && items.length > 0 && active && (
@@ -209,7 +210,7 @@ export default function TargetCard({
 
       {retireState.ok && retireState.message && (
         <p className="border-t border-line bg-ok-bg px-4 py-3 text-sm leading-relaxed text-ink">
-          <span className="chip mr-2 bg-ok text-white">완료</span>
+          <Tag tone="ok" className="mr-2">완료</Tag>
           {retireState.message}
         </p>
       )}

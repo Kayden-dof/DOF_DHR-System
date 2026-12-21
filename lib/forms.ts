@@ -230,7 +230,7 @@ export const FIELD_LABEL: Record<string, string> = {
   expiry_date:            '유효기한',
   location:               '보관 위치',
   amend_reason:           '정정 사유',
-  login_code:             '로그인 번호',
+  login_code:             '사번',
   full_name:              '이름',
   is_developer:           '개발 계정',
   can_login:              '로그인 사용',

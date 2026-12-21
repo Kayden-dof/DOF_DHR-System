@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { Tag } from '@/components/ui';
 
 /* ---------------------------------------------------------------------------
    백업 파일을 넣어 살펴보고 되돌린다 (사용자 지시 2026-09-01)
@@ -217,7 +218,7 @@ export default function RestorePanel({ canRestore, left }: {
                     <tr key={r.table} className={d !== 0 && !r.keep ? 'bg-warn-bg/40' : ''}>
                       <td className="td font-mono ">
                         {r.table}
-                        {r.keep && <span className="chip ml-2 bg-canvas text-muted">그대로 둠</span>}
+                        {r.keep && <Tag tone="quiet" className="ml-2">그대로 둠</Tag>}
                       </td>
                       <td className="td tnum text-right">{r.now.toLocaleString('ko-KR')}</td>
                       <td className="td tnum text-right">

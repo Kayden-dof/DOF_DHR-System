@@ -5,6 +5,7 @@ import { RESET_CYCLES } from '@/lib/forms';
 import type { FormState } from '@/lib/forms';
 import { InfoTip } from '@/components/info-tip';
 import { saveRule, previewPattern, type Preview } from './actions';
+import { Tag } from '@/components/ui';
 
 export interface ExistingRule {
   id: string;
@@ -106,7 +107,7 @@ export default function RuleForm({
     return (
       <div className="border-t border-line bg-ok-bg px-4 py-4">
         <p className="text-sm leading-relaxed text-ink">
-          <span className="chip mr-2 bg-ok text-white">완료</span>
+          <Tag tone="ok" className="mr-2">완료</Tag>
           {state.message}
         </p>
         <button type="button" onClick={onDone} className="btn-ghost mt-3">
@@ -293,8 +294,7 @@ export default function RuleForm({
           <p className="text-sm text-faint">패턴을 입력하면 형식이 표시됩니다.</p>
         )}
         <InfoTip label="형식 미리보기">
-          순번 1·2회차의 형식입니다. 실제 다음 순번은 표시하지 않습니다 (§4.10 - 카운터는
-          관리 화면에서도 노출하지 않습니다).
+          순번 1·2회차의 형식입니다. 실제 다음 순번은 관리 화면에서도 보이지 않습니다.
         </InfoTip>
       </div>
 

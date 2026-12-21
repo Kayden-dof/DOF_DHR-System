@@ -278,7 +278,7 @@ export function BulkItemForm() {
             * 흐름에서 짚은 것과 같은 자리다).
             */}
           <textarea
-            name="items"
+            aria-label="품목 붙여넣기" name="items"
             required
             rows={12}
             spellCheck={false}

@@ -251,6 +251,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas lg:flex-row">
+      {/* 키보드로 차림표를 건너 본문으로 (전수 감사 U-21). Tab 을 처음 누를 때만 보인다 */}
+      <a href="#main" className="qd-skip">본문으로 건너뛰기</a>
       <Rail
         items={menu}
         home={home}
@@ -331,7 +333,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </div>
 
         {/* 본문 여백은 정본 3단 반응 구간 (Q-Design 4장): 데스크톱 40 · 태블릿 28 · 폰 16 */}
-        <main className="qd-main mx-auto w-full max-w-[1320px] flex-1
+        <main id="main" tabIndex={-1} className="qd-main mx-auto w-full max-w-[1320px] flex-1 outline-none
                          max-lg:[--qd-main-pad-x:28px] max-md:[--qd-main-pad-x:16px]"><ClosedTabsProvider closed={closedTabs}>{children}</ClosedTabsProvider></main>
 
         {/* 바닥 여백은 떠 있는 뒤로가기(44px)가 바닥글을 덮지 않을 만큼. 정본 .qd-main 이 본문에 주는

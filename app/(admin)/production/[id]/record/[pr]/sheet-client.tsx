@@ -44,7 +44,7 @@ export default function RecordSheetClient({ initial, recordId, woId, title, lock
               </button>
             ))}
           </div>
-          <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="사유를 고르거나 적으십시오"
+          <input aria-label="고치는 사유" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="사유를 고르거나 적으십시오"
                  className="input mt-2 w-full" />
         </div>
       </section>

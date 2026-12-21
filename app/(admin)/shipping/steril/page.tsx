@@ -6,7 +6,7 @@ import { withActor } from '@/lib/db';
 import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { SHIPPING_NAV } from '../../sections';
-import { Panel, Empty } from '@/components/ui';
+import { Panel, Empty, ListSearch, Truncated } from '@/components/ui';
 import { SterilForm, SterilRow, type PlOpt, type SbRow } from '../shipping-forms';
 import { num } from '@/lib/fmt';
 import { todayKST } from '@/lib/kst';
@@ -20,11 +20,12 @@ export const dynamic = 'force-dynamic';
  */
 export const metadata = { title: '멸균 위탁' };
 
-export default async function SterilPage() {
+export default async function SterilPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const user = await requireUser();
   /* 열람자에게 열어 둔 화면이 아니다. 주소를 직접 쳐도 들어가지 못한다 */
   if (blocksScreen(user, '/shipping/steril')) return <Denied what="이 화면" need="생산관리자 또는 시스템관리자" />;
-
+  /* 멸균 배치 찾기 (전수 감사 U-15) - 배치 · 의뢰 · 증명서 번호, 업체, 담긴 로트 · 형명 */
+  const q = ((await searchParams).q || '').trim() || null;
 
   const d = await withActor(user.id, async (db) => ({
     lots: await db.rows<PlOpt>(
@@ -58,8 +59,19 @@ export default async function SterilPage() {
               coalesce((select sum(sbl.qty)::int from steril_batch_lot sbl
                          where sbl.steril_batch_id = sb.id), 0) as total
          from steril_batch sb
+        where ($1::text is null
+               or sb.batch_no ilike concat('%', $1::text, '%')
+               or sb.request_no ilike concat('%', $1::text, '%')
+               or sb.cert_no ilike concat('%', $1::text, '%')
+               or sb.vendor_name ilike concat('%', $1::text, '%')
+               or exists (select 1 from steril_batch_lot sbl
+                            join product_lot pl on pl.id = sbl.product_lot_id
+                            join item i on i.id = pl.item_id
+                           where sbl.steril_batch_id = sb.id
+                             and (pl.lot_no ilike concat('%', $1::text, '%')
+                                  or i.code ilike concat('%', $1::text, '%'))))
         order by sb.shipped_at desc nulls first, sb.batch_no desc
-        limit 100`),
+        limit 100`, [q]),
     today: todayKST(),
     /*
      * 박스 수량은 제품표준서가 정한다 (0069). 그런데 **어느 제품표준서인가**
@@ -102,8 +114,13 @@ export default async function SterilPage() {
       nav={<SubNav items={SHIPPING_NAV} />}
     >
 
-      <Panel>
-        {d.batches.length === 0 ? (
+      <Truncated shown={d.batches.length} cap={100} hint="더 앞의 배치는 배치 · 의뢰 · 증명서 번호나 담긴 로트로 검색하십시오" />
+
+      <Panel title="멸균 배치"
+             action={<ListSearch q={q} label="멸균 배치 찾기" placeholder="배치 · 의뢰 · 증명서 · 로트 · 형명" />}>
+        {d.batches.length === 0 && q ? (
+          <Empty hint="검색어를 지워 보십시오">찾는 멸균 배치가 없습니다</Empty>
+        ) : d.batches.length === 0 ? (
           <Empty hint="오른쪽 위 멸균 배치 만들기에서 보낼 제품 로트를 골라 묶습니다">
             멸균 배치가 없습니다
           </Empty>

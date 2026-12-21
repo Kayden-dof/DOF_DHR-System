@@ -241,7 +241,7 @@ export function SterilRow({ sb, today }: { sb: SbRow; today: string }) {
           <Tag tone={sb.received_at ? 'ok' : sb.shipped_at ? 'brand' : 'quiet'}>{stage}</Tag>
         </td>
         <td className="td text-right">
-          <button onClick={() => setOpen((v) => !v)} className="qd-text-action">
+          <button type="button" onClick={() => setOpen((v) => !v)} className="qd-text-action" aria-expanded={open}>
             {open ? '닫기' : '기록'}
           </button>
         </td>
@@ -335,6 +335,7 @@ function ReviewMarks({ review }: { review: SpecRow[] }) {
 export function ShipList({ lots, line, today }: { lots: ShipLot[]; line: ShipLine; today: string }) {
   /* 로트가 하나뿐이면 출고 칸을 펼친 채 연다 (사용자 2026-11-26 «출고 버튼 어디있어») */
   const [openId, setOpenId] = useState<string | null>(lots.length === 1 ? lots[0].id : null);
+  const uid = useId();
 
   return (
     <div className="qd-table-scroll">
@@ -355,9 +356,9 @@ export function ShipList({ lots, line, today }: { lots: ShipLot[]; line: ShipLin
             const days = daysUntilKST(l.expiry_date) ?? 0;
             return (
               <Fragment key={l.id}>
+                {/* 펼침 상태는 줄이 아니라 단추가 말한다 - 줄(tr)은 누를 수 있는 것으로 읽히지 않는다 (전수 감사 U-23) */}
                 <tr
                   onClick={() => setOpenId(open ? null : l.id)}
-                  aria-expanded={open}
                   className={`cursor-pointer ${open ? 'bg-brand-soft/60' : ''}`}
                 >
                   <td className="td font-mono font-semibold">{l.lot_no}</td>
@@ -380,12 +381,15 @@ export function ShipList({ lots, line, today }: { lots: ShipLot[]; line: ShipLin
                   </td>
                   <td className="td"><ReviewMarks review={l.review} /></td>
                   <td className="td text-right">
-                    {/* 줄 어디를 눌러도 열리지만, 단추가 보여야 찾는다 */}
-                    <button type="button" className="btn-ghost">{open ? '닫기' : '출고'}</button>
+                    {/* 줄 어디를 눌러도 열리지만, 단추가 보여야 찾는다. 줄의 누름이 받으므로 단추는 따로 받지 않는다 */}
+                    <button type="button" className="btn-ghost" aria-expanded={open}
+                            aria-controls={open ? `${uid}-${l.id}` : undefined}>
+                      {open ? '닫기' : '출고'}
+                    </button>
                   </td>
                 </tr>
                 {open && (
-                  <tr>
+                  <tr id={`${uid}-${l.id}`}>
                     <td colSpan={6} className="border-b border-line bg-canvas p-0">
                       <ShipRowForm lot={l} line={line} today={today} />
                     </td>

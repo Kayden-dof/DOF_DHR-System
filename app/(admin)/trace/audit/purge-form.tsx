@@ -29,7 +29,7 @@ export default function PurgeForm({ auditCount, loginCount, lastBackup }: {
         비웠는지 한 줄만 남고, <b className="text-ink">되돌릴 수 없습니다.</b> 지운 기록은 백업
         파일에만 남습니다.
       </p>
-      <p className={`mt-1 text-xs leading-relaxed ${stale ? 'font-bold text-warn' : 'text-muted'}`}>
+      <p className={`mt-1 text-xs leading-relaxed ${stale ? 'font-semibold text-warn' : 'text-muted'}`}>
         {lastBackup
           ? <>마지막 백업 {lastBackup.at}{lastBackup.daysAgo > 0 && ` (${lastBackup.daysAgo}일 전)`}.</>
           : <>받아 둔 백업이 없습니다.</>}

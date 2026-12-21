@@ -6,7 +6,7 @@ import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { settingsNav } from '../../sections';
 import { fmtDate } from '@/lib/fmt';
-import { Panel, Empty } from '@/components/ui';
+import { Panel, Empty, Truncated } from '@/components/ui';
 import {
   NewSupplierForm, SupplierRowView, PriceForm,
   type SupplierRow, type ItemOption,
@@ -108,6 +108,7 @@ export default async function SuppliersPage({ searchParams }: {
         )}
       </Panel>
 
+      <Truncated shown={d.prices.length} cap={20} hint="" />
       <Panel title="단가 등록" note="사용 단위 기준 공급가액">
         {writable && <PriceForm items={d.items} suppliers={d.suppliers} today={d.today ?? ''} />}
         {d.prices.length > 0 && (

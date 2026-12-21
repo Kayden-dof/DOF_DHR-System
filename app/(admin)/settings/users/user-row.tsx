@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { Dialog } from '@/components/dialog';
-import { Msg } from '@/components/ui';
+import { Msg, Tag } from '@/components/ui';
 import Toasts from '@/components/toast';
 import { ROLE_LABEL, ROLE_NOTE, ROLE_ORDER, type RoleCode } from '@/lib/roles';
 import { PIN_MIN_LENGTH } from '@/lib/auth-const';
@@ -49,16 +49,16 @@ export default function UserRowView(
         <td className="td tnum font-semibold">{u.login_code}</td>
         <td className="td">
           {u.full_name}
-          {isMe && <span className="chip ml-1.5 bg-brand-soft text-brand">나</span>}
-          {u.is_developer && <span className="chip ml-1.5 bg-warn-bg text-warn">개발</span>}
+          {isMe && <Tag tone="brand" className="ml-1.5">나</Tag>}
+          {u.is_developer && <Tag tone="warn" className="ml-1.5">개발</Tag>}
         </td>
         <td className="td">
           <div className="flex flex-wrap gap-1">
             {u.roles.length === 0 && <span className="text-xs text-faint">없음</span>}
             {u.roles.map((r) => (
-              <span key={r} className="chip bg-brand-soft text-brand">
+              <Tag key={r} tone="brand">
                 {ROLE_LABEL[r]}
-              </span>
+              </Tag>
             ))}
           </div>
         </td>
@@ -67,12 +67,12 @@ export default function UserRowView(
             <span className={`chip ${u.is_active ? 'bg-ok-bg text-ok' : 'bg-canvas text-faint'}`}>
               {u.is_active ? '활성' : '비활성'}
             </span>
-            {!u.can_login && <span className="chip bg-canvas text-muted">로그인 불가</span>}
+            {!u.can_login && <Tag tone="quiet">로그인 불가</Tag>}
             {u.can_login && !u.has_pin && (
-              <span className="chip bg-danger-bg text-danger">비밀번호 없음</span>
+              <Tag tone="danger">비밀번호 없음</Tag>
             )}
             {u.lock_seconds > 0 && (
-              <span className="chip bg-danger-bg text-danger">로그인 잠김</span>
+              <Tag tone="danger">로그인 잠김</Tag>
             )}
           </div>
         </td>
@@ -199,7 +199,7 @@ function RolePanel({ u, isMe, sysAdmin }: {
             * 빈 선택지를 둔다 (UI/UX 검수 2026-11-11). 전에는 남은 역할의 첫째가 골라져 있어
             * 고르지 않고 «부여» 를 누르면 작업자 역할이 붙었다.
             */}
-          <select name="role" required className="input flex-1" defaultValue="">
+          <select aria-label="부여할 역할" name="role" required className="input flex-1" defaultValue="">
             <option value="">부여할 역할 고르기</option>
             {missing.map((r) => (
               <option key={r} value={r}>
@@ -264,7 +264,7 @@ function PinPanel({ u, isMe, canReset }: { u: UserRow; isMe: boolean; canReset: 
       <form action={action} className="flex gap-2">
         <input type="hidden" name="id" value={u.id} />
         <input
-          name="pin"
+          aria-label="새 비밀번호" name="pin"
           type="password"
           inputMode="numeric"
           pattern="[0-9]*"

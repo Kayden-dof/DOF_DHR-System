@@ -3,7 +3,7 @@ import { withUser } from '@/lib/db';
 import { fmtDate } from '@/lib/fmt';
 import { WO_STATUS_LABEL } from '@/lib/forms';
 import Denied from '@/components/denied';
-import { Panel, Empty, Tag } from '@/components/ui';
+import { Panel, Empty, Tag, Truncated } from '@/components/ui';
 import { SubNav } from '../nav';
 import { PRODUCTION_NAV } from '../sections';
 import { PageShell, FilterBar } from '@/components/shell';
@@ -280,12 +280,14 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
           <form className="flex gap-2">
             {status && <input type="hidden" name="status" value={status} />}
             {due && <input type="hidden" name="due" value={due} />}
-            <input name="q" defaultValue={q ?? ''} autoComplete="off"
+            <input aria-label="배치 찾기" name="q" defaultValue={q ?? ''} autoComplete="off"
                    placeholder="배치번호 · 지시서번호" className="input w-64" />
             <button className="btn-ghost">검색</button>
           </form>
         }
       />
+
+      <Truncated shown={d.orders.length} cap={200} hint="찾는 배치가 없으면 상태로 거르거나 배치번호 · 지시서번호로 검색하십시오" />
 
       <Panel>
         {d.orders.length === 0 ? (

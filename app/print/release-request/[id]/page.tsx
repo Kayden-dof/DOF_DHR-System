@@ -93,8 +93,8 @@ export default async function ReleaseRequestSheet({
             이 회차에 무엇이 담겼는지가 대장에 남아 있지 않습니다.
           </p>
           <p className="mt-1.5 text-xs leading-relaxed text-muted">
-            담긴 제품 로트와 수량을 기록하기 시작한 것은 2026-09-09 부터입니다
-            (0105). 그 전에 나간 종이는 종이로 확인하십시오.
+            담긴 제품 로트와 수량을 기록하기 시작한 것은 2026-09-09 부터입니다.
+            그 전에 나간 종이는 종이로 확인하십시오.
           </p>
           <a href="/shipping" className="btn-ghost mt-4">돌아가기</a>
         </div>

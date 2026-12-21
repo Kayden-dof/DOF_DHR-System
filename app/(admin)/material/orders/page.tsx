@@ -8,7 +8,7 @@ import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
 import { fmtDate, num } from '@/lib/fmt';
-import { Panel, Empty, Tag } from '@/components/ui';
+import { Panel, Empty, Tag, ListSearch, Truncated } from '@/components/ui';
 import { NewOrder, EditOrder, CancelOrder, RestoreOrder, type OrderRow } from './order-forms';
 import ReceiveForm from '../receive-form';
 
@@ -27,7 +27,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   CANCELLED: { label: '취소', tone: 'faint' },
 };
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ item?: string; qty?: string }> }) {
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ item?: string; qty?: string; q?: string }> }) {
   const user = await requireUser();
   /* 열람자에게 열어 둔 화면이 아니다. 주소를 직접 쳐도 들어가지 못한다 */
   if (blocksScreen(user, '/material/orders')) return <Denied what="이 화면" need="생산관리자 또는 시스템관리자" />;
@@ -35,7 +35,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   /* 순수 열람자면 쓰기 단추를 아예 그리지 않는다 */
   const viewer = isViewerOnly(user.roles);
   const sp = await searchParams;
-
+  const q = (sp.q || '').trim() || null;
 
   const d = await withUser(user, async (db) => ({
     orders: await db.rows<OrderRow>(
@@ -50,8 +50,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
          join item i on i.id = po.item_id
          join supplier s on s.id = po.supplier_id
          join app_user u on u.id = po.ordered_by
+        where ($1::text is null
+               or po.po_no ilike concat('%', $1::text, '%')
+               or i.code ilike concat('%', $1::text, '%')
+               or i.name ilike concat('%', $1::text, '%')
+               or s.name ilike concat('%', $1::text, '%')
+               or po.doc_no ilike concat('%', $1::text, '%'))
         order by po.ordered_at desc, po.po_no desc
-        limit 200`),
+        limit 200`, [q]),
     /* 발주 · 입고 창의 자료 - 자재 개요와 같은 질의 (lib/purchase-forms-db.ts) */
     ...(await loadPurchaseForms(db)),
     alerts: await db.rows<{ id: string; code: string; name: string; usage_uom: string;
@@ -133,8 +139,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </Panel>
       )}
 
-      <Panel>
+      <Truncated shown={d.orders.length} cap={200} hint="찾는 발주가 없으면 발주번호 · 품목 · 공급자 · 기안 번호로 검색하십시오" />
+
+      <Panel title="발주 목록"
+             action={<ListSearch q={q} label="발주 찾기" placeholder="발주번호 · 품목 · 공급자 · 기안" />}>
         {d.orders.length === 0 ? (
+          q ? <Empty hint="검색어를 지워 보십시오">찾는 발주가 없습니다</Empty> :
           <Empty hint="오른쪽 위 발주 등록에서 품목과 공급자를 골라 넣습니다">
             등록된 발주가 없습니다
           </Empty>

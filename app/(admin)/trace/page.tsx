@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireUser, blocksScreen } from '@/lib/session';
 import { withUser } from '@/lib/db';
 import Denied from '@/components/denied';
-import { Panel, Empty, Tag } from '@/components/ui';
+import { Panel, Empty, Tag, Truncated } from '@/components/ui';
 import { PageShell } from '@/components/shell';
 import { SubNav } from '../nav';
 import { TRACE_NAV } from '../sections';
@@ -83,12 +83,13 @@ export default async function TracePage({ searchParams }: { searchParams: Search
       nav={<SubNav items={TRACE_NAV} />}
     >
       <form className="card flex gap-2 py-3">
-        <input name="q" defaultValue={q} autoComplete="off"
+        <input aria-label="번호로 찾기" name="q" defaultValue={q} autoComplete="off"
                placeholder="P2608-0001 · ML-2608-0003 · B2608-0001 · COA-..."
                className="input flex-1 font-mono" />
         <button className="btn-primary">찾기</button>
       </form>
 
+      {q && <Truncated shown={d.hits.length} cap={50} hint="번호를 더 길게 넣어 좁히십시오" />}
       {q && (
         <Panel title={`검색 결과 ${d.hits.length}건`}>
           {d.hits.length === 0 ? (

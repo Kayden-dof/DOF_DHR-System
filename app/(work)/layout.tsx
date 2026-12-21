@@ -62,6 +62,7 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
 
   return (
     <div className="touch flex min-h-screen flex-col bg-canvas">
+      <a href="#main" className="qd-skip">본문으로 건너뛰기</a>
       {/*
         * 현장 화면에서는 알리기만 한다. 비우는 일은 사무 화면에서 한다 -
         * 장갑 낀 손이 오가는 자리에 되돌릴 수 없는 단추를 두지 않는다.
@@ -124,7 +125,7 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6">{children}</main>
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6 outline-none">{children}</main>
 
       {/*
         * 자리 비움 잠금. 로그아웃이 아니라 화면만 덮는다. 세션은 8시간 그대로다.

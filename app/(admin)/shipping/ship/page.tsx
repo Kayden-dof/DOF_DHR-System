@@ -10,7 +10,7 @@ import { SubNav } from '../../nav';
 import { SHIPPING_NAV } from '../../sections';
 import { fmtDate, num } from '@/lib/fmt';
 import { PL_STATUS_LABEL } from '@/lib/forms';
-import { Panel, Empty, Tag } from '@/components/ui';
+import { Panel, Empty, Tag, ListSearch, Truncated } from '@/components/ui';
 import { shipReview } from '@/lib/ship-review';
 import { specMessage, type CutRowCell } from '@/lib/ship-check';
 import {
@@ -58,7 +58,7 @@ interface OpenLine extends ShipLine { item_id: string; due_on: string | null }
 /** 멸균 보고서를 생략한 로트 (0166) */
 interface SkipRow extends PlOpt { skip: string; skipped_by_name: string; skipped_at: string }
 
-type Search = Promise<{ c?: string; l?: string; done?: string }>;
+type Search = Promise<{ c?: string; l?: string; done?: string; q?: string }>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const LOTS = `
@@ -86,6 +86,8 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
   const sp = await searchParams;
   const cId = sp.c ?? '';
   const lId = sp.l ?? '';
+  /* 출고 · 인계 이력 찾기 (전수 감사 U-15) - 로트 · 형명 · 배치 · 거래처(요청 부서) · 주문(요청) 번호 */
+  const q = (sp.q || '').trim() || null;
 
   const d = await withActor(user.id, async (db) => {
     const customers = await db.rows<{ id: string; name: string; lines: number }>(
@@ -168,7 +170,14 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
            join app_user u on u.id = sh.shipped_by
            left join sales_order_line sl on sl.id = sh.sales_order_line_id
            left join sales_order o on o.id = sl.sales_order_id
-          order by sh.shipped_at desc, sh.id desc limit 100`),
+          where ($1::text is null
+                 or pl.lot_no ilike concat('%', $1::text, '%')
+                 or i.code ilike concat('%', $1::text, '%')
+                 or i.name ilike concat('%', $1::text, '%')
+                 or wo.batch_no ilike concat('%', $1::text, '%')
+                 or sh.customer_name ilike concat('%', $1::text, '%')
+                 or o.customer_po_no ilike concat('%', $1::text, '%'))
+          order by sh.shipped_at desc, sh.id desc limit 100`, [q]),
       /*
        * 요청 대장의 인계 (사용자 2026-12-10 «품질부터도 그럼 인계 이어줘야» · 차림표 점검). 나간 것을 한 화면에서
        * 보게 출고 이력 아래에 둔다. 출고 · 수입 · 공급내역에는 들지 않는다. 취소한 인계는 빼고, 적고 취소하는 것은 요청 화면에서
@@ -184,7 +193,14 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
            join work_order wo on wo.id = pl.work_order_id
            left join app_user u on u.id = h.registered_by
           where h.cancelled_at is null
-          order by h.handed_on desc, h.registered_at desc limit 100`),
+            and ($1::text is null
+                 or pl.lot_no ilike concat('%', $1::text, '%')
+                 or i.code ilike concat('%', $1::text, '%')
+                 or i.name ilike concat('%', $1::text, '%')
+                 or wo.batch_no ilike concat('%', $1::text, '%')
+                 or r.request_no ilike concat('%', $1::text, '%')
+                 or r.request_dept ilike concat('%', $1::text, '%'))
+          order by h.handed_on desc, h.registered_at desc limit 100`, [q]),
       today: todayKST(),
       /*
        * 방금 기록한 출고 (?done=). 기본 수량대로 나가면 그 주문 줄이 닫히거나 로트가 바닥나 출고 폼이
@@ -401,8 +417,14 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
         </Panel>
       )}
 
-      <Panel title="출고 이력">
-        {d.shipments.length === 0 ? (
+      <Truncated shown={d.shipments.length} cap={100} hint="더 앞의 출고는 로트 · 형명 · 배치 · 거래처 · 주문번호로 검색하십시오" />
+
+      <Panel title="출고 이력"
+             action={<ListSearch q={q} label="출고 · 인계 이력 찾기" placeholder="로트 · 형명 · 배치 · 거래처 · 주문번호"
+                                 keep={{ c: cId, l: lId }} />}>
+        {d.shipments.length === 0 && q ? (
+          <Empty hint="검색어를 지워 보십시오">찾는 출고가 없습니다</Empty>
+        ) : d.shipments.length === 0 ? (
           <Empty hint="위에서 발주 업체 · 주문 줄 · 로트를 골라 출고하면 여기 남습니다">
             출고 기록이 없습니다
           </Empty>
@@ -455,9 +477,13 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
         )}
       </Panel>
 
+      <Truncated shown={d.handovers.length} cap={100} hint="더 앞의 인계는 위 찾기 칸으로 검색하십시오" />
+
       <Panel title="인계 이력" note="품질 · 연구개발에 넘긴 샘플"
              info="요청 대장의 인계입니다. 출고 · 수입 · 공급내역에는 들지 않습니다. 적고 취소하는 것은 요청 화면에서 합니다.">
-        {d.handovers.length === 0 ? (
+        {d.handovers.length === 0 && q ? (
+          <Empty hint="검색어는 위 출고 이력 찾기 칸과 같습니다">찾는 인계가 없습니다</Empty>
+        ) : d.handovers.length === 0 ? (
           <Empty hint="요청 화면의 «인계 더하기»로 적으면 여기 남습니다">인계 기록이 없습니다</Empty>
         ) : (
           <div className="qd-table-scroll">

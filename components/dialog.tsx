@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { FormState } from '@/lib/forms';
+import { markOpened } from './dialog-notice';
 
 /* ---------------------------------------------------------------------------
    정정 팝업
@@ -23,11 +24,22 @@ import type { FormState } from '@/lib/forms';
    있어야 한다.
 --------------------------------------------------------------------------- */
 
+/* 창 안에서 Tab 이 도는 자리 */
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), '
+  + 'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function useDialog(...states: FormState[]) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenRaw] = useState(false);
   const ok = states.some((s) => s.ok);
 
-  useEffect(() => { if (ok) setOpen(false); }, [ok]);
+  useEffect(() => { if (ok) setOpenRaw(false); }, [ok]);
+
+  /* 여는 순간의 결과는 «지난 것» - 창 안의 Msg 가 다시 띄우지 않는다 (U-08) */
+  const setOpen = (v: boolean | ((was: boolean) => boolean)) => setOpenRaw((was) => {
+    const next = typeof v === 'function' ? v(was) : v;
+    if (next && !was) markOpened(states);
+    return next;
+  });
 
   return { open, setOpen };
 }
@@ -45,6 +57,33 @@ export function Dialog({
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
+  const box = useRef<HTMLDivElement>(null);
+
+  /*
+   * 열리면 초점을 창으로 옮기고 Tab 은 창 안에서만 돈다. 닫히면 연 단추로 돌아간다 (전수 감사 U-07).
+   * 첫 입력칸이 아니라 창 자체에 둔다 - 현장 패드에서 입력칸에 초점이 가면 화면 자판이 올라와 숫자판을 가린다.
+   */
+  useEffect(() => {
+    if (!open || !mounted) return;
+    const el = box.current;
+    if (!el) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    el.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const list = Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((n) => n.offsetParent !== null);
+      if (!list.length) { e.preventDefault(); return; }
+      const first = list[0], last = list[list.length - 1];
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || at === el || !el.contains(at))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (at === last || !el.contains(at))) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open, mounted]);
 
   /*
    * 팝업이 떠 있는 동안 뒤 화면이 따라 구르지 않게 한다. 현장에서 손가락으로
@@ -90,8 +129,8 @@ export function Dialog({
            onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
         {/* 면 · 머리 · 몸은 정본 대화상자(.qd-dialog-*)다. 층(z)은 이 시스템 사다리를 지킨다 -
             자리 비움 잠금(100)이 대화상자 위에 서야 한다 */}
-        <div role="dialog" aria-modal="true" aria-label={title}
-             className={`qd-dialog-content w-full${wide ? ' qd-dialog-content--wide' : ''}`}>
+        <div role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1}
+             className={`qd-dialog-content w-full outline-none${wide ? ' qd-dialog-content--wide' : ''}`}>
           <header className="qd-dialog-header">
             <div className="min-w-0">
               <h2 className="qd-dialog-title">{title}</h2>

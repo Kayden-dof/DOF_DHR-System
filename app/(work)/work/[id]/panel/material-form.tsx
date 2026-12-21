@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { FormState } from '@/lib/forms';
 import { daysUntilKST } from '@/lib/kst';
 import { fmtDate, num } from '@/lib/fmt';
-import { Msg } from '@/components/ui';
+import { Msg, Tag } from '@/components/ui';
 import NumPad from '@/components/num-pad';
 import { SolutionLotForm } from '@/app/(admin)/material/movement/movement-forms';
 import { altSuffix } from '@/lib/units';
@@ -211,7 +211,7 @@ export function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarn
                 <span className="flex flex-wrap items-center gap-2 font-mono text-base font-semibold">
                   {l.lot_no}
                   {bomItems.size > 0 && !bomItems.has(l.item_id) && (
-                    <span className="chip bg-warn-bg text-warn">구성표 밖</span>
+                    <Tag tone="warn">구성표 밖</Tag>
                   )}
                 </span>
                 <span className="text-xs text-muted">

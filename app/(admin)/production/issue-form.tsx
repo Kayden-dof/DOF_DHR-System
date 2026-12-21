@@ -349,7 +349,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             */}
           <label className="label">예정 생산 수량</label>
           <input
-            name="planned_units"
+            aria-label="예정 생산 수량" name="planned_units"
             type="number"
             min={1}
             inputMode="numeric"

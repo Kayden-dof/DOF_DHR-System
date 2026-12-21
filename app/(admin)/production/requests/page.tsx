@@ -2,7 +2,7 @@ import { requireUser, canWrite, blocksScreen } from '@/lib/session';
 import { withUser } from '@/lib/db';
 import { fmtDate } from '@/lib/fmt';
 import Denied from '@/components/denied';
-import { Panel, Empty, Tag } from '@/components/ui';
+import { Panel, Empty, Tag, Truncated } from '@/components/ui';
 import { SubNav } from '../../nav';
 import { PRODUCTION_NAV } from '../../sections';
 import { PageShell, FilterBar } from '@/components/shell';
@@ -97,15 +97,17 @@ export default async function RequestsPage({ searchParams }: { searchParams: Sea
         extra={
           <form className="flex flex-wrap gap-2">
             {stage && <input type="hidden" name="status" value={stage} />}
-            <select name="purpose" defaultValue={purpose ?? ''} className="input w-40">
+            <select aria-label="작업목적" name="purpose" defaultValue={purpose ?? ''} className="input w-40">
               <option value="">목적 전체</option>
               {PURPOSES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}
             </select>
-            <input name="q" defaultValue={q ?? ''} autoComplete="off" placeholder="번호 · 부서 · 요청자" className="input w-56" />
+            <input aria-label="요청 찾기" name="q" defaultValue={q ?? ''} autoComplete="off" placeholder="번호 · 부서 · 요청자" className="input w-56" />
             <button className="btn-ghost">찾기</button>
           </form>
         }
       />
+
+      <Truncated shown={d.rows.length} cap={200} hint="찾는 요청이 없으면 목적 · 단계로 거르거나 번호 · 부서 · 요청자로 검색하십시오" />
 
       <Panel>
         {d.rows.length === 0 ? (

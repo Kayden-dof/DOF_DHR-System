@@ -92,14 +92,14 @@ export function LabelPrintRow({ woId, p }: { woId: string; p: LabelPrint }) {
       <span className="tnum text-xs text-faint">{p.at} · {p.by_name}</span>
       <span className="ml-auto flex items-center gap-2">
         {!ask ? (
-          <button type="button" onClick={() => setAsk(true)} className="qd-text-action qd-text-action--danger">지우기</button>
+          <button type="button" onClick={() => setAsk(true)} className="btn-ghost">지우기</button>
         ) : (
           <form action={action} className="flex items-center gap-2">
             <input type="hidden" name="work_order_id" value={woId} />
             <input type="hidden" name="id" value={p.id} />
             <span className="text-xs text-muted">지우면 줄인 재고가 돌아갑니다</span>
             <input name="reason" required aria-label="지우는 사유" placeholder="사유 (예: 잘못 적음)"
-                   className="input h-10 w-44 py-0 text-sm" />
+                   className="input w-56" />
             <button type="submit" disabled={pending} className="btn-danger">지우기</button>
             <button type="button" onClick={() => setAsk(false)} className="btn-ghost">닫기</button>
           </form>

@@ -2,7 +2,7 @@ import { requireUser, blocksScreen } from '@/lib/session';
 import { withActor } from '@/lib/db';
 import Denied from '@/components/denied';
 import { PageShell } from '@/components/shell';
-import { Panel, TableWrap, Empty, Tag } from '@/components/ui';
+import { Panel, TableWrap, Empty, Tag, Truncated } from '@/components/ui';
 import { SubNav } from '../../nav';
 import { settingsNav } from '../../sections';
 import RestorePanel from './restore-panel';
@@ -152,6 +152,7 @@ export default async function BackupPage() {
         }
       />
 
+      <Truncated shown={d.logs.length} cap={20} hint="" />
       <Panel
         title="백업 대장"
         info="언제 누가 떴는지 남습니다. 파일 자체는 시스템에 담지 않습니다."
@@ -197,6 +198,7 @@ export default async function BackupPage() {
         )}
       </Panel>
 
+      <Truncated shown={d.restores.length} cap={20} hint="" />
       <Panel
         title="복구 대장"
         info="되돌린 사실은 복구가 덮지 않습니다. 이 표만은 그대로 쌓입니다."

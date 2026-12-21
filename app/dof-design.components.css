@@ -464,3 +464,20 @@ html :is(input, textarea):is(:autofill, :-webkit-autofill):disabled {
   }
 }
 }
+
+/* 본문으로 건너뛰기 (전수 감사 U-21). 화면 밖에 있다가 키보드 초점이 닿을 때만 왼쪽 위에 선다.
+   층은 머리 줄(z-20) 위 · 대화상자(60) 아래 */
+.qd-skip {
+  position: fixed;
+  left: 1rem;
+  top: 0.75rem;
+  z-index: 50;
+  transform: translateY(-200%);
+  padding: 0.625rem 1rem;
+  border-radius: var(--r-md);
+  background: var(--qd-surface);
+  color: var(--qd-text);
+  font-weight: 600;
+  box-shadow: 0 0 0 2px var(--color-brand);
+}
+.qd-skip:focus-visible { transform: none; }

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Tag } from '@/components/ui';
 
 export default function Denied({ what, need, children }: {
   what: string;
@@ -18,7 +19,7 @@ export default function Denied({ what, need, children }: {
      * 것이므로, 부품 자체에 표를 달고 그것을 본다.
      */
     <div data-denied className="card mx-auto max-w-lg p-6 text-center">
-      <p className="chip mx-auto bg-danger-bg text-danger">권한 없음</p>
+      <p><Tag tone="danger">권한 없음</Tag></p>
       <h1 className="mt-3 text-base font-semibold text-ink">{what}</h1>
       <p className="mt-1 text-sm leading-relaxed text-muted">
         {children ?? <>{need} 역할이 필요합니다. 필요하면 시스템관리자에게 역할 부여를 요청하십시오.</>}

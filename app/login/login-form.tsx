@@ -246,7 +246,8 @@ export default function LoginForm({ owners }: { owners: string[] }) {
           type="button"
           onClick={() => setAskReset((v) => !v)}
           aria-expanded={askReset}
-          className="rounded-md px-2 py-1 text-xs font-semibold text-muted transition-colors hover:text-brand"
+          /* 손가락이 닿는 높이 44px (전수 감사 U-21). 글자는 보조 동작답게 작게 둔다 */
+          className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-muted transition-colors hover:text-brand"
         >
           비밀번호 초기화
         </button>

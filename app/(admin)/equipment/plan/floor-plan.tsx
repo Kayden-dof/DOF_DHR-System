@@ -188,9 +188,10 @@ export function FloorPlan({ rooms, equipment, writable }: {
       <section className="qd-panel card min-w-0 overflow-hidden">
         {writable && (
           <div className="flex flex-wrap items-center gap-2 border-b border-line-soft px-4 py-3">
-            <div className="qd-tabs !mb-0" role="tablist" aria-label="배치도 손">
+            {/* 판을 바꾸는 탭이 아니라 같은 판에서 손을 고르는 것이라 눌림 단추로 읽게 한다 (전수 감사 U-23) */}
+            <div className="qd-tabs !mb-0" role="group" aria-label="배치도 손">
               {([['move', '설비 옮기기'], ['draw', '방 그리기']] as const).map(([k, label]) => (
-                <button key={k} type="button" role="tab" aria-selected={mode === k}
+                <button key={k} type="button" aria-pressed={mode === k}
                         onClick={() => { setMode(k); setArmed(null); }}
                         className={`qd-tab${mode === k ? ' qd-tab--active' : ''}`}>
                   {label}

@@ -6,7 +6,7 @@ import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { SHIPPING_NAV } from '../../sections';
 import { fmtDate } from '@/lib/fmt';
-import { Panel, Empty, Tag } from '@/components/ui';
+import { Panel, Empty, Tag, ListSearch, Truncated } from '@/components/ui';
 import {
   NewOrderForm, EditOrder, CancelOrderButton, CancelLineButton, CustomerButton,
   type ModelOpt, type CustomerOpt, type OrderHead, type LineRow,
@@ -47,10 +47,12 @@ interface OrderRow extends OrderHead {
   })[];
 }
 
-export default async function SalesOrdersPage() {
+export default async function SalesOrdersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const user = await requireUser();
   if (blocksScreen(user, '/shipping/orders')) return <Denied what="이 화면" need="생산관리자 또는 시스템관리자" />;
   const viewer = isViewerOnly(user.roles);
+  /* 주문 찾기 (전수 감사 U-15) - 고객 발주번호 · 거래처 · 줄의 형명. 찾으면 끝난 주문도 50건 밖까지 그 안에서 센다 */
+  const q = ((await searchParams).q || '').trim() || null;
 
   const d = await withUser(user, async (db) => ({
     orders: await db.rows<OrderRow>(
@@ -81,11 +83,18 @@ export default async function SalesOrdersPage() {
          from (select o.*, row_number() over (
                          partition by so_status(o.id) in ('DONE', 'CANCELLED')
                          order by o.ordered_on desc, o.created_at desc) as rn
-                 from sales_order o) o
+                 from sales_order o
+                where ($1::text is null
+                       or o.customer_po_no ilike concat('%', $1::text, '%')
+                       or exists (select 1 from customer c2
+                                   where c2.id = o.customer_id and c2.name ilike concat('%', $1::text, '%'))
+                       or exists (select 1 from sales_order_line l2 join item i2 on i2.id = l2.item_id
+                                   where l2.sales_order_id = o.id
+                                     and (i2.code ilike concat('%', $1::text, '%') or i2.name ilike concat('%', $1::text, '%'))))) o
          join customer c on c.id = o.customer_id
         /* 진행 중인 주문은 모두, 끝난 주문은 최근 50건 (수주 검토 M9 - 300건에서 잘라 진행 중이 빠지던 것) */
         where so_status(o.id) in ('OPEN', 'PARTIAL') or o.rn <= 50
-        order by o.ordered_on desc, o.created_at desc`),
+        order by o.ordered_on desc, o.created_at desc`, [q]),
     customers: await db.rows<CustomerOpt>(
       `select id, name, biz_no, contact_name, contact_phone, contact_email, address, note, is_active,
               price_per_cm2::float8 as price_per_cm2,
@@ -119,8 +128,11 @@ export default async function SalesOrdersPage() {
         </Panel>
       )}
 
-      <Panel title="진행 중인 주문" note="출고 마감일 · 납품요청일이 이른 것부터">
-        {open.length === 0 ? (
+      <Panel title="진행 중인 주문" note="출고 마감일 · 납품요청일이 이른 것부터"
+             action={<ListSearch q={q} label="주문 찾기" placeholder="고객 발주번호 · 거래처 · 형명" />}>
+        {open.length === 0 && q ? (
+          <Empty hint="찾는 주문이 끝난 주문이면 아래에 있습니다">진행 중인 주문 가운데 찾는 것이 없습니다</Empty>
+        ) : open.length === 0 ? (
           <Empty hint="위에서 거래처 · 고객 발주번호 · 형명 줄을 적어 등록합니다">진행 중인 주문이 없습니다</Empty>
         ) : (
           <div className="space-y-4">
@@ -130,6 +142,8 @@ export default async function SalesOrdersPage() {
           </div>
         )}
       </Panel>
+
+      <Truncated shown={closed.length} cap={50} hint="더 앞의 주문은 위 찾기 칸으로 검색하십시오" />
 
       {closed.length > 0 && (
         <Panel title="끝난 주문" note="출고 완료 · 취소, 최근 것부터">

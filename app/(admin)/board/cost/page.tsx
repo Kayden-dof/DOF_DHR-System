@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { withUser } from '@/lib/db';
 import { fmtDate, num } from '@/lib/fmt';
 import Denied from '@/components/denied';
-import { Panel, Empty } from '@/components/ui';
+import { Panel, Empty, Truncated } from '@/components/ui';
 import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { boardNav } from '../../sections';
@@ -337,6 +337,7 @@ export default async function CostPage() {
         );
       })()}
 
+      <Truncated shown={d.batches.length} cap={50} hint="" />
       <Panel title="배치별 원가">
         {d.batches.length === 0 ? (
           <Empty hint="생산에서 작업 지시를 발행하면 그 배치의 원가가 여기 잡힙니다">
@@ -384,6 +385,7 @@ export default async function CostPage() {
         )}
       </Panel>
 
+      <Truncated shown={d.research.length} cap={50} hint="" />
       <Panel title="연구용 샘플" note="원" info="정식 원가 · 마진과 따로 셉니다">
         {d.research.length === 0 ? (
           <Empty hint="생산에서 용도를 «연구용 샘플» 로 발행한 배치의 생산 비용이 여기 잡힙니다">
@@ -439,6 +441,7 @@ export default async function CostPage() {
         )}
       </Panel>
 
+      <Truncated shown={d.lots.length} cap={100} hint="" />
       <Panel
         title="제품 로트별 원가"
         info="배치 공통분은 조각 면적에 비례해 나눕니다"
@@ -546,6 +549,7 @@ export default async function CostPage() {
 
       {/* 경영 현황의 «이번 달 자재 입고» 가 여기로 내린다 (UI/UX 검수 2026-11-11) */}
       <div id="cost-spend" className="scroll-mt-6">
+      <Truncated shown={d.spend.length} cap={100} hint="" />
       <Panel title="자재 입고" note="발주 입고 · 매입 기준">
         {d.spend.length === 0 ? (
           <Empty hint="자재 입고 등록에 매입 단가를 함께 넣으면 달별로 쌓입니다">

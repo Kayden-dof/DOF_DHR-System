@@ -7,7 +7,7 @@ import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { PRODUCTION_NAV } from '../../sections';
 import { fmtDate, num } from '@/lib/fmt';
-import { Panel, Empty } from '@/components/ui';
+import { Panel, Empty, Truncated } from '@/components/ui';
 import {
   SolutionLotForm, type LotOpt, type SolutionItemOpt,
 } from '../../material/movement/movement-forms';
@@ -74,6 +74,7 @@ export default async function SolutionPage() {
           <SolutionLotForm items={d.solutions} lots={d.lots} fix={fixAt(user, '/material')} />
         </Panel>
 
+        <Truncated shown={d.solutionLots.length} cap={30} hint="더 앞의 원액 로트는 자재 › 재고에서 로트번호로 검색하십시오" />
         <Panel title="원액 로트 · 제조기록서" info="로트마다 한 번 적습니다">
           {d.solutionLots.length === 0 ? (
             <Empty hint="옆 원액 제조로 로트를 세우면 여기 나옵니다">원액 로트가 없습니다</Empty>

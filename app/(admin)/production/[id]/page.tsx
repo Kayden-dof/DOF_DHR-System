@@ -9,7 +9,7 @@ import { WO_STATUS_LABEL, PL_STATUS_LABEL } from '@/lib/forms';
 import { KIND_LABEL, viewHref } from '@/lib/print';
 import Denied from '@/components/denied';
 import { ChangeNote } from '@/components/change-note';
-import { Panel, Empty, Tag, Field } from '@/components/ui';
+import { Panel, Empty, Tag, Field, Truncated } from '@/components/ui';
 import WorkRequestForm, { LinkRequestForm, type ReqValue } from './request-form';
 import { OrderLinks, type OrderLinkRow } from './order-links';
 import { InfoLine } from '@/components/info-tip';
@@ -781,8 +781,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       <Panel
         title="일차별 기록지"
         note={d.days.some((r) => r.locked)
-          ? '인쇄하면 그 묶음이 잠깁니다 (S04) · 재발행하면 앞 종이는 회수해 아래 인쇄 이력에 적습니다'
-          : '인쇄하면 그 묶음이 잠깁니다 (S04)'}
+          ? '인쇄하면 그 묶음이 잠깁니다 · 재발행하면 앞 종이는 회수해 아래 인쇄 이력에 적습니다'
+          : '인쇄하면 그 묶음이 잠깁니다'}
         action={!readOnly && d.days.some((r) => r.locked) ? (
           <Link href={`/print/day-record/${wo.id}/all`} className="btn-ghost">
             묶음 발행 ({d.days.filter((r) => r.locked).length}건)
@@ -979,6 +979,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           </div>
         )}
       </Panel>
+
+      <Truncated shown={d.prints.length} cap={40} hint="앞의 회차는 추적 › 종이 확인에서 종이의 식별자로 찾습니다" />
 
       {d.prints.length > 0 && (
         <Panel

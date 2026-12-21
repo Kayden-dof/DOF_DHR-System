@@ -128,7 +128,7 @@ export function OperationCard({
       {pastRecs.slice(0, 3).map(pastButton)}
       {pastRecs.length > 3 && (
         <details>
-          <summary className="cursor-pointer py-1 text-sm font-semibold text-muted">
+          <summary className="cursor-pointer py-4 leading-6 text-sm font-semibold text-muted">
             나머지 <b className="tnum">{pastRecs.length - 3}</b>건
           </summary>
           <div className="mt-2 space-y-2">{pastRecs.slice(3).map(pastButton)}</div>
@@ -236,7 +236,7 @@ export function OperationCard({
             <SheetLoading br={br} cls="btn-primary" />
           )}
           <details className="rounded-md border border-line-soft px-3 py-2">
-            <summary className="cursor-pointer py-1 text-sm font-semibold text-muted">
+            <summary className="cursor-pointer py-4 leading-6 text-sm font-semibold text-muted">
               기록서에 칸이 없는 자재 넣기
             </summary>
             <MaterialForm woId={woId} rec={rec} op={op} lots={lots} sheets={sheets}

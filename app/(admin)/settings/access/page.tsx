@@ -344,9 +344,8 @@ export default async function AccessPage({ searchParams }: {
         * 돌리게 한다.
         */}
       <InfoLine>
-        이 표는 화면의 판정을 옮겨 적은 것입니다. 둘이 갈라지면 표가 거짓말이
-        되므로, <code className="text-muted">npm run access</code> 가 역할마다
-        실제로 전 화면을 두드려 이 표와 대조하고 한 칸이라도 다르면 멈춥니다.
+        이 표는 화면의 판정을 옮겨 적은 것입니다. 역할마다 실제로 전 화면을 열어 보는
+        점검이 이 표와 대조하고, 한 칸이라도 다르면 멈춥니다.
       </InfoLine>
     </PageShell>
   );

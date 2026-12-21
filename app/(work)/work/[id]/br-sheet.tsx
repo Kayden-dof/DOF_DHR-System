@@ -425,13 +425,14 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
             const left = formEmpty(f);
             return (
               <button key={f.docId} type="button" role="tab" aria-selected={on}
+                      id={`brtab-${f.docId}`} aria-controls="br-sheet-panel"
                       disabled={saving || busy} onClick={() => { if (!on) switchTo(f.docId); }}
                       className={`qd-tab flex items-center gap-1.5${on ? ' qd-tab--active' : ''}`}>
                 {f.label}
                 <span className="font-mono text-xs text-faint">{f.docNo}</span>
                 {ro ? null
-                  : !f.inUse ? <span className="chip bg-surface-sub text-muted">해당할 때만</span>
-                  : left > 0 ? <span className="chip bg-warn-bg text-warn">빈 칸 {left}</span> : null}
+                  : !f.inUse ? <Tag tone="quiet">해당할 때만</Tag>
+                  : left > 0 ? <Tag tone="warn">빈 칸 {left}</Tag> : null}
               </button>
             );
           })}
@@ -440,7 +441,8 @@ export function BrSheetView({ sheet, onSheet, onClose, busy, ctx, endSlot, readO
 
       {notice && <div className="border-b border-line bg-surface px-4 py-3">{notice}</div>}
 
-      <div ref={wrap} className="flex-1 overflow-auto px-2 py-3">
+      <div ref={wrap} className="flex-1 overflow-auto px-2 py-3"
+           {...(tabs.length > 1 ? { id: 'br-sheet-panel', role: 'tabpanel', 'aria-labelledby': `brtab-${sheet.docId}` } : {})}>
         {sheet.solutionCheck && sheet.solutionCheck.length > 0 && <SolutionCheckPanel rows={sheet.solutionCheck} />}
         {/* 적으면 바로 투입 (사용자 2026-12-03 «넣고 자동으로도») - 방금 칸을 적으며 넣은 원액 */}
         {sheet.autoIssued && sheet.autoIssued.length > 0 && (
@@ -678,11 +680,11 @@ function EquipPicker({ cell, refs, ctx, busy, error, onSave, onClose }: {
                     data-on={on} className="tile">
               <span className="flex flex-wrap items-center gap-2 font-mono text-base font-semibold">
                 {on ? '■' : '□'} {q.code}
-                {!linkedIds.has(q.id) && <span className="chip bg-warn-bg text-warn">표준서 밖</span>}
+                {!linkedIds.has(q.id) && <Tag tone="warn">표준서 밖</Tag>}
                 {gone && (
-                  <span className="chip bg-danger-bg text-danger">
+                  <Tag tone="danger">
                     {q.valid_until ? '밸리데이션 기한 경과' : '밸리데이션 기록 없음'}
-                  </span>
+                  </Tag>
                 )}
               </span>
               <span className="text-xs text-muted">
@@ -823,7 +825,7 @@ function LotPicker({ cell, ctx, busy, error, onSave, onNone, onClose }: {
                     data-on={lotId === l.id} className="tile">
               <span className="flex flex-wrap items-center gap-2 font-mono text-base font-semibold">
                 {l.lot_no}
-                {outside && <span className="chip bg-warn-bg text-warn">구성표 밖</span>}
+                {outside && <Tag tone="warn">구성표 밖</Tag>}
               </span>
               <span className="text-xs text-muted">
                 {l.item_name} · {l.research
@@ -920,7 +922,7 @@ function LotNoPicker({ cell, ctx, busy, error, onSave, onClose }: {
       )}
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <input value={text} onChange={(ev) => setText(ev.target.value)}
+        <input aria-label="로트 번호" value={text} onChange={(ev) => setText(ev.target.value)}
                placeholder={pool.length ? '목록에 없으면 로트 번호를 적으십시오' : '로트 번호'}
                className="input min-w-0 flex-1 font-mono" />
         <button type="button" disabled={busy || !text.trim() || text.trim() === cell.v}
@@ -1357,7 +1359,7 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
 
       {cell.k === 'text' && (
         <div className="mt-3">
-          <textarea value={text} onChange={(ev) => setText(ev.target.value)} rows={3}
+          <textarea aria-label="적을 내용" value={text} onChange={(ev) => setText(ev.target.value)} rows={3}
                     placeholder={cell.u ? `${cell.u} 로 시작하는 번호` : '적을 내용'}
                     className="input min-h-24 w-full py-2" />
           <button type="button" disabled={busy} onClick={() => onSave(text.trim())}
@@ -1369,7 +1371,7 @@ function FieldEditor({ cell, workDate, basis, busy, error, onSave, onCancel, equ
       {cell.k === 'date' && (
         <div className="mt-3 space-y-2">
           <div className="flex flex-wrap items-end gap-2">
-            <input type="date" value={day} onChange={(ev) => setDay(ev.target.value)} className="input w-44 tnum" />
+            <input aria-label="날짜" type="date" value={day} onChange={(ev) => setDay(ev.target.value)} className="input w-44 tnum" />
             <button type="button" disabled={busy} onClick={() => { const t = ymd(); setDay(t); onSave(t); }}
                     className="btn-ghost">오늘</button>
           </div>
@@ -1432,7 +1434,7 @@ function SignEditor({ cell, sheet, busy, error, onSave, onCancel }: {
 
       {isDate ? (
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <input type="date" value={val} max={ymd()} onChange={(ev) => setVal(ev.target.value)}
+          <input aria-label="날짜" type="date" value={val} max={ymd()} onChange={(ev) => setVal(ev.target.value)}
                  className="input w-44 tnum" />
           {/*
             * .tile 은 세로로 쌓는 판이라 «작업일» 과 날짜가 두 줄로 갈라져 옆 날짜 칸보다
@@ -1465,7 +1467,7 @@ function SignEditor({ cell, sheet, busy, error, onSave, onCancel }: {
                       data-on={why === w} className="tile">{w}</button>
             ))}
           </div>
-          <textarea value={why} onChange={(ev) => setWhy(ev.target.value)} rows={2} placeholder="사유"
+          <textarea aria-label="사유" value={why} onChange={(ev) => setWhy(ev.target.value)} rows={2} placeholder="사유"
                     className="input mt-2 min-h-20 w-full py-2" />
         </div>
       )}
@@ -1508,10 +1510,10 @@ function TimePair({ s, e, dated, busy, onDone }: {
     <div className="flex flex-wrap items-center gap-2">
       <span className="w-12 text-base font-semibold text-ink">{label}</span>
       {dated && (
-        <input type="date" value={v.d} onChange={(ev) => set({ ...v, d: ev.target.value })} className="input w-44 tnum" />
+        <input aria-label={`${label} 날짜`} type="date" value={v.d} onChange={(ev) => set({ ...v, d: ev.target.value })} className="input w-44 tnum" />
       )}
       {/* «오후 12:10» 과 시계 표시가 다 보이는 폭 (사용자 2026-11-20 «오른쪽 짤려서 시간 잘 안보인다») */}
-      <input type="time" value={v.t} onChange={(ev) => set({ ...v, t: ev.target.value })} className="input w-48 tnum" />
+      <input aria-label={`${label} 시각`} type="time" value={v.t} onChange={(ev) => set({ ...v, t: ev.target.value })} className="input w-48 tnum" />
       <button type="button" disabled={busy}
               onClick={() => {
                 const now = { d: ymd(), t: hhmm() };
@@ -1547,7 +1549,7 @@ function SolutionCheckPanel({ rows }: { rows: SolutionCheckRow[] }) {
     s === 'diff' ? <Tag tone="warn">다름</Tag> : s === 'blank' ? <Tag>안 적음</Tag> : <Tag tone="ok">같음</Tag>;
   return (
     <details open={diff > 0} className="mx-auto mb-3 max-w-3xl rounded-md border border-line-soft bg-surface px-3 py-2">
-      <summary className="cursor-pointer py-1 text-sm font-semibold text-ink">
+      <summary className="cursor-pointer py-4 leading-6 text-sm font-semibold text-ink">
         원료 차감과 기록서{' '}
         {diff > 0 ? <Tag tone="warn">다름 {diff}</Tag> : blank > 0 ? <Tag>안 적음 {blank}</Tag> : <Tag tone="ok">같음</Tag>}
       </summary>

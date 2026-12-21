@@ -202,7 +202,7 @@ export function NewEquipment() {
             * 기록에 적히는 값이다. 등록한 뒤에는 고칠 수 없다 - 이미 그 코드로
             * 적힌 기록이 있으면 그 기록이 가리키는 대상이 바뀌어 버린다.
             */}
-          <input name="code" required autoComplete="off" placeholder="FD-01"
+          <input aria-label="설비 코드" name="code" required autoComplete="off" placeholder="FD-01"
                  className="input font-mono" />
         </div>
         <div className="lg:col-span-2">

@@ -1,6 +1,7 @@
 'use client';
 
 import { useBrSheet, formEmpty } from '../br-sheet';
+import { Tag } from '@/components/ui';
 
 /* ---------------------------------------------------------------------------
    공정 판의 기록서 단추 - 양식마다 하나 (본 기록서가 처음 · 2026-11-12)
@@ -25,7 +26,7 @@ export function FormOpeners({ br, first, primary, onOpen, view = false }: {
                   className={`${lead ? 'btn-primary' : 'btn-ghost'} w-full`}>
             {i === 0 ? first : `${f.label} ${view ? '보기' : '열기'}`}
             {view ? null
-              : !f.inUse ? <span className="chip bg-surface-sub text-muted">해당할 때만</span>
+              : !f.inUse ? <Tag tone="quiet">해당할 때만</Tag>
               : left > 0 ? <span className={`chip ${lead ? 'bg-white/90' : 'bg-warn-bg'} text-warn`}>빈 칸 {left}</span>
               : null}
           </button>

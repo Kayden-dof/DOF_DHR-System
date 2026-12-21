@@ -1,5 +1,6 @@
 import type { FormState } from '@/lib/forms';
 import { InfoTip } from '@/components/info-tip';
+import { openedBefore } from '@/components/dialog-notice';
 
 /* ---------------------------------------------------------------------------
    공용 조각
@@ -13,6 +14,8 @@ import { InfoTip } from '@/components/info-tip';
 
 /* 서버 액션 결과 표시. 성공도 실패도 같은 자리에 나온다. */
 export function Msg({ state, className = '' }: { state: FormState; className?: string }) {
+  /* 대화 창을 다시 열었을 때 지난 결과를 새 일처럼 띄우지 않는다 (components/dialog-notice · U-08) */
+  if (openedBefore(state)) return null;
   if (state.error) {
     return (
       <p
@@ -254,10 +257,11 @@ export const tagHangul = (n: React.ReactNode) =>
  * 중립(quiet · faint)에는 붙이지 않는다 - 붙이면 모든 조각이 똑같아진다.
  */
 export function Tag({
-  tone = 'quiet', children,
-}: { tone?: keyof typeof TONE | string; children: React.ReactNode }) {
+  tone = 'quiet', children, className = '',
+}: { tone?: keyof typeof TONE | string; children: React.ReactNode;
+     /** 자리 잡기(여백)만 */ className?: string }) {
   return (
-    <span className={`qd-tag qd-tag--sm ${TONE[tone] ?? TONE.quiet}`}
+    <span className={`qd-tag qd-tag--sm ${TONE[tone] ?? TONE.quiet}${className ? ` ${className}` : ''}`}
           data-hangul={tagHangul(children)}>
       {DOT.has(tone) && <span aria-hidden className="qd-tag-dot" />}
       {children}
@@ -299,6 +303,32 @@ export function Caution({ children }: { children: React.ReactNode }) {
 }
 
 /* ---------------------------------------------------------------------------
+   목록 찾기 칸 (전수 감사 U-15)
+
+   주소의 q 로 보낸다 - 새로 고치거나 주소를 건네도 같은 목록이 선다. 화면의 다른
+   거르기 값(keep)은 숨은 칸으로 함께 넘겨 찾는 사이에 풀리지 않게 한다.
+--------------------------------------------------------------------------- */
+export function ListSearch({ q, label, placeholder, keep }: {
+  q: string | null; label: string; placeholder: string;
+  keep?: Record<string, string | null | undefined>;
+}) {
+  return (
+    <form role="search" className="flex gap-2">
+      {Object.entries(keep ?? {}).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
+      <input aria-label={label} name="q" defaultValue={q ?? ''} autoComplete="off"
+             placeholder={placeholder} className="input w-64" />
+      <button className="btn-ghost">검색</button>
+      {q && (
+        <a className="btn-ghost"
+           href={`?${new URLSearchParams(Object.entries(keep ?? {}).filter((e): e is [string, string] => !!e[1])).toString()}`}>
+          지우기
+        </a>
+      )}
+    </form>
+  );
+}
+
+/* ---------------------------------------------------------------------------
    잘린 목록 알림
 
    목록에 상한을 두면 화면이 빨라지지만, 자른 사실을 적지 않으면 보는 사람은
@@ -313,7 +343,7 @@ export function Truncated({ shown, cap, hint }: {
   return (
     <p className="qd-panel card px-4 py-2.5 text-xs leading-relaxed text-muted">
       최근 <b className="tnum text-ink">{cap}</b>건만 보이고 있습니다.
-      {hint ? <> {hint}</> : ' 찾는 것이 없으면 위에서 걸러 내거나 검색하십시오.'}
+      {hint === undefined ? ' 찾는 것이 없으면 위에서 걸러 내거나 검색하십시오.' : hint ? <> {hint}</> : null}
     </p>
   );
 }

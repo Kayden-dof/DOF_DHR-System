@@ -1047,6 +1047,13 @@ export function FormBody({ page, size, formPage, onCell, active }: {
                           : c.op || c.ck ? 'cond' : 'open') : undefined}
                       data-active={onCell && c.id && c.id === active ? '' : undefined}
                       onClick={onCell && c.id ? () => onCell(c) : undefined}
+                      /* 누를 수 있는 칸은 키보드로도 닿는다 - Tab 으로 옮기고 Enter · Space 로 연다 (전수 감사 U-13) */
+                      {...(onCell && c.id ? {
+                        tabIndex: 0, role: 'button', 'aria-label': c.lb || '칸',
+                        onKeyDown: (e: React.KeyboardEvent) => {
+                          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCell(c); }
+                        },
+                      } : {})}
                       style={{
                         textAlign: c.a === 'l' ? 'left' : c.a === 'r' ? 'right' : 'center',
                         fontSize: pt(c.s ?? 10), fontWeight: c.b ? 700 : 400,

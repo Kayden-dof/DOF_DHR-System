@@ -206,7 +206,7 @@ interface PgError {
 }
 
 const CONSTRAINT_LABEL: Record<string, string> = {
-  app_user_login_code_key: '이미 쓰이고 있는 로그인 번호입니다',
+  app_user_login_code_key: '이미 쓰이고 있는 사번입니다',
   numbering_rule_active_uniq:
     '같은 대상·품목에 활성 규칙이 이미 있습니다. 기존 규칙을 내린 뒤 등록하십시오',
   numbering_rule_seq_width_check: '순번 자릿수는 1~10 사이여야 합니다',
@@ -224,7 +224,7 @@ const CONSTRAINT_LABEL: Record<string, string> = {
 };
 
 const COLUMN_LABEL: Record<string, string> = {
-  login_code: '로그인 번호',
+  login_code: '사번',
   full_name: '이름',
   pattern: '패턴',
   effective_from: '시행일',
