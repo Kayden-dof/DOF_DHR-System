@@ -264,7 +264,7 @@ export default async function ProductionOverview() {
                   <IdCell id={b.batch_no} sub={b.wo_no} tone={b.status === 'IN_PROCESS' ? 'brand' : undefined} />
                   <TwoLine top={b.item_name} bottom={b.item_code} />
                   <Td nowrap className=" text-muted">{b.last_op ?? '착수 전'}</Td>
-                  <Td nowrap><Progress done={b.ops_done} total={b.ops_total} /></Td>
+                  <Td nowrap><Progress done={b.ops_done} total={b.ops_total} percent /></Td>
                   <Td right>{b.sheet_count}</Td>
                   <Td>
                     {/* 상태 · 연구용 배지를 세로로 쌓고 폭을 넓은 쪽에 맞춘다 (사용자 12-16 «네모칸 사이즈 맞춰줘») */}
