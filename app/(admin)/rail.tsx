@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import ThemeToggle from '@/components/theme-toggle';
+import type { ThemePref } from '@/lib/theme';
 import type { NavItem } from './nav';
 import { RAIL_COOKIE_PREFIX } from '@/lib/rail';
 import { LayoutDashboard } from '@/components/icons/LayoutDashboard';
@@ -19,6 +21,8 @@ import { ScrollText } from '@/components/icons/ScrollText';
 import { FileText } from '@/components/icons/FileText';
 import { ChevronLeft } from '@/components/icons/ChevronLeft';
 import { ChevronRight } from '@/components/icons/ChevronRight';
+import { Star } from '@/components/icons/Star';
+import type { FindScreen } from '@/components/find-unit';
 
 /* ---------------------------------------------------------------------------
    차림표 레일 (DOF Design 시스템 · 오너 결정 2026-11-07 «A · 레일»)
@@ -91,7 +95,15 @@ function tipAt(el: HTMLElement, label: string): Tip {
   return { label, top: r.top + r.height / 2, left: r.right + 8 };
 }
 
-function RailBody({ items, home, brand, brandMini, version, foot, mini = false, onToggle, onNavigate }: {
+/* 레일 메뉴 찾기 · 즐겨찾기 (사용자 2026-12-21 · Maison UX). 이름은 «구역 › 화면» */
+const screenName = (s: FindScreen) => (s.label === s.group ? s.label : `${s.group} › ${s.label}`);
+const normq = (v: string) => v.toLowerCase().replace(/[\s·›>/,()\-]/g, '');
+
+function RailBody({ items, home, brand, brandMini, version, foot, mini = false, onToggle, onNavigate,
+                    screens = [], favorites = [], theme = 'light' }: {
+  theme?: ThemePref;
+  screens?: FindScreen[];
+  favorites?: string[];
   items: NavItem[];
   home: Home;
   brand: React.ReactNode;
@@ -117,13 +129,66 @@ function RailBody({ items, home, brand, brandMini, version, foot, mini = false, 
 
   const short = version.split('.').slice(0, 2).join('.');
 
+  /* 메뉴 찾기 - 치면 차림표 자리에 맞는 화면만 늘어선다. 지우면 돌아온다 */
+  const [q, setQ] = useState('');
+  useEffect(() => { setQ(''); }, [path]);
+  const nq = normq(q);
+  const found = nq ? screens.filter((s) => normq(`${s.group}${s.label}`).includes(nq)).slice(0, 12) : [];
+  const favScreens = favorites
+    .map((f) => screens.find((s) => s.path === f))
+    .filter((s): s is FindScreen => !!s);
+
   return (
     <>
       <Link href={home.href} className="qd-rail-brand" aria-label={`${home.label}으로`} onClick={onNavigate}>
         {mini ? brandMini : brand}
       </Link>
 
+      {!mini && screens.length > 0 && (
+        <div className="qd-rail-find">
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Escape') setQ(''); }}
+            aria-label="메뉴 찾기"
+            placeholder="메뉴 찾기"
+            autoComplete="off"
+            className="qd-rail-find-input"
+          />
+        </div>
+      )}
+
+      {!mini && nq ? (
+        <nav className="qd-rail-nav" aria-label="찾은 메뉴">
+          {found.length === 0 && <p className="qd-rail-empty">맞는 메뉴가 없습니다</p>}
+          {found.map((s) => (
+            <Link key={s.path} href={s.path} className={`qd-nav-item${s.path === path ? ' is-active' : ''}`}
+                  onClick={onNavigate}>
+              <span className="qd-nav-label" data-hangul="">{screenName(s)}</span>
+            </Link>
+          ))}
+        </nav>
+      ) : (
       <nav className="qd-rail-nav" aria-label="차림표" onScroll={() => setTip(null)}>
+        {favScreens.length > 0 && (
+          <div className="qd-rail-favs" role="group" aria-label="즐겨찾기">
+            {!mini && <p className="qd-rail-group">즐겨찾기</p>}
+            {favScreens.map((s) => {
+              const on = s.path === path;
+              return (
+                <Link key={'f' + s.path} href={s.path} aria-current={on ? 'page' : undefined}
+                      aria-label={mini ? screenName(s) : undefined}
+                      className={`qd-nav-item qd-nav-item--fav${on ? ' is-active' : ''}`}
+                      onClick={onNavigate} {...tipProps(screenName(s))}>
+                  <span className="qd-nav-icon" aria-hidden><Star on size={14} /></span>
+                  {!mini && <span className="qd-nav-label" data-hangul="">{screenName(s)}</span>}
+                </Link>
+              );
+            })}
+            {!mini && <p className="qd-rail-group">메뉴</p>}
+          </div>
+        )}
         {items.map((it) => {
           const on = it.href === current;
           const Icon = ICON[it.href] ?? FileText;
@@ -143,6 +208,7 @@ function RailBody({ items, home, brand, brandMini, version, foot, mini = false, 
           );
         })}
       </nav>
+      )}
 
       {/* 접기 단추가 위, 판 번호가 아래 (사용자 2026-11-26 «이거 위아래 위치 바꿔줘») */}
       {onToggle && (
@@ -159,6 +225,9 @@ function RailBody({ items, home, brand, brandMini, version, foot, mini = false, 
           </button>
         </div>
       )}
+
+      {/* 화면 테마 (사용자 2026-12-21). 접힌 레일엔 자리가 없어 펼쳤을 때만 */}
+      {!mini && <ThemeToggle area="desk" pref={theme} compact />}
 
       {mini
         ? <div className="qd-rail-version-mini" aria-label={`DHR 판 ${version}`} tabIndex={-1}
@@ -189,6 +258,12 @@ export default function Rail(props: {
   who: string;
   /** 좁은 화면 머리 줄의 오른쪽 (개체 번호 찾기 등) */
   bar?: React.ReactNode;
+  /** 이 사람이 여는 메뉴 화면 - 메뉴 찾기 · 즐겨찾기 이름 (사용자 2026-12-21) */
+  screens?: FindScreen[];
+  /** 별을 찍은 화면 주소 (계정에 저장 · 0228) */
+  favorites?: string[];
+  /** 관리 화면 테마 (계정에 저장 · 0228) */
+  theme?: ThemePref;
 }) {
   const { collapsed: initialCollapsed, who, ...body } = props;
   const [open, setOpen] = useState(false);

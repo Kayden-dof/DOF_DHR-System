@@ -18,6 +18,8 @@ import IdleLock from '@/components/idle-lock';
 import { lockMinutes } from '@/lib/idle-lock';
 import Clock from '@/components/clock';
 import { RoleSwitch } from '@/components/role-picker';
+import ThemeSync from '@/components/theme-sync';
+import { themePref } from '@/lib/theme';
 
 /* ---------------------------------------------------------------------------
    현장 화면
@@ -40,8 +42,12 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
   const user = await requireUser();
 
   /* 시연 자료가 들어 있으면 모든 화면 맨 위에 알린다 (0049) */
-  const demo = await withActor(user.id, (db) =>
-    db.val<string>(`select seeded_at::text from demo_marker limit 1`));
+  /* 현장 화면 테마도 같은 왕복에 (0228 · 비면 다크) */
+  const headRow = await withActor(user.id, (db) => db.one<{ seeded_at: string | null; theme_pad: string | null }>(
+    `select (select seeded_at::text from demo_marker limit 1) as seeded_at,
+            (select theme_pad from user_ui_pref where user_id = $1) as theme_pad`, [user.id]));
+  const demo = headRow?.seeded_at ?? null;
+  const theme = themePref(headRow?.theme_pad, 'pad');
 
 
   /*
@@ -63,6 +69,7 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
   return (
     <div className="touch flex min-h-screen flex-col bg-canvas">
       <a href="#main" className="qd-skip">본문으로 건너뛰기</a>
+      <ThemeSync area="pad" pref={theme} />
       {/*
         * 현장 화면에서는 알리기만 한다. 비우는 일은 사무 화면에서 한다 -
         * 장갑 낀 손이 오가는 자리에 되돌릴 수 없는 단추를 두지 않는다.

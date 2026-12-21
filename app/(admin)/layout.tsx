@@ -25,6 +25,12 @@ import Rail from './rail';
 import { RAIL_COOKIE_PREFIX } from '@/lib/rail';
 import { APP_VERSION } from '@/lib/version';
 import { RoleSwitch } from '@/components/role-picker';
+import { Suspense } from 'react';
+import PageBar from '@/components/page-bar';
+import type { FindScreen } from '@/components/find-unit';
+import { normalizeFavorites } from '@/lib/ui-pref';
+import ThemeSync from '@/components/theme-sync';
+import { themePref } from '@/lib/theme';
 
 /* ---------------------------------------------------------------------------
    관리 화면
@@ -52,13 +58,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
    * 2026-11-25). 전에는 트랜잭션 둘에 질의 셋이었고, 머리줄은 화면마다 그린다.
    * 두드린 수는 지켜보는 사람일 때만 센다 - 아래 주석 그대로다.
    */
+  /* 즐겨찾기도 같은 한 질의에 싣는다 (0228 · 사용자 2026-12-21) - 머리줄은 화면마다 그린다 */
   const head = await withActor(user.id, (db) => db.one<{
-    seeded_at: string | null; gate_open: boolean | null; outside: number | null;
+    seeded_at: string | null; gate_open: boolean | null; outside: number | null; favorites: string[] | null;
+    theme: string | null;
   }>(watches
     ? `select (select seeded_at::text from demo_marker limit 1) as seeded_at,
-              only_demo_data() as gate_open, access_block_alert() as outside`
+              only_demo_data() as gate_open, access_block_alert() as outside,
+              (select favorites from user_ui_pref where user_id = $1) as favorites,
+              (select theme from user_ui_pref where user_id = $1) as theme`
     : `select (select seeded_at::text from demo_marker limit 1) as seeded_at,
-              only_demo_data() as gate_open, null::int as outside`));
+              only_demo_data() as gate_open, null::int as outside,
+              (select favorites from user_ui_pref where user_id = $1) as favorites,
+              (select theme from user_ui_pref where user_id = $1) as theme`, [user.id]));
   const demo = { seededAt: head?.seeded_at ?? undefined, gateOpen: head?.gate_open ?? undefined };
 
   /* ---------------------------------------------------------------------------
@@ -210,6 +222,22 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     ? { href: '/', label: '현황' }
     : { href: homePath(seat), label: items[0]?.label ?? '현황' };
 
+  /*
+   * 메뉴 화면 목록 - 통합 찾기 · 레일 메뉴 찾기 · 즐겨찾기 · 경로가 같이 쓴다 (사용자 2026-12-21).
+   * 권한 표가 곧 메뉴 표다. 이 사람이 못 여는 화면은 싣지 않는다. 현장(/work)은 관리 메뉴가 아니다.
+   */
+  const RENAME: Record<string, { group: string; label: string }> = {
+    '/': { group: '현황', label: '현황' },
+    '/board': { group: '경영', label: '경영 현황' },
+    '/board/cost': { group: '경영', label: '원가' },
+  };
+  const screens: FindScreen[] = ACCESS_ROWS
+    .filter((r) => r.path !== '/work' && canOpen(r.path, seat, user.screens))
+    .map((r) => ({ path: r.path, ...(RENAME[r.path] ?? { group: r.group, label: r.label }) }));
+  const theme = themePref(head?.theme, 'desk');
+  const favorites = normalizeFavorites(head?.favorites ?? [])
+    .filter((f) => screens.some((x) => x.path === f));
+
   const initial = user.full_name.slice(0, 1);
 
   /* 레일을 접어 두었는가. 계정별로 기억한다 (./rail.tsx) */
@@ -253,6 +281,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="flex min-h-screen flex-col bg-canvas lg:flex-row">
       {/* 키보드로 차림표를 건너 본문으로 (전수 감사 U-21). Tab 을 처음 누를 때만 보인다 */}
       <a href="#main" className="qd-skip">본문으로 건너뛰기</a>
+      <ThemeSync area="desk" pref={theme} />
       <Rail
         items={menu}
         home={home}
@@ -266,6 +295,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         brandMini={<span className="dof-rail-monogram"><BrandMonogram className="h-auto w-full text-2xl" /></span>}
         collapsed={railCollapsed}
         who={user.id}
+        screens={screens}
+        favorites={favorites}
+        theme={theme}
         foot={
           <>
             {/* 이름을 누르면 내 설정 (사용자 2026-11-20 · 자동 잠금 끄기) */}
@@ -307,7 +339,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
          * 이름이 서랍 안에 있으므로 머리 줄에도 같은 단추를 둔다.
          */
         bar={<>
-          <FindUnit />
+          <FindUnit screens={screens} />
           {/* 사용안내 질문창 (사용자 2026-12-10). 열람자 · 품질책임자도 쓴다 */}
           <HelpAsk links={helpLinks} />
           {toField}
@@ -326,11 +358,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           */}
         <div className="hidden items-center justify-end gap-3 px-10 pt-5 lg:flex">
           <Clock withDate className="text-xs text-faint" />
-          <FindUnit />
+          <FindUnit screens={screens} />
           <HelpAsk links={helpLinks} />
           {toField}
           {alert}
         </div>
+
+        {/*
+          * 경로 · 즐겨찾기 별 · 도움말 · 열린 화면 탭 (사용자 2026-12-21 · Maison UX · components/page-bar.tsx).
+          * 넓은 화면에만 - 좁은 화면은 머리 줄이 화면 이름을 들고, 패드에서 탭 줄은 자리만 먹는다.
+          */}
+        <Suspense fallback={null}>
+          <PageBar screens={screens} favorites={favorites} who={user.id} />
+        </Suspense>
 
         {/* 본문 여백은 정본 3단 반응 구간 (Q-Design 4장): 데스크톱 40 · 태블릿 28 · 폰 16 */}
         <main id="main" tabIndex={-1} className="qd-main mx-auto w-full max-w-[1320px] flex-1 outline-none

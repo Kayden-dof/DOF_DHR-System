@@ -126,3 +126,8 @@ export function menuOf(path: string | null | undefined): string | null {
 export function hasEntry(path: string): boolean {
   return ENTRIES.some((e) => e.path === path);
 }
+
+/** 화면 주소 → 그 화면의 안내 칸 (도움말 서랍 · 사용자 2026-12-21). 모르면 null */
+export function guideOf(path: string | null | undefined): GuideEntry | null {
+  return screenOf(path);
+}

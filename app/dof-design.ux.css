@@ -1,0 +1,169 @@
+/* =============================================================================
+   Maison 에서 가져온 UX 부품 (사용자 2026-12-21 «디자인중 UX 요소를 가져오라»)
+
+   B4(직각 · 무채색) 위에 얹는다. 색 · 모서리는 B4 이름을 그대로 읽는다 - 새 색을 들이지 않는다.
+     레일 메뉴 찾기 칸 · 즐겨찾기 묶음 · 본문 머리 띠(경로 · 별 · 도움말 · 열린 화면 탭) · 현황 편집
+   ============================================================================= */
+
+/* 레일 메뉴 찾기 */
+.qd-rail-find { padding: 0 0 10px; }
+.qd-rail-find-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 0;
+}
+.qd-rail-find-input::placeholder { color: var(--color-faint); }
+.qd-rail-find-input:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -1px; }
+.qd-rail-empty { padding: 8px 17px; font-size: 13px; color: var(--color-faint); }
+
+/* 즐겨찾기 묶음 - 차림표 맨 위. 이름표는 작게, 구분선 하나 */
+.qd-rail-group {
+  padding: 10px 17px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--color-faint);
+}
+.qd-rail-favs { padding-bottom: 4px; }
+.qd-rail-favs > .qd-rail-group:last-child { margin-top: 6px; border-top: 1px solid var(--color-line); padding-top: 12px; }
+.qd-nav-item--fav .qd-nav-icon { color: var(--color-warn); }
+.qd-nav-item--fav .qd-nav-label { font-size: 13px; }
+
+/* 본문 머리 띠 - .qd-main 과 같은 가로 여백 */
+.qd-pagebar {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 8px var(--qd-main-pad-x, 40px) 0;
+}
+
+/* 현황 편집 */
+.dhr-board-edit {
+  border: 1px dashed var(--color-line-strong);
+  background: var(--color-surface);
+  padding: 16px;
+}
+.dhr-board-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+.dhr-board-chip[aria-pressed='true'] { color: var(--color-ink); border-color: var(--color-ink); box-shadow: inset 0 -2px 0 var(--color-ink); }
+.dhr-board-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-line);
+}
+.dhr-board-grid { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dhr-board-grid > .is-wide { grid-column: 1 / -1; }
+@media (max-width: 1023px) { .dhr-board-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* =============================================================================
+   다크 (사용자 2026-12-21 «라이트모드 다크모드 시스템모드» · lib/theme.ts)
+
+   B4 의 무채 · 직각을 그대로 어둡게 옮긴다. 값은 Maison 다크에서 잰 그래파이트 단계
+   (바탕 #1e1e1e · 면 #2a2a2a · 눌린 면 #373737 · 선 #404040 · 글자 #f2f2f2).
+   포인트는 라이트의 먹색 자리를 밝은 글자색이 맡는다 - 색은 상태에만.
+   종이(.sheet)는 dof.palette.css 가 라이트로 다시 박아 다크에서도 종이색이다.
+
+   대비 (바탕 #1e1e1e 위)  글자 #f2f2f2 15.0 · 보조 #c7c7c7 10.1 · 옅은 #a9a9a9 7.3
+                          조작 윤곽 #7a7a7a 3.6 · 위험 #fe7873 6.9 · 정보 #74a7ff 6.9
+   ============================================================================= */
+@media screen {
+  html:root[data-theme='dark'] {
+    color-scheme: dark;
+    --dhr-canvas:      #1e1e1e;
+    --dhr-canvas-deep: #191919;
+    --dhr-surface:     #242424;
+    --dhr-surface-sub: #2e2e2e;
+    --dhr-surface-low: #1a1a1a;
+    --dhr-line:        #363636;
+    --dhr-line-soft:   #303030;
+    --dhr-line-strong: #4a4a4a;
+
+    --dhr-ink:   #f2f2f2;
+    --dhr-body:  #e2e2e2;
+    --dhr-muted: #c7c7c7;
+    --dhr-faint: #a9a9a9;
+    --dhr-on-accent: #141414;
+    --dhr-scrim: #000000;
+
+    /* 머리 띠 */
+    --dhr-indigo:       #2a2a2a;
+    --dhr-indigo-deep:  #242424;
+    --dhr-indigo-soft:  #1e1e1e;
+    --dhr-on-dark:      #f2f2f2;
+    --dhr-on-dark-mute: #c7c7c7;
+
+    /* 포인트 - 밝은 글자색 하나 (회사 강조색은 읽지 않는다 · B4 와 같다) */
+    --dhr-brand:      #f2f2f2;
+    --dhr-brand-deep: #ffffff;
+    --dhr-brand-mid:  #c7c7c7;
+    --dhr-brand-soft: #2a2a2a;
+    --dhr-brand-tint: #333333;
+    --dhr-brand-line: #4a4a4a;
+    --dhr-brand-pale: #8a8a8a;
+
+    /* 상태 */
+    --dhr-danger:      #fe7873;
+    --dhr-danger-bg:   #3a2222;
+    --dhr-danger-line: #5a3030;
+    --dhr-ok:          #7cc48a;
+    --dhr-ok-bg:       #1f3324;
+    --dhr-warn:        #ebb854;
+    --dhr-warn-bg:     #3a3020;
+    --dhr-info:        #74a7ff;
+    --dhr-info-bg:     #1e2a3d;
+    --dhr-vignette: none;
+
+    --sh-1: 0 1px 2px rgb(0 0 0 / .35);
+    --sh-2: 0 4px 12px rgb(0 0 0 / .45);
+    --sh-3: 0 12px 32px rgb(0 0 0 / .55);
+
+    --qd-ctl-src:  #7a7a7a;
+    --qd-ok-src:   #7cc48a;
+    --qd-warn-src: #ebb854;
+    --qd-info-src: #74a7ff;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   테마 고르기 (components/theme-toggle.tsx) - 세 칸 마디 단추, 직각
+----------------------------------------------------------------------------- */
+.dhr-theme { display: grid; gap: 6px; }
+.qd-rail .dhr-theme { padding: 8px 12px 4px; }
+.dhr-theme-label { font-size: 11px; color: var(--color-faint); }
+.dhr-theme-seg {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--color-line-strong);
+}
+.dhr-theme-opt {
+  min-height: 28px; padding: 0 6px; font-size: 12px; color: var(--color-muted);
+  background: transparent; cursor: pointer;
+}
+.dhr-theme-opt + .dhr-theme-opt { border-left: 1px solid var(--color-line-strong); }
+.dhr-theme-opt:hover { color: var(--color-ink); background: var(--color-surface-sub); }
+.dhr-theme-opt[aria-checked='true'] {
+  color: var(--color-ink); font-weight: 600; background: var(--color-surface);
+  box-shadow: inset 0 -2px 0 var(--color-ink);
+}
+.dhr-theme-opt:focus-visible { outline: 2px solid var(--color-ink); outline-offset: -2px; }
+.dhr-theme[data-big] .dhr-theme-opt { min-height: 48px; font-size: 15px; }
+.dhr-theme-err { font-size: 12px; color: var(--color-danger); }

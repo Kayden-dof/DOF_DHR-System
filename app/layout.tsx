@@ -5,6 +5,9 @@ import { getBrand, brandVars, brandMarkVar, darkTone } from '@/lib/brand';
 import { TopProgressBar } from '@/components/top-progress';
 import { StickyFocusGuard } from '@/components/sticky-focus-guard';
 import { InstallCapture } from '@/components/install-app';
+import { cookies, headers } from 'next/headers';
+import { PATH_HEADER } from '@/lib/auth-const';
+import { THEME_COOKIE, SYSTEM_THEME_SCRIPT, themeArea, themePref } from '@/lib/theme';
 
 /* ---------------------------------------------------------------------------
    최상위 틀
@@ -81,8 +84,10 @@ export async function generateViewport(): Promise<Viewport> {
    정본 팔레트가 읽는 자리(--qd-company-brand*)에 심는다 (app/dof.palette.css).
    설정을 못 읽으면 팔레트의 바닥값이 남아 화면이 비지 않는다.
 
-   data-theme="light" 는 이 시스템이 밝은 화면 하나라는 표시다. 정본 부품 가운데
-   테마를 묻는 것(색 스킴 · 로고 판)이 이것을 읽는다.
+   data-theme 은 라이트 · 다크 가운데 지금 그리는 쪽이다 (사용자 2026-12-21 · lib/theme.ts).
+   첫 그림은 쿠키로 정한다 - 관리 화면 기본 라이트, 현장(/work) 기본 다크, 종이(/print) 늘 라이트.
+   «시스템» 이면 <head> 의 한 줄이 그리기 전에 운영체제 설정을 읽는다. 화면을 옮겨 다닐 때는
+   자리마다의 틀이 ThemeSync 로 맞춘다 (최상위 틀은 다시 그려지지 않는다).
 
    진행선(누른 순간 위에 가는 선)과 초점 여백(따라오는 띠가 초점을 가리지 않게)은
    DOF Design 시스템의 부품이다 (2026-11-09 에 Q-Design 에서 갈라져 나왔다).
@@ -93,8 +98,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const brand = await getBrand();
   const { brandColor } = brand;
   const mark = brandMarkVar(brand);
+  const area = themeArea((await headers()).get(PATH_HEADER));
+  const jar = await cookies();
+  const pref = area === null ? 'light' : themePref(jar.get(THEME_COOKIE[area])?.value, area);
   return (
-    <html lang="ko" data-theme="light">
+    <html lang="ko" data-theme={pref === 'dark' ? 'dark' : 'light'} suppressHydrationWarning>
       <head>
         {/*
           * 모든 화면이 쓰는 글꼴 두 조각(라틴 · 숫자, 자주 쓰는 한글)을 문서와 함께 받기 시작한다
@@ -103,6 +111,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           */}
         <link rel="preload" href="/fonts/pretendard/pretendard-base.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/pretendard/pretendard-ks.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        {pref === 'system' && <script dangerouslySetInnerHTML={{ __html: SYSTEM_THEME_SCRIPT }} />}
         <style dangerouslySetInnerHTML={{
           __html: `:root{${brandVars(brandColor)}${mark ? `;${mark}` : ''}}`,
         }} />

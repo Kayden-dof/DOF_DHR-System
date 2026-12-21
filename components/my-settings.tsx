@@ -5,6 +5,8 @@ import { withActor } from '@/lib/db';
 import { Panel, Field } from '@/components/ui';
 import { IdleLockForm, LockMinutesForm } from './my-settings-forms';
 import { InstallApp } from './install-app';
+import ThemeToggle from './theme-toggle';
+import { themePref } from '@/lib/theme';
 
 /* ---------------------------------------------------------------------------
    내 설정 본문 (사용자 2026-11-20 · 2026-11-25)
@@ -20,9 +22,12 @@ import { InstallApp } from './install-app';
 --------------------------------------------------------------------------- */
 export async function MySettings({ user }: { user: SessionUser }) {
   const row = await withActor(user.id, (db) =>
-    db.one<{ off: boolean; desk: number | null; pad: number | null }>(
-      `select idle_lock_off as off, idle_lock_desk_min as desk, idle_lock_pad_min as pad
-         from app_user where id = $1`, [user.id]));
+    db.one<{ off: boolean; desk: number | null; pad: number | null;
+             theme: string | null; theme_pad: string | null }>(
+      `select u.idle_lock_off as off, u.idle_lock_desk_min as desk, u.idle_lock_pad_min as pad,
+              p.theme, p.theme_pad
+         from app_user u left join user_ui_pref p on p.user_id = u.id
+        where u.id = $1`, [user.id]));
 
   const admin = isAdmin(user.seat);
   const worker = isWorker(user.roles);
@@ -56,6 +61,27 @@ export async function MySettings({ user }: { user: SessionUser }) {
             {worker && <LockMinutesForm place="pad" value={row?.pad ?? null} />}
           </div>
           {admin && <IdleLockForm off={row?.off === true} worker={worker} />}
+        </Panel>
+      )}
+
+      {/* 화면 테마 (사용자 2026-12-21). 관리 화면 · 현장 화면 따로 - 비면 관리 라이트, 현장 다크 */}
+      {(desk || worker) && (
+        <Panel title="화면 테마"
+               info="시스템을 고르면 컴퓨터 · 패드의 밝기 설정을 따릅니다. 인쇄 화면은 늘 밝은 종이색입니다.">
+          <div className="grid items-start gap-4 px-4 py-4 sm:grid-cols-2">
+            {desk && (
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-ink">관리 화면</p>
+                <ThemeToggle area="desk" pref={themePref(row?.theme, 'desk')} compact />
+              </div>
+            )}
+            {worker && (
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-ink">현장 화면</p>
+                <ThemeToggle area="pad" pref={themePref(row?.theme_pad, 'pad')} compact big />
+              </div>
+            )}
+          </div>
         </Panel>
       )}
 

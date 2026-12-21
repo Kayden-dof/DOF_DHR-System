@@ -1,5 +1,6 @@
 import { requireUser } from '@/lib/session';
 import BackFab from '@/components/back-fab';
+import ThemeSync from '@/components/theme-sync';
 
 /* ---------------------------------------------------------------------------
    인쇄 화면
@@ -35,6 +36,8 @@ export default async function PrintLayout({ children }: { children: React.ReactN
   void user;
   return (
     <div className="print-scale min-h-screen bg-canvas py-6 print:bg-white print:py-0">
+      {/* 종이는 늘 라이트 - 다크 화면에서 건너와도 (lib/theme.ts) */}
+      <ThemeSync area={null} pref="light" />
       {children}
       {/*
         * 인쇄 화면에도 같은 자리에 둔다. 여기서 돌아갈 곳이 가장 많고 (배치 ·

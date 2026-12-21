@@ -19,8 +19,7 @@
      보조 글자 #525252  7.6 · 옅은 글자 #6B6B6B  5.1 · 조작 윤곽 #8A8A8A  3.3 (흰 면 위 3.4)
    ============================================================================= */
 @media screen {
-  html:root:not([data-theme='dark']),
-  html:root[data-theme] {
+  html:root:not([data-theme='dark']) {
     /* 면 */
     --dhr-canvas:      #FAFAFA;
     --dhr-canvas-deep: #F2F2F2;
