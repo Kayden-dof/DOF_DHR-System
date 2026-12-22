@@ -3,7 +3,8 @@ import {
   readAllow, allows, clientIp, readCountries, clientCountry,
   readPlaces, placeAllows, clientRegion, clientCity,
 } from '@/lib/net';
-import { SESSION_COOKIE, PATH_HEADER } from '@/lib/auth-const';
+import { SESSION_COOKIE, PATH_HEADER, OUTSIDE_HEADER } from '@/lib/auth-const';
+import { openedFromOutside } from '@/lib/app-start';
 
 /* ---------------------------------------------------------------------------
    접속지 제한 (망 경계)
@@ -116,6 +117,11 @@ export function proxy(req: NextRequest, event: NextFetchEvent) {
   const pass = () => {
     const h = new Headers(req.headers);
     h.set(PATH_HEADER, req.nextUrl.pathname);
+    /* 앱을 켠 것인가 - 현장 틀이 관리자를 제 첫 화면으로 보낼 때 본다 (lib/app-start.ts) */
+    h.delete(OUTSIDE_HEADER);
+    if (req.nextUrl.pathname === '/work' && req.nextUrl.search === '' && openedFromOutside(req.headers)) {
+      h.set(OUTSIDE_HEADER, '1');
+    }
     return NextResponse.next({ request: { headers: h } });
   };
 

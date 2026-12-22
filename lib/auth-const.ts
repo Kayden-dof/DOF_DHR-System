@@ -34,3 +34,6 @@ export const LOGIN_CODE_LENGTH = 6;
  * 두면 문이 아니라 창문이 된다.
  */
 export const PATH_HEADER = 'x-dhr-path';
+
+/** 앱을 켜거나 밖에서 곧장 현장 목록을 열었다는 표시. 미들웨어가 붙인다 (lib/app-start.ts) */
+export const OUTSIDE_HEADER = 'x-dhr-outside';

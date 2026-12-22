@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { withActor } from '@/lib/db';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { OUTSIDE_HEADER } from '@/lib/auth-const';
 import { requireUser, idleLockOff } from '@/lib/session';
 import { homePath, isAdmin, isWorker } from '@/lib/roles';
 import { BrandMark } from '@/components/brand-mark';
@@ -58,6 +60,11 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
   /* 품질책임자 · 경영열람은 현장 화면이 없다. «역할 없음» 이 아니라 그 역할의 첫 화면으로 보낸다
      (경영열람 → 경영 현황, 품질책임자 → 생산). 역할이 정말 없을 때만 «역할 없음» (12-10) */
   if (!isWorker(seat) && !isAdmin(seat)) redirect(homePath(seat));
+  /*
+   * 앱을 켜서 들어온 관리자는 제 첫 화면으로 (사용자 2026-12-22 · lib/app-start.ts). 이미 깔린 앱은
+   * /work 를 시작 주소로 들고 있다. 화면 안에서 «현장 화면» 을 눌러 온 것과 새로 고침은 그대로 둔다.
+   */
+  if (isAdmin(seat) && (await headers()).get(OUTSIDE_HEADER) === '1') redirect(homePath(seat));
 
   /* 질문창 답 속 화면 링크 - 이 사람이 여는 주소만 누르게 한다 (lib/help/links.ts · 2026-12-10) */
   const helpLinks = helpLinkPaths(ACCESS_ROWS.map((r) => r.path), (p) => canOpen(p, seat, user.screens));

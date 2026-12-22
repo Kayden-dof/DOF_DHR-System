@@ -64,10 +64,14 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     description: b.systemTagline || undefined,
 
     /*
-     * 현장 화면으로 들어간다. 패드를 드는 사람은 작업자이고, 관리 화면은
-     * 머리글의 단추로 건너간다. 관리자가 쓰는 데스크톱은 보통 설치하지 않는다.
+     * 고른 역할의 첫 화면으로 들어간다 (사용자 2026-12-22 · app/start/route.ts).
+     * 전에는 /work 로 박아 두어 생산관리자가 앱을 켜도 작업자 화면이 먼저 떴다.
+     *
+     * id 는 전 시작 주소 그대로 못 박는다. 적지 않으면 start_url 이 곧 id 라, 이미
+     * 깔린 앱이 다른 앱으로 읽혀 새 설정을 받지 못한다.
      */
-    start_url: '/work',
+    id: '/work',
+    start_url: '/start',
     scope: '/',
 
     display: 'standalone',
@@ -93,7 +97,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
 
     /* 홈 화면 아이콘을 길게 눌렀을 때 나오는 바로가기 */
     shortcuts: [
-      { name: '작업할 배치', url: '/work' },
+      /* list 는 일부러 고른 길이라는 표시다. 없으면 관리자를 첫 화면으로 돌려보낸다 */
+      { name: '작업할 배치', url: '/work?list=1' },
       { name: '관리 화면', url: '/' },
     ],
   };
