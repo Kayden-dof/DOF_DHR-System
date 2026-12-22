@@ -9,7 +9,7 @@ import { Empty } from '@/components/ui';
 import { PageShell, StatStrip, FilterBar, type StatItem } from '@/components/shell';
 import { statRows, mono } from '@/components/stat-rows';
 import { SubNav } from '../nav';
-import { isNoExpiry } from '@/lib/equipment-check';
+import { expiryState, isNoExpiry } from '@/lib/equipment-check';
 import { EQUIPMENT_NAV } from '../sections';
 import {
   NewEquipment, EquipCard, type EquipRow, type OpOption,
@@ -155,9 +155,8 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
   const active = d.equipment.filter((e) => e.is_active);
   /* 검교정 대상이 아닌 설비는 유효 · 임박 · 경과 어느 숫자에도 넣지 않는다 (0126) */
   const subject = active.filter((e) => e.check_cycle !== 'NONE');
-  const expired = subject.filter((e) => e.valid_until === null || (e.days_left ?? -1) < 0);
-  const soon = subject.filter(
-    (e) => e.days_left !== null && e.days_left >= 0 && e.days_left <= warnDays);
+  const expired = subject.filter((e) => expiryState(e, warnDays) === 'gone');
+  const soon = subject.filter((e) => expiryState(e, warnDays) === 'soon');
 
   /*
    * 숫자에 든 설비를 그대로 적는다. 뜻풀이가 아니라 항목이다 (사용자 지시).
@@ -244,6 +243,10 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
 
       {d.equipment.length > 0 && (
         <FilterBar
+          /* 들고 다니며 검교정 일자를 적어 오는 종이 (사용자 2026-12-22). 손볼 설비를 거른 화면에서만 낸다 */
+          extra={(f === 'soon' || f === 'gone' || f === 'due') && shown.length > 0 ? (
+            <Link href={`/print/equipment-check?f=${f}`} className="btn-ghost">점검표 인쇄</Link>
+          ) : null}
           items={[
             { href: link(), label: '전체', count: d.equipment.length, on: !f },
             ...FILTERS.map((x) => ({
