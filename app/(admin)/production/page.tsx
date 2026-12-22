@@ -193,15 +193,16 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
     /* 요청 대장에서 «연구용 · 정식 배치 발행» 으로 왔으면 그 요청 (0201). 열린 요청만 */
     fromRequest: readOnly || !sp.request || !UUID.test(sp.request) ? null : await db.one<FromRequest>(
       `select id::text, request_no, btrim(coalesce(request_dept, '') || ' ' || coalesce(requester, '')) as who,
-              case when $2 = 'RND' then 'RND' else 'STD' end as purpose
+              case when $2 = 'RND' then 'RND' else 'STD' end as purpose, request_due(lines)::text as due
          from request_ledger where id = $1::uuid and status = 'OPEN'`,
       [sp.request, sp.purpose ?? '']),
     /*
      * 연구용 샘플로 바로 낼 때 고를 열린 요청 (사용자 2026-12-03 «연구용 샘플배치도 작업지시서를 받을거니까 ... 연결되게»).
      * 배치 화면 «요청 잇기» 와 같은 목록이다.
      */
-    openRequests: readOnly ? [] : await db.rows<{ id: string; label: string }>(
-      `select id::text as id, concat(request_no, ' · ', coalesce(request_dept, ''), ' ', coalesce(requester, '')) as label
+    openRequests: readOnly ? [] : await db.rows<{ id: string; label: string; due: string | null }>(
+      `select id::text as id, concat(request_no, ' · ', coalesce(request_dept, ''), ' ', coalesce(requester, '')) as label,
+              request_due(lines)::text as due
          from request_ledger where status = 'OPEN' order by received_on desc, request_no desc limit 100`),
     finished: await db.rows<FinOpt>(
       `select id, code, name from item where type = 'FIN' and is_active order by code`),

@@ -103,7 +103,7 @@ export default async function Dashboard() {
             and o.ship_by <= t.d + ${TODO_DAYS}
          union all
          /* 열린 요청에 이은 지시의 완료예정일 - 지시가 끝났거나 취소되면 뺀다 */
-         select 'REQ', r.request_no, wo.batch_no, (x.complete_by - t.d), '/production/requests/' || r.id
+         select 'REQ', r.request_no, concat(wo.batch_no, ' · 완료예정일 ', x.complete_by::text), (x.complete_by - t.d), '/production/requests/' || r.id
            from request_ledger_wo x
            join request_ledger r on r.id = x.request_id
            join work_order wo on wo.id = x.work_order_id, t

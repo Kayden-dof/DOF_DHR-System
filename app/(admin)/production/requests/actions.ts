@@ -65,18 +65,28 @@ export async function updateRequest(_p: FormState, form: FormData): Promise<Form
     /* 접수일이 번호의 날짜와 다르면 DB 가 그 날짜의 다음 차례로 번호를 바꾼다 (0227) */
     const r = await withActor(me.id, async (db) => {
       const before = await db.one<{ request_no: string }>(`select request_no from request_ledger where id = $1`, [id]);
+      const dues = () => db.rows<{ wo: string; batch_no: string; by: string | null }>(
+        `select wo.id::text as wo, wo.batch_no, x.complete_by::text as by
+           from request_ledger_wo x join work_order wo on wo.id = x.work_order_id
+          where x.request_id = $1 and x.unlinked_at is null order by wo.batch_no`, [id]);
+      const was = new Map((await dues()).map((d) => [d.wo, d.by]));
       const after = await db.one<{ request_no: string }>(
         `update request_ledger
             set received_on = coalesce($2::date, received_on), request_dept = $3, requester = $4, purpose = $5,
                 purpose_note = $6, urgent = $7, lines = $8::jsonb, notes = $9
           where id = $1
           returning request_no`, [id, txt(form.get('received_on')), ...head(form)]);
-      return { before: before?.request_no, after: after?.request_no };
+      /* 납기를 고치면 그 납기를 따르던 지시의 완료예정일을 DB 가 함께 옮긴다 (0229) - 무엇이 바뀌었는지 알린다 */
+      const moved = (await dues()).filter((d) => d.by !== was.get(d.wo));
+      return { before: before?.request_no, after: after?.request_no, moved };
     }, { reason: '요청 고치기 (F705-01)' });
     bump(id);
-    return { ok: true, message: r.before && r.after && r.before !== r.after
+    revalidatePath('/');
+    for (const d of r.moved) revalidatePath(`/production/${d.wo}`);
+    return { ok: true, message: (r.before && r.after && r.before !== r.after
       ? `요청을 고쳤습니다. 접수일에 맞춰 번호가 ${r.before} → ${r.after} 로 바뀌었습니다.`
-      : '요청을 고쳤습니다.' };
+      : '요청을 고쳤습니다.')
+      + (r.moved.length ? ` 배치 ${r.moved.map((d) => d.batch_no).join(' · ')}의 완료예정일도 ${r.moved[0].by} 로 바뀌었습니다.` : '') };
   } catch (e) {
     return { error: dbMessage(e) };
   }

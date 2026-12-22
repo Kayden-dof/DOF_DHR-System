@@ -49,7 +49,7 @@ export interface FromPlan {
   id: string; label: string; dm: string; sheets: number | null; units: number | null; line: string | null;
 }
 /** 요청 대장에서 열었을 때 그 요청 (0201). 발행하면 이 지시가 그 요청에 이어진다. purpose 는 고른 단추(연구용 · 정식) */
-export interface FromRequest { id: string; request_no: string; who: string; purpose: 'STD' | 'RND' }
+export interface FromRequest { id: string; request_no: string; who: string; purpose: 'STD' | 'RND'; due: string | null }
 
 /* ---------------------------------------------------------------------------
    작업 지시 발행
@@ -62,7 +62,7 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
   /** 요청 대장에서 열었으면 그 요청 (0201) */
   fromRequest?: FromRequest | null;
   /** 연구용 샘플로 바로 낼 때 고를 열린 요청 (0201 · 사용자 2026-12-03) */
-  openRequests?: { id: string; label: string }[];
+  openRequests?: { id: string; label: string; due: string | null }[];
   masters: DmOpt[]; rawLots: RawLotOpt[]; finished: FinOpt[];
   /** 배치 계획에서 열었으면 그 계획 - 값을 채워 펼친 채로 연다 */
   fromPlan?: FromPlan | null;
@@ -131,6 +131,14 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
   const [reqMode, setReqMode] = useState<'new' | 'pick' | 'none'>(
     fromRequest || openRequests.length > 0 ? 'pick' : 'new');
   const [reqPurpose, setReqPurpose] = useState('SALES');
+  /*
+   * 완료예정일은 고른 요청의 납기로 채운다 (0229 · 사용자 2026-12-22). 사람이 고치면 그 값이 이긴다 - null 은
+   * «아직 손대지 않음». 이미 지난 납기는 넣지 않는다 - 발행일보다 이른 완료예정일은 DB 가 거부한다.
+   */
+  const [reqSel, setReqSel] = useState('');
+  const [completeBy, setCompleteBy] = useState<string | null>(null);
+  const reqDue = fromRequest ? fromRequest.due
+    : reqMode === 'pick' ? (openRequests.find((o) => o.id === reqSel)?.due ?? null) : null;
   useEffect(() => {
     if (rnd && reqMode === 'none') setReqMode(openRequests.length > 0 ? 'pick' : 'new');
   }, [rnd, reqMode, openRequests.length]);
@@ -436,7 +444,8 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
               {reqMode === 'pick' && (
                 <div className="mt-2 max-w-md">
                   <label className="label" htmlFor={`${uid}-request_id`}>요청 (F705)</label>
-                  <select id={`${uid}-request_id`} name="request_id" required defaultValue="" className="input">
+                  <select id={`${uid}-request_id`} name="request_id" required value={reqSel}
+                          onChange={(e) => { setReqSel(e.target.value); setCompleteBy(null); }} className="input">
                     <option value="">요청을 고르십시오</option>
                     {openRequests.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
                   </select>
@@ -487,7 +496,12 @@ export default function IssueForm({ masters, rawLots, finished, users, today, fi
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <div>
                 <label className="label" htmlFor={`${uid}-complete_by`}>완료예정일</label>
-                <input id={`${uid}-complete_by`} type="date" name="complete_by" className="input" />
+                <input id={`${uid}-complete_by`} type="date" name="complete_by" min={startOn || today}
+                       value={completeBy ?? (reqDue && reqDue >= today ? reqDue : '')}
+                       onChange={(e) => setCompleteBy(e.target.value)} className="input" />
+                {reqDue && (
+                  <p className="mt-1 text-xs text-muted">요청 납기 {reqDue}{reqDue < today ? ' (지남)' : ' · 비우면 이 날짜로 들어갑니다'}</p>
+                )}
               </div>
               <div className="sm:col-span-2">
                 <label className="label" htmlFor={`${uid}-instruction`}>생산팀 검토 &amp; 지시사항</label>

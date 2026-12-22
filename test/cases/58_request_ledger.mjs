@@ -99,6 +99,67 @@ export default [
 },
 
 {
+  id: 'RLG-11', expect: '확인',
+  name: '완료예정일이 요청 납기를 따라간다 - 이을 때 비면 채우고, 납기를 고치면 같이 바뀌고, 따로 정한 날짜 · 끝난 지시는 그대로 (0229)',
+  async run(t) {
+    const m = await master(t);
+    const lines = (due) => JSON.stringify([{ product: '메디포젠', model: 'PD05050510', qty: '320', due }]);
+    const setDue = (id, due) => as(t, m.admin, () => t.rows(
+      `update request_ledger set lines = $2::jsonb where id = $1`, [id, lines(due)]));
+    const by = (wo) => t.val(`select complete_by::text from v_work_request where work_order_id = $1`, [wo]);
+
+    /* 사람이 적는 꼴을 읽고, 날짜가 아니면 비운다. 여러 줄이면 이른 납기 */
+    const due = (l) => t.val(`select request_due($1::jsonb)::text`, [JSON.stringify(l)]);
+    t.eq(await due([{ due: '2031.01.15' }]), '2031-01-15', '점');
+    t.eq(await due([{ due: '2031-1-5' }]), '2031-01-05', '줄표');
+    t.eq(await due([{ due: '2031. 1. 15.' }]), '2031-01-15', '빈칸 · 끝 점');
+    t.eq(await due([{ due: '2031.03.01' }, { due: '2031.02.01' }, {}]), '2031-02-01', '이른 납기');
+    t.eq(await due([{ due: '1월 말' }, { due: '2031.02.31' }]), null, '날짜가 아니면 비운다');
+    t.eq(await due([]), null, '줄이 없으면 비운다');
+
+    const r = await mkReq(t, m);
+    await setDue(r, '2032.01.15');
+    const w1 = (await newWorkOrder(t, m)).id, w2 = (await newWorkOrder(t, m)).id, w3 = (await newWorkOrder(t, m)).id;
+    await link(t, m, r, w1);
+    await link(t, m, r, w2, '2032-01-10');
+    await link(t, m, r, w3);
+    t.eq(await by(w1), '2032-01-15', '비우고 이으면 납기로');
+    t.eq(await by(w2), '2032-01-10', '적은 날짜는 그대로');
+
+    await as(t, m.admin, () => t.rows(`update work_order set status = 'CANCELLED', cancelled_reason = '시험' where id = $1`, [w3]));
+    await setDue(r, '2032.02.20');
+    t.eq(await by(w1), '2032-02-20', '납기를 고치면 따라간다');
+    t.eq(await by(w2), '2032-01-10', '따로 정한 날짜는 그대로');
+    t.eq(await by(w3), '2032-01-15', '취소한 지시는 그대로');
+
+    /* 발행일보다 이른 납기로 고쳐도 요청은 고쳐지고, 지시의 날짜는 엉뚱하게 바뀌지 않는다 */
+    await setDue(r, '2020.02.20');
+    t.eq(await by(w1), '2032-02-20', '발행일보다 이른 납기는 옮기지 않는다');
+  },
+},
+
+{
+  id: 'RLG-12', expect: '거부',
+  name: '완료예정일은 발행일 · 배치 시작일보다 이를 수 없다 - 현황에 «341일 지남» 이 뜬 것 (사용자 12-22 · 0229)',
+  async run(t) {
+    const m = await master(t);
+    const r = await mkReq(t, m);
+    const w = (await newWorkOrder(t, m)).id;
+    await t.rejects(() => link(t, m, r, w, '2020-01-15'), { message: '완료예정일' });
+    const x = await link(t, m, r, w, '2032-01-15');
+    const set = (d) => as(t, m.admin, () => t.rows(`update request_ledger_wo set complete_by = $2::date where id = $1`, [x, d]));
+    await t.rejects(() => set('2020-01-15'), { message: '완료예정일' });
+    await as(t, m.admin, () => t.rows(
+      `insert into batch_plan (label, device_master_id, start_on, start_min, work_order_id, sheets, note, created_by)
+       values ('시험 계획', $1, '2032-01-10', 540, $2, 20, '', $3)`, [m.dm, w, m.admin]));
+    await t.rejects(() => set('2032-01-09'), { message: '시작일' });
+    await set('2032-01-10');
+    await set(null);
+    t.eq(await t.val(`select complete_by::text from request_ledger_wo where id = $1`, [x]), null, '일부러 비울 수 있다');
+  },
+},
+
+{
   id: 'RLG-02', expect: '확인',
   name: '기존 F705(work_request)는 요청 + 이음으로 옮겨지고 v_work_request 가 지시서 payload 칸 · 값을 그대로 낸다 · 두 번 옮겨도 하나',
   async run(t) {
