@@ -257,12 +257,12 @@ export default async function CostPage() {
         const c = rawQuoteCost(q);
         return (
           <Panel
-            title="원재료 견적 단가 · 돼지진피"
-            note={`${q.item} · ${q.supplier} · 견적 ${q.quoteNo} (${q.quotedOn}) · 원 · VAT 별도`}
+            title="원재료 매입 단가 · 돼지진피"
+            note={`${q.item} · ${q.supplier} · ${q.docKind} ${q.quoteNo} (${q.quotedOn}) · 원 · VAT 별도`}
             info={
               <>
-                첫 입고 전이라 견적서 금액으로 셈한 값입니다. 배치 원가는 지금처럼 입고 로트 단가 x 장입 장수로 잡히고,
-                이 값은 섞이지 않습니다. 환율은 {q.fxNote} {num(q.fx)}원/$ 입니다.
+                실제로 산 {q.docKind}의 달러 금액을 원화로 셈한 값입니다. 배치 원가는 입고 로트 단가 x 장입 장수로 잡히고
+                (로트 단가는 발주에 적은 발주서 금액에서), 이 판의 값과 섞이지 않습니다. 환율은 {q.fxNote} {num(q.fx)}원/$ 입니다.
                 장당 · cm² 당 값은 {FIRST_LOT_NOTE}(장당 약 {num(Math.round(FIRST_LOT_GRAM * 10) / 10)} g)으로 셈합니다. 두께별로 잰 값은 아직 없습니다.
               </>
             }
@@ -288,7 +288,7 @@ export default async function CostPage() {
                     </tr>
                   ))}
                   <tr>
-                    <td className="td">포장 · 데이터로거 · 용액 <span className="text-xs text-faint">한 번 보낼 때</span></td>
+                    <td className="td">데이터로거 · 포장 <span className="text-xs text-faint">한 번 보낼 때</span></td>
                     <td className="td" />
                     <td className="td tnum text-right">{usd(q.packagingUsd)}</td>
                     <td className="td tnum text-right">{won(q.packagingUsd * q.fx)}</td>

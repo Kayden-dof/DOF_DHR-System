@@ -4,7 +4,7 @@
    사용자 2026-12-16 «Porcine Dermis Kg 당 $896.10 - 원재료 단가다.. 경영화면에 반영해줘.
    저게 kg 당 단가고 +@ 금액으로 관세랑 운송비 같은게 있긴할거라».
 
-   근거: Collagen Solutions 견적서 QUO-DOF-04072025 (2025-04-16, Ex-Works)
+   근거 (처음): Collagen Solutions 견적서 QUO-DOF-04072025 (2025-04-16, Ex-Works) - 2026-12-22 실제 발주서로 바뀜 (아래)
      Porcine Dermis 20x20 cm 1.5~2 mm (Dermis)                    6 kg  US$896.10/kg
      Porcine Dermis 20x20 cm 2~2.5 mm (Dermis + Subcutaneous Fat)  4 kg  US$896.10/kg
      Packaging / datalogger / solutions                              1    US$450.00 (한 번 보낼 때)
@@ -37,6 +37,8 @@ export interface RawQuoteLine {
 export interface RawQuote {
   item: string;
   supplier: string;
+  /** 근거 문서의 이름 (견적 · 발주서) */
+  docKind: string;
   quoteNo: string;
   quotedOn: string;
   usdPerKg: number;
@@ -58,23 +60,32 @@ export const FIRST_LOT_GRAM = 5000 / 63;
 /** 실측의 출처 - 화면이 함께 적는다 */
 export const FIRST_LOT_NOTE = '첫 입고 PO-260923-01 실측 5 kg = 63장';
 
+/*
+ * 2026-12-22 사용자 «응 바꿔주세요» - 2025 Collagen Solutions 견적(US$896.10/kg, 20 x 20 cm) 대신 실제로 산
+ * 발주서로 바꾼다: Evergen PO No. QUO-DOF-09302026 (2026-10-10, 구매 명의 덕산하이켐, DAP · T/T 선불)
+ *   Porcine Dermis 25 x 25 cm 0.5~1 mm (Dermis)  5 kg x US$985.71 = US$4,928.55
+ *   Data logger · packaging                          US$450
+ *   합계                                              US$5,378.55
+ * 운송비 · 관세 · 통관비는 발주서에 없다 (사용자 «관세와 통관비는 빠져있어 운송비도»). 송금 원화를 몰라 2026-09 평균
+ * 환율로 어림한다 - DHR 발주 PO-260923-01 의 발주서 금액 7,313,214원과 같은 셈.
+ */
 export const RM006_QUOTE: RawQuote = {
   item: 'RM-006',
-  supplier: 'Collagen Solutions',
-  quoteNo: 'QUO-DOF-04072025',
-  quotedOn: '2025-04-16',
-  usdPerKg: 896.10,
+  supplier: 'Evergen',
+  docKind: '발주서',
+  quoteNo: 'QUO-DOF-09302026',
+  quotedOn: '2026-10-10',
+  usdPerKg: 985.71,
   packagingUsd: 450,
   freightUsd: null,
   dutyPct: null,
   clearKrw: null,
-  fx: 1321.2,
-  fxNote: '2026-12-10 서울 외환시장 종가',
-  sheetCm: [20, 20],
+  fx: 1359.7,
+  fxNote: '2026-09 평균 (하나은행, 송금 원화 모름)',
+  sheetCm: [25, 25],
   density: 1.1,
   lines: [
-    { spec: '1.5~2 mm · 진피', kg: 6, mm: [1.5, 2], sheetGram: FIRST_LOT_GRAM },
-    { spec: '2~2.5 mm · 진피 + 피하지방', kg: 4, mm: [2, 2.5], sheetGram: FIRST_LOT_GRAM },
+    { spec: '0.5~1 mm · 진피', kg: 5, mm: [0.5, 1], sheetGram: FIRST_LOT_GRAM },
   ],
 };
 
