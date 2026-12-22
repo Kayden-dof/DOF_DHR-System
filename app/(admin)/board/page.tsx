@@ -499,7 +499,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
       <Panel title="거래처 계약" note={`${d.contracts.length}곳 · 단가는 개당 · VAT 별도`}
              action={<Link href="/shipping/orders" className="text-xs font-semibold text-brand hover:underline">수주</Link>}>
         <div className="qd-table-scroll">
-          <table className="qd-table qd-table--hangul">
+          <table className="qd-table qd-table--hangul" data-grow="5">
             <thead>
               <tr>
                 <th className="th">거래처</th>
