@@ -2,8 +2,8 @@
    오늘 조치할 일 읽기. 서버만 부른다.
 
    기한이 며칠 안이거나 지난 것을 한 줄에 모은다 (사용자 2026-12-21 · Maison «오늘 조치할 일»).
-   새 표를 만들지 않고 이미 있는 기한을 읽는다 - 설비 유효일 · 자재 유효기한 · 수주 출고 마감일 ·
-   요청의 완료예정일(지시마다) · 지시가 아직 없는 배치 계획의 시작일. 누르면 그 줄이 있는 화면으로 간다.
+   새 표를 만들지 않고 이미 있는 기한을 읽는다 - 설비 유효일 · 자재 유효기한 · 발주 입고 예정일 ·
+   수주 출고 마감일 · 요청의 완료예정일(지시마다) · 지시가 아직 없는 배치 계획의 시작일. 누르면 그 줄이 있는 화면으로 간다.
 
    현황의 판과 아침 알림(2026-12-23)이 같은 질의를 쓴다. 두 곳이 다른 잣대면 알림에 뜬 일이
    현황에는 없는 일이 생긴다.
@@ -28,6 +28,13 @@ export const TODO_SQL = `with t as (select (timezone('Asia/Seoul', now()))::date
            from material_lot ml join item i on i.id = ml.item_id, t
           where ml.status = 'AVAILABLE' and ml.expiry_date is not null
             and ml.expiry_date <= t.d + $1::int
+         union all
+         /* 다 들어오지 않은 발주의 입고 예정일 - 일부만 들어온 것도 발주중이다 (사용자 2026-12-23 «넣어야지 그것도») */
+         select 'PO', po.po_no, concat(i.name, ' · 입고 예정일 ', po.expected_at::text),
+                (po.expected_at - t.d), '/material/orders?q=' || po.po_no
+           from purchase_order po join item i on i.id = po.item_id, t
+          where po.status = 'ORDERED' and po.expected_at is not null
+            and po.expected_at <= t.d + $1::int
          union all
          /* 출고할 수주의 출고 마감일 (0173) */
          select 'SO', o.customer_po_no, c.name, (o.ship_by - t.d), '/shipping/orders?q=' || o.customer_po_no
@@ -60,7 +67,7 @@ export function todoRows(db: Db, days: number, limit: number): Promise<TodoRow[]
 }
 
 const TODO_SCREEN: Record<string, string> = {
-  EQ: '/equipment', LOT: '/trace', SO: '/shipping/orders', REQ: '/production/requests', PLAN: '/production/plan',
+  EQ: '/equipment', LOT: '/trace', PO: '/material/orders', SO: '/shipping/orders', REQ: '/production/requests', PLAN: '/production/plan',
 };
 
 /** 그 사람이 열 수 있는 화면의 일만 */

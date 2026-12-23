@@ -5,6 +5,7 @@
  *   MF-02 급한 일 = 지난 것 · 기록 없음 · 사흘 안. 열 수 없는 화면의 일은 빠진다
  *   MF-03 현황과 알림이 같은 질의를 쓰고, 그 질의가 자재 유효기한을 실제로 잡는다
  *   MF-04 달별 흐름 - 빈 달은 0, 생산 없는 달의 불량률은 없음, 여섯에서 열두 달
+ *   MF-06 다 들어오지 않은 발주의 입고 예정일 - 지난 것 · 14일 안. 입고 완료 · 취소 · 먼 날 · 예정일 없음은 뺀다
  *   MF-05 눈금 끝은 반으로 나눠도 똑떨어진다
  */
 import { readFileSync } from 'node:fs';
@@ -85,6 +86,28 @@ export default [
     t.eq([0, 1, 3, 9, 10, 11, 130, 850, 0.4].map((v) => niceMax(v)).join(), '2,2,4,10,10,20,200,1000,2', '개수');
     t.eq(niceMax(61_000_000), 80_000_000, '돈');
     t.eq([0, 5000, 40_000_000, 120_000_000].map(shortWon).join(), '0,5,000,4,000만,1.2억', '짧은 돈');
+  },
+},
+
+{
+  id: 'MF-06', expect: '통과',
+  name: '입고 예정일이 닿은 발주가 할 일에 든다 - 다 들어왔거나 취소한 것 · 먼 날 · 예정일 없는 것은 빠진다',
+  async run(t) {
+    const m = await master(t);
+    await t.setActor(m.admin);
+    const item = await t.one(`select id, name from item where id = $1`, [m.raw]);
+    const po = (no, days, status = 'ORDERED') => t.rows(
+      `insert into purchase_order (po_no, item_id, supplier_id, qty, ordered_at, expected_at, ordered_by, status)
+       values ($1, $2, $3, 10, (timezone('Asia/Seoul', now()))::date - 30,
+               (timezone('Asia/Seoul', now()))::date + $4::int, $5, $6)`, [no, item.id, m.supplier, days, m.admin, status]);
+    await po('MF-LATE', -1); await po('MF-SOON', 14); await po('MF-FAR', 15); await po('MF-NONE', null);
+    await po('MF-IN', -1, 'RECEIVED'); await po('MF-CXL', -1, 'CANCELLED');
+    const rows = (await t.asRole('app_role', () => t.rows(TODO_SQL, [14, 500]))).filter((r) => r.title.startsWith('MF-'));
+    t.eq(rows.map((r) => `${r.kind} ${r.title} ${r.days_left}`).join(), 'PO MF-LATE -1,PO MF-SOON 14', '드는 발주');
+    t.eq(rows[0].href, '/material/orders?q=MF-LATE', '누르면 그 발주');
+    t.ok(rows[0].sub.startsWith(`${item.name} · 입고 예정일 `), '품목 · 예정일');
+    t.eq(isUrgent(rows[0]), true, '아침 알림에도 뜬다');
+    t.ok(src('lib/todo-db.ts').includes("PO: '/material/orders'"), '발주 화면 권한으로 거른다');
   },
 },
 

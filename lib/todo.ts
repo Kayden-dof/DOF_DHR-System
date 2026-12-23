@@ -8,7 +8,7 @@ export const TODO_DAYS = 14;
 export const URGENT_DAYS = 3;
 
 export const TODO_KIND: Record<string, string> = {
-  EQ: '설비', LOT: '자재', SO: '수주', REQ: '요청', PLAN: '배치 계획',
+  EQ: '설비', LOT: '자재', PO: '발주', SO: '수주', REQ: '요청', PLAN: '배치 계획',
 };
 export interface TodoRow { kind: string; title: string; sub: string | null; days_left: number | null; href: string }
 
