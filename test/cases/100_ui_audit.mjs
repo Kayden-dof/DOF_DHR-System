@@ -54,7 +54,7 @@ export default [
   name: '지금 열린 화면 탭은 회사 로고색이다',
   async run(t) {
     t.ok(src('components/page-bar.tsx').includes('dhr-tab--on'), '탭 표시');
-    t.ok(/\.dhr-tab--on \{ background: var\(--qd-company-brand/.test(src('app/dof-design.ux.css')), '회사 로고색');
+    t.ok(/\.dhr-tab--on \{[^}]*background: var\(--qd-company-brand/.test(src('app/dof-design.ux.css')), '회사 로고색');
   },
 },
 
@@ -66,6 +66,17 @@ export default [
     t.ok(s.includes('const key = `${TABS_KEY}${who}-${sid}`;'), '열쇠에 세션 발급 시각');
     t.ok(s.includes('k.startsWith(TABS_KEY) && k !== key'), '앞 로그인의 탭은 지운다');
     t.ok(src('app/(admin)/layout.tsx').includes('sid={String(user.issued_at)} tools='), '발급 시각을 넘긴다');
+  },
+},
+
+{
+  id: 'UI-06', expect: '통과',
+  name: '탭이 하나든 여럿이든 본문이 밀리지 않는다 - 탭 줄은 늘 같은 높이로 선다 (사용자 2026-12-23)',
+  async run(t) {
+    const s = src('components/page-bar.tsx');
+    t.ok(!/tabs\.length > 1 && \(\s*<div className="qd-pagebar/.test(s), '줄을 탭 수로 감추지 않는다');
+    t.ok(/<div className="qd-pagebar[^>]*><div className="dhr-tabs" \/>/.test(src('app/(admin)/layout.tsx')), '읽는 동안에도 자리를 둔다');
+    t.ok(/\.dhr-tabs \{[^}]*height: 37px/.test(src('app/dof-design.ux.css')), '높이 고정');
   },
 },
 

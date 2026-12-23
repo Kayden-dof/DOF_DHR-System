@@ -316,11 +316,16 @@
 .dhr-tabs {
   display: flex;
   align-items: stretch;
+  box-sizing: border-box;
+  height: 37px; /* 탭이 몇 개든 · 없어도 같은 높이 */
   background: var(--color-surface-sub);
   border-bottom: 1px solid var(--color-line-strong);
 }
-.dhr-tab { display: flex; flex-shrink: 0; align-items: center; border-inline-end: 1px solid var(--color-line); }
+/* 자리가 모자라면 이름이 줄어든다 - 가로 막대가 생겨 줄이 두꺼워지지 않게 */
+.dhr-tab { display: flex; flex: 0 1 auto; min-width: 64px; align-items: center; border-inline-end: 1px solid var(--color-line); }
 .dhr-tab-link {
+  flex: 1 1 auto;
+  min-width: 0;
   max-width: 14rem;
   padding: 9px 4px 9px 14px;
   overflow: hidden;
@@ -333,9 +338,10 @@
 .dhr-tab-close { align-self: stretch; padding: 0 10px; font-size: 13px; color: var(--color-faint); }
 .dhr-tab:hover:not(.dhr-tab--on) { background: var(--color-surface); }
 .dhr-tab-link:hover, .dhr-tab-close:hover { color: var(--color-ink); }
+.dhr-tab-link:last-child { padding-inline-end: 14px; }
 /* 지금 열린 탭은 회사 로고색으로 채운다 (도프 보라 #562C8D · 사용자 2026-12-23 «파랑말고 보라색 DOF 로고색으로»).
    값은 회사 표시 설정의 강조색을 읽는다. 밝은 화면과 어두운 화면이 같은 색이다 */
-.dhr-tab--on { background: var(--qd-company-brand, #562C8D); }
+.dhr-tab--on { flex-shrink: 0; background: var(--qd-company-brand, #562C8D); }
 .dhr-tab--on .dhr-tab-link { font-weight: 600; color: #fff; }
 .dhr-tab--on .dhr-tab-close { color: #fff; }
 

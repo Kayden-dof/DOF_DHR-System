@@ -360,7 +360,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           * 시각 줄과 경로 줄이 따로라 표가 화면 43% 아래에서 시작했다. 한 줄로 합치고 내려도 위에 붙여 둔다
           * (사용자 2026-12-23 · 전체 UX 점검 3 · 9). 넓은 화면에만 - 좁은 화면은 레일 자리의 머리 줄이 대신 든다.
           */}
-        <Suspense fallback={<div className="dhr-topbar hidden lg:block"><div className="dhr-topbar-row" /></div>}>
+        <Suspense fallback={<>
+          <div className="dhr-topbar hidden lg:block"><div className="dhr-topbar-row" /></div>
+          <div className="qd-pagebar hidden lg:block"><div className="dhr-tabs" /></div>
+        </>}>
           <PageBar screens={screens} favorites={favorites} who={user.id} sid={String(user.issued_at)} tools={
             <>
               <Clock withDate className="hidden text-xs text-faint xl:inline" />

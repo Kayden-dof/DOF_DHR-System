@@ -184,30 +184,34 @@ export default function PageBar({ screens, favorites, who, sid, tools }: {
       </div>
       </div>
 
-      {tabs.length > 1 && (
+      {/* 탭이 하나뿐이어도, 아직 못 읽었어도 줄은 늘 선다 - 둘째 탭이 생길 때 본문이 아래로 밀리지 않게
+          (사용자 2026-12-23 «탭이 있든 없든 스크롤이 아래로 밀리지 않도록») */}
         <div className="qd-pagebar hidden lg:block">
         <div className="dhr-tabs">
-          <ul className="flex min-w-0 flex-1 items-stretch overflow-x-auto" aria-label="열린 화면">
+          <ul className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]" aria-label="열린 화면">
             {tabs.map((t) => {
               const on = t.path === path;
               return (
                 <li key={t.path} className={`dhr-tab${on ? ' dhr-tab--on' : ''}`}>
-                  <Link href={t.href} aria-current={on ? 'page' : undefined}
+                  <Link href={t.href} aria-current={on ? 'page' : undefined} title={t.title}
                         className="dhr-tab-link">
                     {t.title}
                   </Link>
-                  <button type="button" onClick={() => closeTab(t.path)} aria-label={`${t.title} 탭 닫기`}
-                          className="dhr-tab-close">×</button>
+                  {tabs.length > 1 && (
+                    <button type="button" onClick={() => closeTab(t.path)} aria-label={`${t.title} 탭 닫기`}
+                            className="dhr-tab-close">×</button>
+                  )}
                 </li>
               );
             })}
           </ul>
-          <button type="button" onClick={closeOthers} className="shrink-0 px-3 text-xs text-muted hover:text-ink">
-            이 탭만 두기
-          </button>
+          {tabs.length > 1 && (
+            <button type="button" onClick={closeOthers} className="shrink-0 px-3 text-xs text-muted hover:text-ink">
+              이 탭만 두기
+            </button>
+          )}
         </div>
         </div>
-      )}
 
       {help && createPortal(
         <div className="fixed inset-0 z-[70] flex justify-end bg-ink/20" onMouseDown={(e) => { if (e.target === e.currentTarget) setHelp(null); }}>
