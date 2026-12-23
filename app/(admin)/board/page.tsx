@@ -209,6 +209,38 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
      */
     batches: await openBatches(db, 200),
 
+    /*
+     * 이번 달 생산을 배치로 나눈다 (사용자 2026-12-23 «이번주 생산 이번달 생산 같은거에 배치를 구분해서»).
+     * 모집단은 v_board_period 의 «생산» 과 같다 - 제조일 기준 제품 로트, 연구용 빼고 (0197). 그래서 배치별 합이
+     * 숫자 띠의 생산 개수와 같다. 날짜를 남겨 이번 주는 화면에서 거른다 (이번 주가 지난달에 걸쳐도 되게 넉넉히).
+     */
+    madeByBatch: await db.rows<{ made_on: string; wo_id: string | null; batch_no: string | null;
+                                 item_code: string; lots: number; produced: number }>(
+      `select pl.manufactured_on::text as made_on, wo.id::text as wo_id, wo.batch_no, i.code as item_code,
+              count(*)::int as lots, sum(pl.qty_produced)::int as produced
+         from product_lot pl
+         join item i on i.id = pl.item_id
+         left join work_order wo on wo.id = pl.work_order_id
+        where pl.manufactured_on >= least(date_trunc('month', timezone('Asia/Seoul', now()))::date,
+                                          date_trunc('week', timezone('Asia/Seoul', now()))::date)
+          and not pl_is_research(pl.id)
+        group by 1, 2, 3, 4`),
+
+    /*
+     * 이번 달 발행한 작업 지시 (사용자 2026-12-23 «작업지시서 발행 갯수»). 발행일은 지시번호 날짜와 같은 잣대
+     * (WO-YYMMDD = 발행한 날 · 12-17). 취소한 지시와 연구용(0197)은 뺀다
+     */
+    issued: await db.rows<{ id: string; wo_no: string; batch_no: string; status: string; item_code: string; issued_on: string }>(
+      `select wo.id::text, wo.wo_no, wo.batch_no, wo.status::text as status, i.code as item_code,
+              (timezone('Asia/Seoul', wo.issued_at))::date::text as issued_on
+         from work_order wo
+         join device_master dm on dm.id = wo.device_master_id
+         join item i on i.id = dm.item_id
+        where (timezone('Asia/Seoul', wo.issued_at))::date >= date_trunc('month', timezone('Asia/Seoul', now()))::date
+          and wo.status <> 'CANCELLED'
+          and not wo_is_research(wo.id)
+        order by wo.issued_at, wo.wo_no`),
+
     /* 거래처 계약 (0184). 셈은 lib/customer-contract 한 곳 (시험 47) */
     contracts: canOrders ? await db.rows<CustomerContract>(CONTRACTS_SQL) : [],
 
@@ -263,6 +295,28 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   const customers = groupByCustomer(d.customerMonths);
   const weekFrom = d.weekFrom ?? '';
   const thisMonth = today.slice(0, 7);
+
+  /* 기간 안의 생산을 배치마다 합친다 - 배치번호 차례 */
+  const byBatch = (from: string, until?: string) => {
+    const m = new Map<string, { batch_no: string; item_code: string; lots: number; produced: number }>();
+    for (const r of d.madeByBatch) {
+      if (r.made_on < from || (until && r.made_on.slice(0, 7) !== until)) continue;
+      const key = r.wo_id ?? `-${r.item_code}`;
+      const x = m.get(key) ?? { batch_no: r.batch_no ?? '배치 없음', item_code: r.item_code, lots: 0, produced: 0 };
+      x.lots += r.lots; x.produced += r.produced;
+      m.set(key, x);
+    }
+    return [...m.values()].sort((a, b) => a.batch_no.localeCompare(b.batch_no));
+  };
+  const weekBatches = byBatch(weekFrom);
+  const monthBatches = byBatch(`${thisMonth}-01`, thisMonth);
+  const batchRows = (list: ReturnType<typeof byBatch>, empty: string) => rows(list.map((b) => ({
+    left: <b className="font-mono">{b.batch_no}</b>, sub: `${b.item_code} · 제조번호 ${b.lots}건`,
+    right: `${num(b.produced)}개`,
+  })), empty);
+  /* 생산 띠의 단위 옆에 배치 수를 붙인다 - «120 개 · 2배치» */
+  const batchUnit = (n: number) => (n > 0 ? `개 · ${n}배치` : '개');
+  const issuedWeek = d.issued.filter((w) => w.issued_on >= weekFrom).length;
 
   const pick = (period: string, bucket: string) =>
     d.buckets.find((b) => b.period === period && b.bucket === bucket);
@@ -325,6 +379,29 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
         left: <b className="font-mono">{l.lot_no}</b>, sub: l.item_code,
         right: `${num(l.produced)}개`,
       })), '오늘 붙은 제조번호가 없습니다.') },
+    /* 공정 진행 중인 배치 판과 같은 수 (진행 중 · 재단 완료, 연구용 빼고) */
+    { label: '생산 중 배치', value: running.length, unit: '건', href: running.length ? '#board-batches' : undefined,
+      detail: rows(running.map((b) => ({
+        left: <b className="font-mono">{b.batch_no}</b>, sub: `${b.item_code} · ${b.last_op ?? '착수 전'}`,
+        right: b.ops_total > 0 ? `${Math.round((b.ops_done / b.ops_total) * 100)}%` : '',
+      })), '공정 진행 중인 배치가 없습니다.') },
+    { label: '이번 달 지시서 발행', value: d.issued.length, unit: '건',
+      href: canProd ? '/production' : undefined,
+      detail: (
+        <>
+          {rows(d.issued.map((w) => ({
+            left: <b className="font-mono">{w.wo_no}</b>, sub: `${w.batch_no} · ${w.item_code} · ${md(w.issued_on)}`,
+            right: WO_STATUS_LABEL[w.status] ?? w.status,
+          })), '이번 달 발행한 작업 지시가 없습니다.')}
+          {d.issued.length > 0 && (
+            <p className="mt-2 border-t border-line-soft pt-2 text-xs text-muted">이번 주 발행 {issuedWeek}건 · 취소 · 연구용 뺌</p>
+          )}
+        </>
+      ) },
+    { label: '이번 주 생산', value: week?.produced ?? 0, unit: batchUnit(weekBatches.length), href: '#board-week',
+      detail: batchRows(weekBatches, '이번 주 생산이 없습니다.') },
+    { label: '이번 달 생산', value: month?.produced ?? 0, unit: batchUnit(monthBatches.length), href: '#board-month',
+      detail: batchRows(monthBatches, '이번 달 생산이 없습니다.') },
     { label: '이번 주 출고', value: week?.shipped ?? 0, unit: '개',
       href: canShip ? '/shipping/ship' : '#board-week',
       detail: rows(d.weekShip.map((r) => ({
@@ -337,16 +414,6 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
         left: mono(o.customer_po_no), sub: `${o.customer_name} · ${o.code}`,
         right: `남음 ${o.left_qty.toLocaleString()}`,
       })), '출고할 수주가 없습니다.') },
-    { label: '이번 주 생산', value: week?.produced ?? 0, unit: '개', href: '#board-week',
-      detail: rows(list('day', 10)
-        .filter((b) => b.bucket >= weekFrom && b.produced > 0)
-        .map((b) => ({ left: fmtDate(b.bucket), right: `${num(b.produced)}개` })),
-        '이번 주 생산이 없습니다.') },
-    { label: '이번 달 생산', value: month?.produced ?? 0, unit: '개', href: '#board-month',
-      detail: rows(list('day', 40)
-        .filter((b) => b.bucket.slice(0, 7) === thisMonth && b.produced > 0)
-        .map((b) => ({ left: fmtDate(b.bucket), right: `${num(b.produced)}개` })),
-        '이번 달 생산이 없습니다.') },
     /* 생산이 없던 달은 0% 가 아니라 없음이다 - 아래 표 · 그래프와 같은 말을 한다 */
     { label: '이번 달 불량률', value: month?.produced ? pct(month.scrap_pct) : '–', href: '#board-month',
       tone: Number(month?.scrap_pct ?? 0) > 0 ? 'danger' : undefined,
@@ -395,7 +462,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
     <PageShell
       section="경영"
       title="경영 현황"
-      lede="공정 진행 중인 배치 · 출고할 수주 · 거래처 계약과 오늘 · 이번 주 · 달별, 수입 · 지출 · 거래처별 순서로 놓았습니다."
+      lede="생산 중 배치 · 지시서 발행과 공정 진행 중인 배치 · 출고할 수주 · 거래처 계약과 오늘 · 이번 주 · 달별, 수입 · 지출 · 거래처별 순서로 놓았습니다."
       stats={<StatStrip items={stats} />}
       nav={<SubNav items={boardNav(hasRole(user, 'SYS_ADMIN', 'PROD_MGR', 'VIEWER'))} />}
     >
