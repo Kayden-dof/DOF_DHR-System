@@ -58,4 +58,15 @@ export default [
   },
 },
 
+{
+  id: 'UI-05', expect: '통과',
+  name: '다시 로그인하면 열린 화면 탭이 비어 있다 - 탭 줄은 로그인마다 따로 (사용자 2026-12-23)',
+  async run(t) {
+    const s = src('components/page-bar.tsx');
+    t.ok(s.includes('const key = `${TABS_KEY}${who}-${sid}`;'), '열쇠에 세션 발급 시각');
+    t.ok(s.includes('k.startsWith(TABS_KEY) && k !== key'), '앞 로그인의 탭은 지운다');
+    t.ok(src('app/(admin)/layout.tsx').includes('sid={String(user.issued_at)} tools='), '발급 시각을 넘긴다');
+  },
+},
+
 ];

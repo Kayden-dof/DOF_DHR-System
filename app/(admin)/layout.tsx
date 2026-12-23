@@ -361,7 +361,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           * (사용자 2026-12-23 · 전체 UX 점검 3 · 9). 넓은 화면에만 - 좁은 화면은 레일 자리의 머리 줄이 대신 든다.
           */}
         <Suspense fallback={<div className="dhr-topbar hidden lg:block"><div className="dhr-topbar-row" /></div>}>
-          <PageBar screens={screens} favorites={favorites} who={user.id} tools={
+          <PageBar screens={screens} favorites={favorites} who={user.id} sid={String(user.issued_at)} tools={
             <>
               <Clock withDate className="hidden text-xs text-faint xl:inline" />
               <FindUnit screens={screens} />

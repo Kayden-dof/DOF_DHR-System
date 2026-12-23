@@ -22,8 +22,8 @@ import type { FormState } from '@/lib/forms';
      4. 탭 줄  이번에 연 화면이 탭으로 쌓인다. 눌러 오가고 × 로 닫는다. 두 화면을 견주며 일할 때
                (배치 하나와 일정 · 발주와 재고) 레일을 다시 찾아가지 않게 한다.
 
-   탭 줄은 이 창(브라우저 탭)에만 둔다 - sessionStorage, 계정별 열쇠. 창을 닫으면 사라지는 것이
-   맞다. 제조 기록이 아니고 다른 PC 로 따라갈 까닭도 없다. 즐겨찾기만 DB 에 둔다.
+   탭 줄은 이 창(브라우저 탭)에만 둔다 - sessionStorage, 로그인별 열쇠. 창을 닫거나 다시 로그인하면
+   사라진다 (사용자 2026-12-23 «로그인이 다시 진행됐을때 … 새로 접속한 새로운 상태여야»). 제조 기록이 아니고 다른 PC 로 따라갈 까닭도 없다. 즐겨찾기만 DB 에 둔다.
 
    이름은 화면 제목(document.title 의 « · » 앞)을 그대로 쓴다 - 화면마다 이미 다른 이름이 붙어 있다
    (app/(admin)/page.tsx metadata 주석: 탭을 여러 개 열어 견주는 일이 있어 탭마다 다른 이름).
@@ -31,6 +31,7 @@ import type { FormState } from '@/lib/forms';
 
 interface OpenTab { href: string; path: string; title: string }
 const TAB_MAX = 8;
+const TABS_KEY = 'dhr-tabs-';
 
 /** 주소가 걸리는 메뉴 화면. 가장 길게 맞는 것 하나 (/production/abc → /production) */
 function screenFor(path: string, screens: FindScreen[]): FindScreen | null {
@@ -47,10 +48,12 @@ function pageTitle(): string {
   return document.title.split(' · ')[0].trim();
 }
 
-export default function PageBar({ screens, favorites, who, tools }: {
+export default function PageBar({ screens, favorites, who, sid, tools }: {
   screens: FindScreen[];
   favorites: string[];
   who: string;
+  /** 로그인마다 다른 값 (세션 발급 시각). 역할을 바꾸거나 잠금을 풀 때는 그대로다 */
+  sid: string;
   /** 시각 · 찾기 · 질문 · 알림. 전에는 이 위에 한 줄을 따로 차지했다 (2026-12-23 · 전체 UX 점검 9) */
   tools?: React.ReactNode;
 }) {
@@ -66,9 +69,18 @@ export default function PageBar({ screens, favorites, who, tools }: {
   const [title, setTitle] = useState('');
   useEffect(() => { setFavs(favorites); }, [favorites]);
 
-  const key = `dhr-tabs-${who}`;
+  const key = `${TABS_KEY}${who}-${sid}`;
   const href = path + (search.toString() ? `?${search.toString()}` : '');
   const screen = useMemo(() => screenFor(path, screens), [path, screens]);
+
+  /* 앞 로그인의 탭 줄은 버린다 - 다른 계정의 것도 (공용 PC 에 앞 사람이 보던 화면 이름이 남지 않게) */
+  useEffect(() => {
+    try {
+      for (const k of Object.keys(sessionStorage)) {
+        if (k.startsWith(TABS_KEY) && k !== key) sessionStorage.removeItem(k);
+      }
+    } catch { /* 저장소를 못 쓰면 남은 것도 없다 */ }
+  }, [key]);
 
   /* 화면을 옮기면 탭 줄에 올린다. 제목은 그 화면이 그린 뒤에 바뀌므로 잠깐 기다려 읽는다 */
   useEffect(() => {
