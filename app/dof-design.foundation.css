@@ -1393,6 +1393,9 @@ input, textarea, [contenteditable] { caret-color: var(--color-brand); }
     /* 이름표가 길면 이름표가 줄을 바꾸고 (i) 자리는 남는다 - (i) 가 판 밖으로 밀려나지 않게 */
     grid-template-columns: minmax(0, max-content) minmax(1.25rem, 1fr);
     align-items: center;
+    /* 옆 칸 밑에 안내 글이 생겨 줄이 높아지면 이 칸도 늘어난다. 남는 높이를 두 줄에 나눠 주면 이름표와
+       입력칸이 옆 칸보다 내려앉으므로 위에 붙여 둔다 (사용자 2026-12-23 «글씨 넣고나면 화면 어그러지는것») */
+    align-content: start;
     column-gap: 0.375rem;
   }
   .has-tip > * { grid-column: 1 / -1; }
