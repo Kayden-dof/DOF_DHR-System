@@ -146,8 +146,10 @@ export default [
     t.ok(!page.includes('bg-canvas px-4 py-3') && !page.includes('<InfoLine'), '펼쳐진 정의 · 설명 칸 없음 - (i) 안으로');
     t.eq((page.match(/<BoardGroup /g) ?? []).length, 4, '묶음 넷 - 지금 챙길 것 · 생산에서 출고까지 · 실적 · 돈');
     t.ok(page.includes('href="/print/board"'), '화면에 인쇄 단추');
-    t.eq((paper.match(/<div className=\{SHEET\}>/g) ?? []).length, 2, '종이는 두 장');
-    t.ok(paper.includes("sheet--land"), "가로 A4");
+    const report = src('app/print/board/report.tsx');
+    t.eq((report.match(/<div className=\{SHEET\}>/g) ?? []).length, 2, '종이는 두 장');
+    t.ok(report.includes('sheet--land'), '가로 A4');
+    t.eq((report.match(/<Stat key_ /g) ?? []).length, 2, '퍼플 핵심 수치는 한 장에 하나');
     t.ok(paper.includes("blocksScreen(user, '/board')"), '종이도 경영 현황 문을 지난다');
   },
 },
