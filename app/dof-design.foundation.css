@@ -2494,3 +2494,13 @@ input, textarea, [contenteditable] { caret-color: var(--color-brand); }
     font-family: var(--qd-font-family-mono);
   }
 }
+
+/* 경영 현황 보고서 (사용자 2026-12-23 «가로 형태로») - A4 가로, 여백은 세로 종이와 같은 정도.
+   이름 붙은 쪽이라 다른 종이와 섞이지 않는다. 화면 미리보기도 가로 폭으로 */
+@media print {
+  @page boardland { size: A4 landscape; margin: 10mm 12mm 11mm 12mm; }
+  .sheet.sheet--land { page: boardland; }
+}
+@media screen {
+  .sheet.sheet--land { width: 297mm; min-height: 210mm; }
+}

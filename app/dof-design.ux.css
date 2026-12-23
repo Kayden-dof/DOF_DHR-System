@@ -255,8 +255,10 @@
 /* 긴 표 - 머리 고정과 정렬 표시 (components/table-tools.tsx) */
 @media screen and (min-width: 1024px) {
   html .qd-table-scroll[data-fit] { overflow: visible; }
-  /* 판의 overflow: hidden 은 굴림 상자라 안에서 붙지 않는다. 자르는 것은 같고 굴림 상자가 아닌 clip 으로 */
-  html body :is(.card, .qd-panel, .overflow-hidden):has(> .qd-table-scroll[data-fit]) { overflow: clip; }
+  /* 판의 overflow: hidden 은 굴림 상자라 안에서 붙지 않는다. 자르는 것은 같고 굴림 상자가 아닌 clip 으로.
+     표가 판 바로 아래가 아니라 한 겹 더 감싸여 있어도(경영 «남은 원재료» 처럼 제품마다 묶을 때) 같다 - 전엔 바로 아래만 봐서
+     판이 굴림 상자로 남았고, 머리가 판 위에서 52px 아래로 밀려 첫 줄을 덮었다(2026-12-23) */
+  html body :is(.card, .qd-panel, .overflow-hidden):has(.qd-table-scroll[data-fit]) { overflow: clip; }
   html .qd-table-scroll[data-fit] > .qd-table > thead > tr > th {
     position: sticky;
     top: var(--dhr-topbar-h);
@@ -423,3 +425,21 @@
 .dhr-flow-months { grid-column: 2; display: flex; margin-top: 6px; font-size: 11px; line-height: 14px; color: var(--color-faint); }
 .dhr-flow-months > span { flex: 1 1 0; min-width: 0; text-align: center; white-space: nowrap; }
 .dhr-flow-months > [data-on] { color: var(--color-ink); font-weight: 600; }
+
+/* ── 경영 현황 · 출고 대기 물량 (사용자 2026-12-23) ─────────────────────────
+   한 줄 막대가 어디에 쌓여 있는지를 길이로, 아래 단계 칸이 숫자로 말한다. 단계는 차례가 있어
+   한 색의 짙고 옅음으로 (앞 단계가 옅고 출하 승인이 가장 짙다). */
+.dhr-pipe { --pipe: #6b3fa8; padding: 16px; container-type: inline-size; }
+:root[data-theme="dark"] .dhr-pipe { --pipe: #9a74d0; }
+.dhr-pipe-bar { display: flex; gap: 2px; height: 12px; overflow: hidden; border-radius: 3px; background: var(--qd-surface2); }
+.dhr-pipe-seg { display: block; min-width: 3px; flex-basis: 0; }
+.dhr-pipe-key { display: inline-block; width: 8px; height: 8px; margin-right: 5px; vertical-align: 0; }
+.dhr-pipe-1 { background: color-mix(in srgb, var(--pipe) 22%, transparent); }
+.dhr-pipe-2 { background: color-mix(in srgb, var(--pipe) 40%, transparent); }
+.dhr-pipe-3 { background: color-mix(in srgb, var(--pipe) 58%, transparent); }
+.dhr-pipe-4 { background: color-mix(in srgb, var(--pipe) 78%, transparent); }
+.dhr-pipe-5 { background: var(--pipe); }
+.dhr-pipe-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-top: 14px; }
+@container (min-width: 620px) { .dhr-pipe-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.dhr-pipe-step { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-left: 10px; border-left: 1px solid var(--color-line-soft); }
+.dhr-pipe-step[data-zero] b { color: var(--color-faint); }

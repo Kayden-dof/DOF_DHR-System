@@ -85,7 +85,9 @@ export default [
   name: '경영 현황 수입 · 지출 표에 «샘플 인계» 칸과 설명 · 셈은 v_board_money 한 곳',
   async run(t) {
     const fs = await import('node:fs');
-    const page = fs.readFileSync(new URL('../../app/(admin)/board/page.tsx', import.meta.url), 'utf8');
+    /* 질의는 lib/board-db 로 옮겼다 (12-23 인쇄와 같이 쓰려고) - 화면과 함께 본다 */
+    const page = fs.readFileSync(new URL('../../app/(admin)/board/page.tsx', import.meta.url), 'utf8')
+      + fs.readFileSync(new URL('../../lib/board-db.ts', import.meta.url), 'utf8');
     t.ok(page.includes('handed_qty, handed_rs_qty, handed_cost::text as handed_cost') && page.includes('from v_board_money'),
       '뷰에서 읽는다');
     t.ok(page.includes('<th className="th text-right">샘플 인계</th>'), '칸 머리');

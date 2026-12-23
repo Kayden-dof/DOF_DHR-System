@@ -70,8 +70,8 @@ export default [
   name: '경영 · 홈 · 출고 · 멸균 · 주문 · 라벨 · 출하 승인 요청 화면이 연구용을 빼고, 목록 · 화면 · 종이에 «연구용 샘플» 이 붙는다',
   async run(t) {
     const has = (f, s) => t.ok(src(f).includes(s), `${f} 에 ${s}`);
-    has('app/(admin)/board/page.tsx', 'pl_is_research(pl.id)');
-    has('app/(admin)/board/page.tsx', 'wo_is_research(wo.id)');
+    has('lib/board-db.ts', 'pl_is_research(pl.id)');   // 경영 현황 질의는 lib/board-db 로 옮겼다 (12-23)
+    has('lib/board-db.ts', 'wo_is_research(wo.id)');
     has('app/(admin)/board/cost/page.tsx', 'wo_is_research(wo.id)');
     /* 홈은 출고 대기를 lot_ship_left 하나로 센다 - 연구용은 그 함수가 0. 화면에 안 쓰던 셈 둘은 지웠다 (연결 감사 E) */
     has('app/(admin)/page.tsx', 'lot_ship_left(id) > 0');

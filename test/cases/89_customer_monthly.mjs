@@ -131,7 +131,9 @@ export default [
   name: '경영 현황 판 - 수주를 여는 사람에게만 · 셈은 lib/customer-monthly 한 곳',
   async run(t) {
     const fs = await import('node:fs');
-    const page = fs.readFileSync(new URL('../../app/(admin)/board/page.tsx', import.meta.url), 'utf8');
+    /* 질의는 lib/board-db 로 옮겼다 (12-23 인쇄와 같이 쓰려고) - 화면과 함께 본다 */
+    const page = fs.readFileSync(new URL('../../app/(admin)/board/page.tsx', import.meta.url), 'utf8')
+      + fs.readFileSync(new URL('../../lib/board-db.ts', import.meta.url), 'utf8');
     t.ok(page.includes('customerMonths: canOrders ? await db.rows<CustomerMonthRow>(CUSTOMER_MONTHLY_SQL) : []'), '수주를 여는 사람만 읽는다');
     t.ok(page.includes('title="거래처별 주문 · 출고"'), '판 제목');
     t.ok(page.includes('<Def term="주문">') && page.includes('<Def term="출고">'), '설명');

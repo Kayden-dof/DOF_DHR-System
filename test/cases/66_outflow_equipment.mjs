@@ -148,7 +148,7 @@ export default [
     t.ok(has('app/(admin)/production/requests/[id]/page.tsx', "' · 주문 ' || so.po_nos || ' 몫'", "l.status !== 'CANCELLED'"),
       '인계 후보 이름표 · 취소 배치는 진행이 아님');
     t.ok(has('app/(admin)/production/requests/page.tsx', "wo.status <> 'CANCELLED'"), '요청 목록 단계');
-    t.ok(has('app/(admin)/board/page.tsx', "w.unlinked_at is null and wo.status <> 'CANCELLED') as batches"), '경영 주문 배치');
+    t.ok(has('lib/board-db.ts', "w.unlinked_at is null and wo.status <> 'CANCELLED') as batches"), '경영 주문 배치');
     t.ok(has('app/(admin)/material/receive-form.tsx', 'const pickItem = (id: string)'), '입고 - 열린 발주 하나면 미리 고름');
     t.ok(has('lib/item-list.ts', 'as unit_lots', 'as open_pos')
       && has('app/(admin)/settings/items/actions.ts', "from purchase_order where item_id = $1 and status = 'ORDERED'"), '단위 잠금 한 규칙');
