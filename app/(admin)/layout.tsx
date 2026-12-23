@@ -27,10 +27,12 @@ import { APP_VERSION } from '@/lib/version';
 import { RoleSwitch } from '@/components/role-picker';
 import { Suspense } from 'react';
 import PageBar from '@/components/page-bar';
+import TableTools from '@/components/table-tools';
 import type { FindScreen } from '@/components/find-unit';
 import { normalizeFavorites } from '@/lib/ui-pref';
 import ThemeSync from '@/components/theme-sync';
 import { themePref } from '@/lib/theme';
+import PhoneCards from '@/components/phone-cards';
 
 /* ---------------------------------------------------------------------------
    관리 화면
@@ -353,24 +355,22 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                     canPurge={hasRole(user, 'SYS_ADMIN') && demo.gateOpen === true} />
 
         {/*
-          * 본문 우상단 띠 (Q-Design 7장). 시각 · 개체 번호 찾기 · 현장 화면 ·
-          * 알림. 좁은 화면에서는 레일 자리의 머리 줄이 찾기와 알림을 대신 든다.
+          * 머리 띠 한 줄 - 뒤로 · 경로 · 별 · 도움말 | 시각 · 찾기 · 질문 · 현장 화면 · 알림 (components/page-bar.tsx).
+          * 시각 줄과 경로 줄이 따로라 표가 화면 43% 아래에서 시작했다. 한 줄로 합치고 내려도 위에 붙여 둔다
+          * (사용자 2026-12-23 · 전체 UX 점검 3 · 9). 넓은 화면에만 - 좁은 화면은 레일 자리의 머리 줄이 대신 든다.
           */}
-        <div className="hidden items-center justify-end gap-3 px-10 pt-5 lg:flex">
-          <Clock withDate className="text-xs text-faint" />
-          <FindUnit screens={screens} />
-          <HelpAsk links={helpLinks} />
-          {toField}
-          {alert}
-        </div>
-
-        {/*
-          * 경로 · 즐겨찾기 별 · 도움말 · 열린 화면 탭 (사용자 2026-12-21 · Maison UX · components/page-bar.tsx).
-          * 넓은 화면에만 - 좁은 화면은 머리 줄이 화면 이름을 들고, 패드에서 탭 줄은 자리만 먹는다.
-          */}
-        <Suspense fallback={null}>
-          <PageBar screens={screens} favorites={favorites} who={user.id} />
+        <Suspense fallback={<div className="dhr-topbar hidden lg:block"><div className="dhr-topbar-row" /></div>}>
+          <PageBar screens={screens} favorites={favorites} who={user.id} tools={
+            <>
+              <Clock withDate className="hidden text-xs text-faint xl:inline" />
+              <FindUnit screens={screens} />
+              <HelpAsk links={helpLinks} />
+              {toField}
+              {alert}
+            </>
+          } />
         </Suspense>
+        <TableTools />
 
         {/* 본문 여백은 정본 3단 반응 구간 (Q-Design 4장): 데스크톱 40 · 태블릿 28 · 폰 16 */}
         <main id="main" tabIndex={-1} className="qd-main mx-auto w-full max-w-[1320px] flex-1 outline-none
@@ -378,7 +378,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
         {/* 바닥 여백은 떠 있는 뒤로가기(44px)가 바닥글을 덮지 않을 만큼. 정본 .qd-main 이 본문에 주는
             «여백 + 4.5rem» 과 같은 셈이다. 폰에서는 그 단추가 숨으므로(정본) 보통 여백 */}
-        <footer className="mx-auto w-full max-w-[1320px] px-4 pb-10 pt-2 sm:pb-[calc(var(--qd-main-pad-y)+4.5rem)] md:px-7 lg:px-10">
+        <footer className="mx-auto w-full max-w-[1320px] px-4 pb-10 pt-2 sm:pb-[calc(var(--qd-main-pad-y)+4.5rem)] md:px-7 lg:px-10 lg:pb-8">
           <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
             <span className="opacity-35"><BrandMark className="h-3.5 w-auto text-sm" /></span>
             <p className="text-xs text-faint"><BrandCopyright year={yearKST()} /></p>
@@ -401,7 +401,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                   sid={String(user.issued_at)} name={user.full_name} initial={initial} />
       )}
       <Watermark text={stamp(user.full_name, user.login_code)} name={user.full_name} loginCode={user.login_code} />
-      <BackFab />
+      <BackFab narrow />
+      {/* 폰에서 표를 카드 목록으로 (components/phone-cards.tsx · 사용자 2026-12-17) */}
+      <PhoneCards />
     </div>
   );
 }

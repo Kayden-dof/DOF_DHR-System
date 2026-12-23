@@ -5,6 +5,7 @@ import Denied from '@/components/denied';
 import { withActor } from '@/lib/db';
 import { RECEIVE_ORDERS_SQL } from '@/lib/purchase-forms-db';
 import { PageShell } from '@/components/shell';
+import { FormWindow } from '@/components/form-window';
 import { SubNav } from '../../nav';
 import { MATERIAL_NAV } from '../../sections';
 import { fmtDateTime } from '@/lib/fmt';
@@ -125,15 +126,18 @@ export default async function MovementPage({ searchParams }: { searchParams: Pro
        * 원액 제조는 생산 › 원액으로 옮겼다 (메뉴 위치 감사 2026-12-18) - 기록서가 있는 제조 일이다.
        * 원액 제조 · 원료 차감 줄은 재고가 움직인 기록이라 아래 «최근 기록» 에 그대로 남는다.
        */
-      action={canOpen('/production/solution', user.seat, user.screens)
-        ? <Link href="/production/solution" className="btn-ghost">원액 제조</Link> : null}
+      action={
+        <>
+          {canOpen('/production/solution', user.seat, user.screens)
+            && <Link href="/production/solution" className="btn-ghost">원액 제조</Link>}
+          <FormWindow label="증감 기록" title="재고 증감 기록" note="반납 · 폐기 · 조정">
+            <MovementForm lots={d.lots} orders={d.orders} fix={fixAt(user, '/material')}
+                          lotless={d.lotless} receive={d.receive} />
+          </FormWindow>
+        </>
+      }
       nav={<SubNav items={MATERIAL_NAV} />}
     >
-
-      <Panel title="재고 증감" note="반납 · 폐기 · 조정">
-        <MovementForm lots={d.lots} orders={d.orders} fix={fixAt(user, '/material')}
-                      lotless={d.lotless} receive={d.receive} />
-      </Panel>
 
       <Truncated shown={d.moves.length} cap={100} hint="더 앞의 기록은 로트번호 · 품목 · 배치번호 · 사유로 검색하십시오" />
 

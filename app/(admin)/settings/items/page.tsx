@@ -118,7 +118,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
           {type && <input type="hidden" name="type" value={type} />}
           <input aria-label="품목 찾기" name="q" defaultValue={q ?? ''} placeholder="코드 또는 품목명"
                  className="input w-56" autoComplete="off" />
-          <button className="btn-ghost">검색</button>
+          <button className="btn-ghost">찾기</button>
         </form>
       </div>
 

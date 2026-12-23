@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useState, useId, useEffect } from 'react';
+import { useState, useId, useEffect } from 'react';
+import { useActionState } from '@/components/keep-form';
 import type { FormState } from '@/lib/forms';
 import { Msg, Tag } from '@/components/ui';
 import Toasts from '@/components/toast';
@@ -38,6 +39,8 @@ export interface EquipRow extends EquipBuy {
   id: string; code: string; name: string; note: string | null; is_active: boolean;
   /** 검교정 주기 ANNUAL · ONCE · NONE 와 항목 (0126) */
   check_cycle: string; check_items: string | null;
+  /** 배치도에서 정한 방 (0125). 벽에 걸친 설비는 건너편 방도 */
+  room_name: string | null; to_room_name: string | null;
   ops: { operation_id: string; code: string; name: string }[];
   used: number;
   /** 쓰인 기록 수 - 시각 칸에서 고른 것까지 (v_equipment_use 0206) */
@@ -235,8 +238,13 @@ export function NewEquipment() {
 
 /* -------------------------------------------------------------------------- */
 
-export function EquipCard({ e, ops, warnDays, writable = true }: {
+export function EquipCard({ e, place, ops, warnDays, writable = true, open, onToggle }: {
   e: EquipRow; ops: OpOption[];
+  /** 설비가 있는 곳 (lib/equipment-check.ts equipmentPlace) */
+  place: string | null;
+  /** 펼쳤는가. 접으면 한 줄만 보인다 (./equip-list.tsx) */
+  open: boolean;
+  onToggle: () => void;
   /** 며칠 남으면 눈에 띄게 하는가. 설정이 정한다 (6차 감사 N1) */
   warnDays: number;
   /*
@@ -264,51 +272,56 @@ export function EquipCard({ e, ops, warnDays, writable = true }: {
    */
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
 
+  /* 한 번 펼친 뒤에는 접어도 남겨 둔다 - 적던 칸이 접었다고 사라지지 않게 */
+  const [drawn, setDrawn] = useState(open);
+  if (open && !drawn) setDrawn(true);
+
   const linked = new Set(e.ops.map((o) => o.operation_id));
 
   return (
-    <section className="card">
-      <header className="section-head">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-mono text-sm font-semibold text-ink">{e.code}</span>
-          <span className="text-sm text-body">{e.name}</span>
+    <section className="dhr-equip" data-open={open || undefined}>
+      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={`${uid}-body`} className="dhr-equip-row">
+        <span aria-hidden className={`text-faint transition-transform ${open ? 'rotate-90' : ''}`}>&rsaquo;</span>
+        <span className="font-mono text-sm font-semibold text-ink">{e.code}</span>
+        <span className="min-w-0 text-sm text-ink">{e.name}</span>
+        <span className="min-w-0 text-sm text-body">{place ?? ''}</span>
+        <span className="tnum text-sm text-body">
+          {e.check_cycle === 'NONE' ? '' : isNoExpiry(e.valid_until) ? '기한 없음'
+            : e.valid_until ? fmtDate(e.valid_until) : ''}
+        </span>
+        {/*
+          * 밸리데이션 상태. 이 줄에서 가장 먼저 보여야 하는 값이다.
+          * 판정 문구가 아니라 날짜와 남은 일수라는 사실만 적는다.
+          */}
+        <span className="flex flex-wrap items-center gap-1.5">
           {!e.is_active && <Tag tone="quiet">내림</Tag>}
-          {e.note && <span className="text-xs text-faint">{e.note}</span>}
-          {e.check_cycle !== 'NONE' && e.check_items && (
-            <span className="text-xs text-muted">
-              검교정 {cycleLabel(e.check_cycle)} · {e.check_items}
-            </span>
-          )}
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2.5">
-          {/*
-            * 밸리데이션 상태. 이 카드에서 가장 먼저 보여야 하는 값이다.
-            * 판정 문구가 아니라 날짜와 남은 일수라는 사실만 적는다.
-            */}
-          {e.check_cycle === 'NONE' ? (
-            <Tag tone="quiet">검교정 대상 아님</Tag>
-          ) : isNoExpiry(e.valid_until) ? (
-            <span className="tnum text-xs text-muted">
-              최초 1회 {e.performed_on ? fmtDate(e.performed_on) : ''} · 기한 없음
-            </span>
-          ) : e.valid_until === null ? (
-            <Tag tone="danger">밸리데이션 기록 없음</Tag>
-          ) : e.days_left !== null && e.days_left < 0 ? (
-            <Tag tone="danger">기한 경과 {fmtDate(e.valid_until)}</Tag>
-          ) : e.days_left !== null && e.days_left <= warnDays ? (
-            <Tag tone="warn">만료 {e.days_left}일 전</Tag>
-          ) : (
-            <span className="tnum text-xs text-muted">밸리데이션 만료 {fmtDate(e.valid_until)}</span>
-          )}
-          <span className="tnum text-xs text-muted">기록 {e.uses ?? e.used}건</span>
-          <Link href={`/print/equipment-log/${e.id}`} className="qd-text-action">
-            사용 기록
-          </Link>
+          {e.check_cycle === 'NONE' ? <span className="text-sm text-faint">대상 아님</span>
+            : e.valid_until === null ? <Tag tone="danger">기록 없음</Tag>
+            : isNoExpiry(e.valid_until) ? <span className="text-sm text-muted">최초 1회</span>
+            : e.days_left !== null && e.days_left < 0 ? <Tag tone="danger">{-e.days_left}일 지남</Tag>
+            : e.days_left !== null && e.days_left <= warnDays ? <Tag tone="warn">{e.days_left}일 남음</Tag>
+            : <span className="text-sm text-muted">유효</span>}
+        </span>
+      </button>
+
+      {drawn && (
+      <div id={`${uid}-body`} hidden={!open} className="dhr-equip-body">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5">
+        {e.note && <span className="text-xs text-muted">{e.note}</span>}
+        {e.check_cycle !== 'NONE' && e.check_items && (
+          <span className="text-xs text-muted">검교정 {cycleLabel(e.check_cycle)} · {e.check_items}</span>
+        )}
+        {isNoExpiry(e.valid_until) && e.performed_on && (
+          <span className="tnum text-xs text-muted">최초 1회 {fmtDate(e.performed_on)}</span>
+        )}
+        <span className="tnum text-xs text-muted">기록 {e.uses ?? e.used}건</span>
+        <span className="ml-auto flex items-center gap-3">
+          <Link href={`/print/equipment-log/${e.id}`} className="qd-text-action">사용 기록</Link>
           {writable && !edit && (
             <button onClick={() => setEdit(true)} className="qd-text-action">고치기</button>
           )}
-        </div>
-      </header>
+        </span>
+      </div>
 
       {edit && (
         <form action={action} className="border-b border-line-soft bg-surface-sub px-4 py-3">
@@ -466,6 +479,8 @@ export function EquipCard({ e, ops, warnDays, writable = true }: {
           */}
         <Toasts states={[linkState]} />
       </div>
+      </div>
+      )}
     </section>
   );
 }

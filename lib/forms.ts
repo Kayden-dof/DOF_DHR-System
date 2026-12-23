@@ -589,6 +589,13 @@ export function statusLabel(table: keyof typeof STATUS_LABEL_BY_TABLE | string, 
   return STATUS_LABEL_BY_TABLE[table]?.[code] ?? code;
 }
 
+/**
+ * 확인해 볼 항목(review_flags)의 공급자 문장에 상태 코드가 그대로 든다 («상태가 지금 PENDING»). 화면에 낼 때 옮긴다.
+ * 종이에 이미 나간 문장과 맞춰야 하므로 DB 함수는 그대로 둔다.
+ */
+export const flagText = (detail: string): string =>
+  detail.replace(/상태가 지금 ([A-Z]+)/g, (_, code) => `상태가 지금 «${statusLabel('supplier', code)}»`);
+
 /*
  * 같은 열 이름이 표마다 다른 목록을 쓰는 자리 (2026-11-26 감사추적 전수 점검).
  * 형명 자리의 role 은 계정 역할이 아니라 가로 · 세로 · 두께이고, 설비 밸리데이션 ·

@@ -153,7 +153,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Search
             {(role || noRole) && <input type="hidden" name="role" value={role ?? 'none'} />}
             <input aria-label="계정 찾기" name="q" defaultValue={q ?? ''} placeholder="이름 또는 사번"
                    className="input w-56" autoComplete="off" />
-            <button className="btn-ghost">검색</button>
+            <button className="btn-ghost">찾기</button>
           </form>
         }
       />

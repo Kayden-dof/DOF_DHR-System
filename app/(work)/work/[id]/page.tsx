@@ -6,7 +6,7 @@ import { withActor } from '@/lib/db';
 import { getBrand } from '@/lib/brand';
 import { chem } from '@/lib/fmt';
 import { Tag } from '@/components/ui';
-import { WO_STATUS_LABEL } from '@/lib/forms';
+import { flagText, WO_STATUS_LABEL } from '@/lib/forms';
 import WorkPanel, {
   type Op, type Rec, type LotOpt, type PersonOpt, type PlOpt,
   type SampleTier, type Skip, type Flag,
@@ -44,9 +44,12 @@ interface Wo {
   purpose: string; rs_item: string | null;
 }
 
-export default async function WorkBatchPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function WorkBatchPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ view?: string }>;
+}) {
   const user = await requireUser();
   const { id } = await params;
+  const askView = (await searchParams).view === '1';
 
   const { expiryWarnDays } = await getBrand();
 
@@ -162,7 +165,7 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
                     'id', lp.id, 'label_code', li.code, 'label_name', li.name, 'qty', lp.qty,
                     'ribbon_m', lp.qty * li.ribbon_mm / 1000.0,
                     'by_id', lp.recorded_by, 'by_name', bu.full_name,
-                    'at', to_char(timezone('Asia/Seoul', lp.recorded_at), 'MM-DD HH24:MI'))
+                    'at', to_char(timezone('Asia/Seoul', lp.recorded_at), 'MM/DD HH24:MI'))
                     order by lp.recorded_at)
                     from label_print lp
                     join item li on li.id = lp.label_item_id
@@ -244,12 +247,21 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
           where s.work_order_id = $1 and s.cancelled_at is null
           order by s.skipped_at`, [id]),
       /* 확인해 볼 항목 - 배치 화면과 같은 판정 (review_flags). 공정 마감 전에 그 공정 것을 보인다 */
-      flags: await db.rows<Flag>(`select kind, detail, day_no, ref from review_flags($1)`, [id]),
+      flags: (await db.rows<Flag>(`select kind, detail, day_no, ref from review_flags($1)`, [id]))
+        .map((r) => ({ ...r, detail: flagText(r.detail) })),
     };
   });
 
   if (!d) notFound();
   const { wo } = d;
+  /*
+   * 보기 전용 (사용자 2026-12-17 «여기서 쓰진 못해도 구버전 배치를 볼수있게»).
+   * 지난 배치 목록에서 열었거나(?view=1), 종료된 배치를 관리자 역할 없이 열면 적는 자리를
+   * 내지 않는다. 관리자 역할이 찍어서 연 종료 배치는 전처럼 정정 기록을 더할 수 있다.
+   * 화면만 닫는다 - 진행 중 배치는 ?view=1 이 붙어도 보기 전용으로 연다.
+   */
+  const canManage = hasRole(user, 'SYS_ADMIN', 'PROD_MGR');
+  const view = askView || (wo.status === 'DONE' && !canManage);
 
   return (
     <div className="space-y-5">
@@ -309,7 +321,14 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
             * 없으므로 여기서 막으면 정정 기록을 적을 길까지 함께 막힌다
             * (§2.1 "막기만 하고 푸는 자리를 안 내면 그것은 덫이다").
             */}
-          {wo.status === 'DONE' && (
+          {view && (
+            <p className="mt-3 rounded-md border border-line bg-surface-sub px-3 py-2
+                          text-sm leading-relaxed text-ink">
+              <b>보기 전용입니다.</b> 적은 기록과 제조기록서를 읽기만 하고, 여기서는 새로 적거나 고치지
+              않습니다.{wo.status === 'DONE' ? ' 이 배치는 종료되었습니다.' : ''}
+            </p>
+          )}
+          {wo.status === 'DONE' && !view && (
             <p className="mt-3 rounded-md border border-warn/40 bg-warn-bg px-3 py-2
                           text-sm leading-relaxed text-ink">
               <b>이 배치는 종료되었습니다.</b> 아래에 다음 일차를 시작할 수 있으나,
@@ -329,8 +348,9 @@ export default async function WorkBatchPage({ params }: { params: Promise<{ id: 
 
       <WorkPanel
         woId={wo.id}
-        canManage={hasRole(user, 'SYS_ADMIN', 'PROD_MGR')}
+        canManage={canManage}
         woDone={wo.status === 'DONE'}
+        view={view}
         batchNo={wo.batch_no}
         sheets={wo.sheet_count}
         splitOp={wo.split_op}

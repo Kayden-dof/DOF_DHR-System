@@ -6,6 +6,9 @@ import { solutionSheet } from '@/lib/br-sheet';
 import type { SheetLot } from '@/app/(work)/work/[id]/br-sheet';
 import SolutionSheetClient from './sheet-client';
 
+/* 브라우저 탭 · 열린 화면 탭의 이름. 없으면 모두 시스템 이름으로 떠 어느 화면인지 알 수 없다 (2026-12-23) */
+export const metadata = { title: '원액 기록서' };
+
 export const dynamic = 'force-dynamic';
 
 /* ---------------------------------------------------------------------------

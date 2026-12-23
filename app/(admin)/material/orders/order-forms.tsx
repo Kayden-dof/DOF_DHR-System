@@ -1,10 +1,12 @@
 'use client';
 
-import { useActionState, useState, useId, useEffect } from 'react';
+import { useState, useId, useEffect } from 'react';
+import { useActionState } from '@/components/keep-form';
 import type { FormState } from '@/lib/forms';
 import { Msg } from '@/components/ui';
 import { InfoTip, InfoLine } from '@/components/info-tip';
 import { Dialog, useDialog } from '@/components/dialog';
+import Toasts from '@/components/toast';
 import { createOrder, cancelOrder, restoreOrder, updateOrder } from '../actions';
 
 export interface OrderRow {
@@ -70,9 +72,8 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
    * 정할 뿐이고 그대로 바꿀 수 있다.
    */
   const [supplierId, setSupplierId] = useState('');
-  const picked = supplierId
-    || (item?.default_supplier_id ?? '')
-    || (suppliers.find((x) => x.status === 'APPROVED')?.id ?? suppliers[0]?.id ?? '');
+  /* 기본 공급자가 없으면 비워 두고 고르게 한다 - 목록 첫 업체가 말없이 골라져 있었다. 입고 창과 같은 규칙 (2026-12-23) */
+  const picked = supplierId || (item?.default_supplier_id ?? '');
 
   /*
    * 발주 단위 (0170 · 사용자 2026-11-26 «수량 단위를 내가 지정할 수 있도록»). 품목의 사용 · 구매 ·
@@ -142,6 +143,7 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
           <select id={`${uid}-supplier_id`} name="supplier_id" required
                   value={picked} onChange={(e) => setSupplierId(e.target.value)}
                   className="input">
+            <option value="">선택하십시오</option>
             {suppliers.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}{s.status === 'SUSPENDED' ? ' (정지)' : s.status !== 'APPROVED' ? ' (미승인)' : ''}
@@ -241,6 +243,7 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
       </div>
         </form>
       </Dialog>
+      <Toasts states={[state.ok ? state : undefined]} />
     </>
   );
 }
@@ -372,6 +375,7 @@ export function EditOrder({ o }: { o: OrderRow }) {
           </div>
         </form>
       </Dialog>
+      <Toasts states={[state.ok ? state : undefined]} />
     </>
   );
 }

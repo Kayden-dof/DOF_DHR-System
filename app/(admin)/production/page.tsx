@@ -283,7 +283,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
             {due && <input type="hidden" name="due" value={due} />}
             <input aria-label="배치 찾기" name="q" defaultValue={q ?? ''} autoComplete="off"
                    placeholder="배치번호 · 지시서번호" className="input w-64" />
-            <button className="btn-ghost">검색</button>
+            <button className="btn-ghost">찾기</button>
           </form>
         }
       />

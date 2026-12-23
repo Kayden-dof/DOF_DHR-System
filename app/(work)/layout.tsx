@@ -22,6 +22,8 @@ import Clock from '@/components/clock';
 import { RoleSwitch } from '@/components/role-picker';
 import ThemeSync from '@/components/theme-sync';
 import { themePref } from '@/lib/theme';
+import PhoneCards from '@/components/phone-cards';
+import WorkMenu from './work-menu';
 
 /* ---------------------------------------------------------------------------
    현장 화면
@@ -84,12 +86,12 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
       <DemoBanner seededAt={demo ?? null} canPurge={false} />
 
       <header className="band-solid sticky top-0 z-20">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3">
-          <Link href="/work" className="flex h-14 shrink-0 items-center gap-3" aria-label="배치 목록으로">
+        <div className="relative mx-auto flex max-w-[1240px] items-center gap-x-3 px-4 py-2 sm:gap-x-4 sm:px-5 sm:py-3 lg:flex-wrap lg:gap-y-3">
+          <Link href="/work" className="flex h-12 shrink-0 items-center gap-2.5 sm:h-14 sm:gap-3" aria-label="배치 목록으로">
             {/* 어두운 바탕용 그림은 여백이 더 넓어 상자를 더 크게 잡는다 */}
-            <BrandMark className="h-9 w-auto text-lg" />
-            <span className="h-5 w-px bg-line-strong" aria-hidden />
-            <SystemName className="display text-lg leading-none text-ink" />
+            <BrandMark className="h-7 w-auto text-base sm:h-9 sm:text-lg" />
+            <span className="hidden h-5 w-px bg-line-strong sm:block" aria-hidden />
+            <SystemName className="display hidden text-lg leading-none text-ink sm:inline" />
             <span className="chip bg-surface text-ink">현장</span>
           </Link>
 
@@ -100,22 +102,28 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
             */}
           <Clock withDate className="hidden text-sm text-muted sm:inline" />
 
-          <div className="ml-auto flex items-center gap-3">
-            <div className="flex items-center gap-2.5">
-              <span
-                aria-hidden
-                className="grid h-11 w-11 place-items-center rounded-full bg-brand-tint text-base font-semibold text-brand"
-              >
-                {user.full_name.slice(0, 1)}
-              </span>
-              <div className="leading-tight">
-                <div className="text-base font-semibold text-ink">{user.full_name}</div>
-                <div className="text-xs text-muted">
-                  {isAdmin(seat) ? '관리자' : '작업자'}
-                </div>
+          {/*
+            * 폰(앱)에서는 머리 줄이 화면 밖으로 넘쳤다 (사용자 2026-12-17 «앱화면 최적화»).
+            * 폰은 로고 · 이름 · «메뉴» 한 줄이고, 단추들은 메뉴 아래로 접힌다 (./work-menu.tsx).
+            * 패드(1024px 미만)도 메뉴로 접는다 - 세로로 쥐면 단추가 넘쳐 머리 줄이 두 줄이었다.
+            * 넓은 화면(lg 이상)만 전처럼 한 줄에 단추가 다 놓인다.
+            */}
+          <div className="ml-auto flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden
+              className="hidden h-11 w-11 place-items-center rounded-full border border-line-strong bg-surface text-base font-semibold text-ink sm:grid"
+            >
+              {user.full_name.slice(0, 1)}
+            </span>
+            <div className="min-w-0 text-right leading-tight sm:text-left">
+              <div className="truncate text-base font-semibold text-ink">{user.full_name}</div>
+              <div className="text-xs text-muted">
+                {isAdmin(seat) ? '관리자' : '작업자'}
               </div>
             </div>
+          </div>
 
+          <WorkMenu>
             {many && <RoleSwitch roles={user.roles} current={chosen} className="btn-ghost" />}
             {isAdmin(seat) && (
               <Link href="/"
@@ -129,17 +137,17 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
             <Link href="/work/me" className="btn-ghost">
               내 설정
             </Link>
-            <form action={logout}>
+            <form action={logout} className="contents">
               <button type="submit"
                       className="btn-ghost">
                 로그아웃
               </button>
             </form>
-          </div>
+          </WorkMenu>
         </div>
       </header>
 
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-6 outline-none">{children}</main>
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-5 outline-none sm:px-5 sm:py-6">{children}</main>
 
       {/*
         * 자리 비움 잠금. 로그아웃이 아니라 화면만 덮는다. 세션은 8시간 그대로다.
@@ -176,6 +184,7 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
         * 첫 화면에서는 스스로 숨는다 (components/back-fab.tsx).
         */}
       <BackFab />
+      <PhoneCards />
     </div>
   );
 }

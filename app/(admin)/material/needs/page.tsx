@@ -28,7 +28,7 @@ interface NeedRow {
 
 const num = (v: string | number | null | undefined) => Number(v ?? 0);
 const qty = (v: number) => v.toLocaleString('ko-KR', { maximumFractionDigits: 3 });
-const md = (d: string | null) => (d ? d.slice(5, 10) : '');
+const md = (d: string | null) => (d ? d.slice(5, 10).replace('-', '/') : '');
 
 export default async function NeedsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const user = await requireUser();

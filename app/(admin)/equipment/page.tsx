@@ -9,11 +9,12 @@ import { Empty } from '@/components/ui';
 import { PageShell, StatStrip, FilterBar, type StatItem } from '@/components/shell';
 import { statRows, mono } from '@/components/stat-rows';
 import { SubNav } from '../nav';
-import { expiryState, isNoExpiry } from '@/lib/equipment-check';
+import { expiryState, isNoExpiry, equipmentPlace } from '@/lib/equipment-check';
 import { EQUIPMENT_NAV } from '../sections';
 import {
-  NewEquipment, EquipCard, type EquipRow, type OpOption,
+  NewEquipment, type EquipRow, type OpOption,
 } from './equipment-forms';
+import EquipList from './equip-list';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +48,7 @@ const FILTERS = [
 ] as const;
 type FilterCode = (typeof FILTERS)[number]['code'] | 'due';
 
-type Search = Promise<{ f?: string }>;
+type Search = Promise<{ f?: string; q?: string }>;
 
 export default async function EquipmentPage({ searchParams }: { searchParams: Search }) {
   const user = await requireUser();
@@ -82,6 +83,7 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
             eu as (select equipment_id, count(distinct process_record_id)::int as uses
                      from v_equipment_use group by equipment_id)
        select e.id, e.code, e.name, e.note, e.is_active,
+              r.name as room_name, r2.name as to_room_name,
               e.check_cycle, e.check_items,
               /* 구입과 감가상각 (0076). 원가에만 쓰이고 기록에는 나가지 않는다 */
               e.purchased_on::text as purchased_on,
@@ -115,6 +117,8 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
                   join app_user u on u.id = ev.registered_by
                  where ev.equipment_id = e.id), '[]'::json) as history
          from equipment e
+         left join room r on r.id = e.room_id
+         left join room r2 on r2.id = e.to_room_id
          left join hh on hh.equipment_id = e.id
          left join pe on pe.equipment_id = e.id
          left join eu on eu.equipment_id = e.id
@@ -281,9 +285,12 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
               </Empty>
             </div>
           )}
-          {shown.map((e) => (
-            <EquipCard key={e.id} e={e} ops={d.ops} warnDays={warnDays} writable={writable} />
-          ))}
+          {/* 거르개를 바꾸면 목록을 새로 그린다 - 찾기 말과 펼친 줄이 다른 갈래에 남지 않게 */}
+          {shown.length > 0 && (
+            <EquipList key={`${f ?? ''}:${sp.q ?? ''}`} find={sp.q?.trim() || undefined}
+                       rows={shown.map((e) => ({ ...e, place: equipmentPlace(e) }))}
+                       ops={d.ops} warnDays={warnDays} writable={writable} />
+          )}
         </div>
       )}
     </PageShell>

@@ -23,6 +23,7 @@ import { ChevronLeft } from '@/components/icons/ChevronLeft';
 import { ChevronRight } from '@/components/icons/ChevronRight';
 import { Star } from '@/components/icons/Star';
 import type { FindScreen } from '@/components/find-unit';
+import { List } from '@/components/icons/List';
 
 /* ---------------------------------------------------------------------------
    차림표 레일 (DOF Design 시스템 · 오너 결정 2026-11-07 «A · 레일»)
@@ -298,16 +299,19 @@ export default function Rail(props: {
 
       {/* 좁은 화면: 머리 줄 하나. 레일은 정본이 감춘다 (1023px 이하) */}
       <div className="sticky top-0 z-30 flex min-h-14 items-center gap-3 border-b border-line bg-surface px-4 lg:hidden">
-        <button type="button" className="qd-text-action -ml-1" aria-expanded={open}
+        {/* 폰에서는 아래 탭 바의 «전체» 가 같은 서랍을 연다 */}
+        <button type="button" className="qd-text-action -ml-1 max-sm:hidden" aria-expanded={open}
                 aria-controls="qd-drawer" onClick={() => setOpen(true)}>
           차림표
         </button>
-        <span className="h-4 w-px bg-line-strong" aria-hidden />
+        <span className="h-4 w-px bg-line-strong max-sm:hidden" aria-hidden />
         <Link href={props.home.href} className="min-w-0 truncate text-sm font-semibold text-ink">
           {label}
         </Link>
         <div className="ml-auto flex shrink-0 items-center gap-2">{props.bar}</div>
       </div>
+
+      <PhoneTabs items={props.items} open={open} onMore={() => setOpen(true)} />
 
       {open && (
         <div className="qd-rail-backdrop" onClick={() => setOpen(false)}>
@@ -318,5 +322,45 @@ export default function Rail(props: {
         </div>
       )}
     </>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+   폰 아래 탭 바 (사용자 2026-12-17 «앱화면 최적화» · «제대로 작업해줄것»)
+
+   폰(640px 미만)에서는 엄지가 닿는 아래에 자주 가는 칸 넷과 «전체» 를 둔다. «전체» 는
+   위 서랍(차림표 전부 · 계정 · 로그아웃)을 연다. 칸은 이 사람이 여는 차림 가운데
+   TAB_ORDER 순서로 앞의 넷이다 - 역할마다 차림이 달라 위치를 박지 않는다.
+   모양은 app/dof-design.mobile.css «아래 탭 바». 640px 이상에서는 그리지 않는다.
+--------------------------------------------------------------------------- */
+/* 현황(/)을 여는 사람은 현황 · 생산 · 자재 · 출하. 경영열람처럼 현황이 없으면 경영 현황이 첫 칸 */
+const TAB_ORDER = ['/', '/board', '/production', '/settings/dmr', '/material', '/shipping', '/equipment', '/trace', '/settings'];
+const TAB_ORDER_DESK = ['/', '/production', '/material', '/shipping', '/board', '/equipment', '/trace', '/settings'];
+
+function PhoneTabs({ items, open, onMore }: { items: NavItem[]; open: boolean; onMore: () => void }) {
+  const path = usePathname();
+  const current = currentHref(path, items);
+  const order = items.some((it) => it.href === '/') ? TAB_ORDER_DESK : TAB_ORDER;
+  const picked = order.flatMap((h) => items.filter((it) => it.href === h)).slice(0, 4);
+  const inTabs = picked.some((it) => it.href === current);
+  return (
+    <nav className="phone-tabs sm:hidden" aria-label="주요 차림">
+      {picked.map((it) => {
+        const Icon = ICON[it.href] ?? FileText;
+        const on = it.href === current;
+        return (
+          <Link key={it.href} href={it.go ?? it.href} className="phone-tab"
+                aria-current={on ? 'page' : undefined}>
+            <Icon aria-hidden />
+            <span className="max-w-full truncate px-1" data-hangul="">{it.label}</span>
+          </Link>
+        );
+      })}
+      <button type="button" className="phone-tab" onClick={onMore} aria-expanded={open}
+              aria-controls="qd-drawer" aria-current={!inTabs && current ? 'page' : undefined}>
+        <List aria-hidden />
+        <span>전체</span>
+      </button>
+    </nav>
   );
 }

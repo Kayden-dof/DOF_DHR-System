@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useEffect, useState, useId } from 'react';
+import { useEffect, useState, useId } from 'react';
+import { useActionState } from '@/components/keep-form';
 import type { FormState } from '@/lib/forms';
 import { chem } from '@/lib/fmt';
 import { Msg, Tag } from '@/components/ui';
@@ -223,10 +224,13 @@ export function StartCard({ woId, day, dayDate, suggestDate, op, people, product
 
       <Msg state={state} />
 
-      <button type="submit" disabled={pending || (op.after_cutting && !lot)}
-              className="btn-primary w-full">
-        {pending ? '시작하는 중' : `${chem(op.name)} 시작`}
-      </button>
+      {/* 폰에서는 이 단추가 화면 아래에 붙어 따라온다 (.phone-dock · 사용자 2026-12-17 «앱화면 최적화») */}
+      <div className="phone-dock">
+        <button type="submit" disabled={pending || (op.after_cutting && !lot)}
+                className="btn-primary w-full">
+          {pending ? '시작하는 중' : `${chem(op.name)} 시작`}
+        </button>
+      </div>
       {op.has_form && (
         <p className="text-center text-xs text-muted">시작하면 이 공정의 제조기록서가 바로 뜹니다.</p>
       )}

@@ -24,8 +24,10 @@ export function OperationCard({
   attemptCount,
   isCut, finished, sampleTiers, sampleBasis, band, cutDate, dayDate, suggestDate, dayChoices, onMoved,
   allEquipment, onEnded, scrollOnMount, doneLotIds, lotsLeft, pastRecs,
-  skips = [], recordedLotIds = [], flags = [],
+  skips = [], recordedLotIds = [], flags = [], view = false,
 }: {
+  /** 보기 전용 (사용자 2026-12-17) - pastRecs 를 모두 보기로만 낸다 */
+  view?: boolean;
   /** 이 공정의 확인해 볼 항목 */
   flags?: Flag[];
   /** 이 공정을 건너뛴 제품 로트 (0149) */
@@ -122,7 +124,25 @@ export function OperationCard({
       {' '}제조기록서 보기
     </button>
   );
-  const pastBlock = op.has_form && pastRecs.length > 0 ? (
+  /* 보기 전용: 기록서가 없는 공정은 언제 · 누가 했는지와 넣은 자재 수를 적는다 */
+  const viewLine = (r: Rec) => (
+    <p key={r.id} className="rounded-md bg-surface-sub px-3 py-2 text-sm leading-relaxed text-ink">
+      {r.day_no}일차 · {r.worker_name}
+      {r.attempt > 1 && ` · ${r.attempt}회차`}
+      {r.product_lot_no && <> · <span className="font-mono">{r.product_lot_no}</span></>}
+      {' '}· 시작 <span className="tnum">{fmtDateTime(r.started_at)}</span>
+      {r.ended_at ? <> · 종료 <span className="tnum">{fmtDateTime(r.ended_at)}</span></> : ' · 마감 안 됨'}
+      {r.issues.length > 0 && <> · 넣은 자재 <b className="tnum">{r.issues.length}</b>줄</>}
+    </p>
+  );
+  const pastBlock = view ? (
+    <div className="space-y-2 pt-4">
+      <p className="text-xs text-muted">이 공정의 기록 · 보기 전용</p>
+      {pastRecs.length === 0
+        ? <p className="text-sm text-muted">이 공정에 적은 기록이 없습니다.</p>
+        : op.has_form ? pastRecs.map(pastButton) : pastRecs.map(viewLine)}
+    </div>
+  ) : op.has_form && pastRecs.length > 0 ? (
     <div className={`space-y-2 ${rec ? 'border-t border-line-soft pt-3' : 'pt-4'}`}>
       <p className="text-xs text-muted">앞서 마감한 기록</p>
       {pastRecs.slice(0, 3).map(pastButton)}
@@ -181,9 +201,9 @@ export function OperationCard({
         <SkipCard woId={woId} op={op} productLots={productLots} skips={skips} recordedLotIds={recordedLotIds} />
       )}
 
-      {locked ? (
+      {view ? null : locked ? (
         <div className="space-y-3 py-4">
-          <p className="text-sm text-muted">마감된 일차입니다.</p>
+          {!view && <p className="text-sm text-muted">마감된 일차입니다.</p>}
           {rec && hasForm && (br.sheet ? (
             <FormOpeners br={br} first="제조기록서 보기" primary={false} view onOpen={() => setOpen(true)} />
           ) : (

@@ -268,7 +268,7 @@ export default async function CostPage() {
             }
           >
             <div className="qd-table-scroll">
-              <table className="qd-table qd-table--hangul" data-grow="0">
+              <table data-sort="off" className="qd-table qd-table--hangul" data-grow="0">
                 <thead>
                   <tr>
                     <th className="th">항목</th>

@@ -5,7 +5,7 @@ import { requireUser, hasRole, canWrite } from '@/lib/session';
 import { withUser } from '@/lib/db';
 import { openSteps } from '@/lib/batch-open';
 import { fmtDate, fmtDateTime, chem, num } from '@/lib/fmt';
-import { WO_STATUS_LABEL, PL_STATUS_LABEL } from '@/lib/forms';
+import { flagText, WO_STATUS_LABEL, PL_STATUS_LABEL } from '@/lib/forms';
 import { KIND_LABEL, viewHref } from '@/lib/print';
 import Denied from '@/components/denied';
 import { ChangeNote } from '@/components/change-note';
@@ -308,8 +308,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         `select request_dept, requester, purpose, purpose_note, urgent, lines, notes,
                 complete_by::text as complete_by, instruction, request_id::text as request_id, request_no
            from v_work_request where work_order_id = $1`, [id]),
-      review: await db.rows<{ kind: string; detail: string; day_no: number | null; ref: string }>(
-        `select kind, detail, day_no, ref from review_flags($1)`, [id]),
+      review: (await db.rows<{ kind: string; detail: string; day_no: number | null; ref: string }>(
+        `select kind, detail, day_no, ref from review_flags($1)`, [id])).map((r) => ({ ...r, detail: flagText(r.detail) })),
       prints: await db.rows<PrintRow>(
         `select v.id, v.kind, v.short_hash, v.seq, v.pages, v.printed_at,
                 v.printed_by_name, v.retrieved_at, v.retrieve_reason,
@@ -466,6 +466,18 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
+      {/* 긴 화면이라 판으로 바로 가는 줄을 붙잡아 둔다 (사용자 2026-12-23 · 전체 UX 점검 11) */}
+      <nav className="dhr-jump" aria-label="이 화면의 판">
+        {([
+          ['#order', '지시 내용'],
+          ['#lots', `제품 로트 ${d.lots.length}`],
+          ['#days', '일차별 기록지'],
+          ['#records', '공정 기록'],
+          ...(d.prints.length > 0 ? [['#prints', '인쇄 이력']] : []),
+          ['#finish', '배치 종료와 편철'],
+        ] as [string, string][]).map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+      </nav>
+
       {/* 연구용 샘플 배치 (0197) - 끝 공정까지 기록하고, 제품은 출고 · 재고 · 경영 현황에 들어가지 않는다 */}
       {wo.purpose === 'RND' && (
         <div className="card flex flex-wrap items-center justify-between gap-3 border-warn/40 bg-warn-bg p-4">
@@ -571,6 +583,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         </section>
       )}
 
+      <div id="order" className="dhr-jump-to" />
       <Panel title="지시 내용">
         <div className="grid gap-x-6 gap-y-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="지시서번호">
@@ -652,7 +665,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       )}
 
       {/* 확인해 볼 항목의 «수량 불일치» 가 여기로 온다 */}
-      <div id="lots" className="scroll-mt-4" />
+      <div id="lots" className="dhr-jump-to" />
       <Panel
         title={`제품 로트${splitOp ? ` (${splitOp} 분할)` : ''}`}
         note="형명별 · 제조번호"
@@ -778,6 +791,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         * 그래서 마감된 것이 하나도 없으면 단추를 내지 않는다. 눌러도 아무것도
         * 안 나오는 단추는 내걸지 않는다.
         */}
+      <div id="days" className="dhr-jump-to" />
       <Panel
         title="일차별 기록지"
         note={d.days.some((r) => r.locked)
@@ -842,6 +856,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         )}
       </Panel>
 
+      <div id="records" className="dhr-jump-to" />
       <Panel
         title="공정 기록"
         action={
@@ -982,6 +997,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
 
       <Truncated shown={d.prints.length} cap={40} hint="앞의 회차는 추적 › 종이 확인에서 종이의 식별자로 찾습니다" />
 
+      {d.prints.length > 0 && <div id="prints" className="dhr-jump-to" />}
       {d.prints.length > 0 && (
         <Panel
           title="인쇄 이력"
@@ -1068,6 +1084,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           아직 안 끝났어도 막지는 않는다 (§2 차단은 다섯 개뿐이다). 대신 무엇이
           남았는지 적어 두고, 그렇게 뽑은 종이에도 같은 문장이 인쇄된다.
       --------------------------------------------------------------- */}
+      <div id="finish" className="dhr-jump-to" />
       <Panel title="배치 종료와 편철" info="편철 표지는 배치가 끝난 뒤에 출력합니다">
         <div className="flex flex-wrap items-start justify-between gap-4 p-4">
           <div className="min-w-0 space-y-1.5">

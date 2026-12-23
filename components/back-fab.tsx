@@ -29,7 +29,7 @@ import { usePathname, useRouter } from 'next/navigation';
 /** 로그인 앞뒤 화면. 여기엔 돌아갈 앱이 없다 */
 const OUTSIDE = new Set(['/login', '/no-role']);
 
-export default function BackFab() {
+export function useBack() {
   const router = useRouter();
   const path = usePathname();
   const [hasPrev, setHasPrev] = useState(true);
@@ -39,8 +39,6 @@ export default function BackFab() {
     setHasPrev(window.history.length > 1);
   }, [path]);
 
-  if (OUTSIDE.has(path)) return null;
-
   /* 현장 화면은 현장 목록으로, 관리 화면은 현황으로 올라간다 */
   const home = path.startsWith('/work') ? '/work' : '/';
 
@@ -49,6 +47,26 @@ export default function BackFab() {
     if (path !== home) { router.push(home); return; }
     // 첫 화면에 바로 들어왔다. 갈 곳이 없으므로 아무것도 하지 않는다
   }
+  return { go, path };
+}
+
+export function BackIcon({ className = 'size-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={className} fill="none"
+         stroke="currentColor" strokeWidth="2.25"
+         strokeLinecap="round" strokeLinejoin="round">
+      <path d="M15 5 L8 12 L15 19" />
+    </svg>
+  );
+}
+
+/**
+ * narrow - 넓은 화면(1024px 이상)에서는 띄우지 않는다. 관리 화면은 머리 띠의 «뒤로»(components/page-bar.tsx)가
+ * 대신한다. 떠 있는 단추가 표 끝의 «고치기» · «지우기» 를 덮었다 (사용자 2026-12-23 · 전체 UX 점검 3).
+ */
+export default function BackFab({ narrow = false }: { narrow?: boolean }) {
+  const { go, path } = useBack();
+  if (OUTSIDE.has(path)) return null;
 
   return (
     <button
@@ -56,13 +74,9 @@ export default function BackFab() {
       onClick={go}
       aria-label="뒤로"
       title="뒤로"
-      className="back-fab"
+      className={`back-fab${narrow ? ' back-fab--narrow' : ''}`}
     >
-      <svg viewBox="0 0 24 24" aria-hidden className="size-5" fill="none"
-           stroke="currentColor" strokeWidth="2.25"
-           strokeLinecap="round" strokeLinejoin="round">
-        <path d="M15 5 L8 12 L15 19" />
-      </svg>
+      <BackIcon />
     </button>
   );
 }

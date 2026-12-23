@@ -7,7 +7,8 @@
    수신확인은 종이에 한다. 처음 열 때는 시스템이 아는 제품명을 첫 줄에 미리 둔다.
 --------------------------------------------------------------------------- */
 import Link from 'next/link';
-import { useActionState, useId, useState } from 'react';
+import { useId, useState } from 'react';
+import { useActionState } from '@/components/keep-form';
 import type { FormState } from '@/lib/forms';
 import { Msg } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';

@@ -1,7 +1,7 @@
 'use client';
 
 import { OfflineBanner } from './save-guard';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { EquipOpt } from './br-sheet';
 import { nowLocalKST } from '@/lib/kst';
@@ -24,8 +24,10 @@ export default function WorkPanel({
   woId, batchNo, sheets, splitOp, loadUnit, expiryWarnDays,
   ops, records, lots, people, productLots, meId, lockedDays,
   cutOpId, finished, sampleTiers, sampleBasis, band, today, allEquipment = [], skips = [], flags = [],
-  canManage = false, woDone = false,
+  canManage = false, woDone = false, view = false,
 }: {
+  /** 보기 전용 - 적는 자리를 내지 않고, 누구 것이든 적은 기록을 읽기만 한다 (사용자 2026-12-17) */
+  view?: boolean;
   /** 생산관리자 · 시스템관리자인가 - 모든 공정을 마치면 배치 종료로 가는 길을 보인다 */
   canManage?: boolean;
   /** 배치가 이미 종료되었는가 */
@@ -94,9 +96,27 @@ export default function WorkPanel({
     // 내가 마지막으로 손댄 일차를 연다. 없으면 배치의 마지막 일차.
     [...myDays].sort((a, b) => a - b).at(-1) ?? days.at(-1) ?? 1);
   const [opId, setOpId] = useState<string | null>(null);
+  /* 폰에서 옆으로 굴리는 일차 줄 - 고른 일차 타일이 보이게 옮긴다 (아래 일차 칸) */
+  const dayStrip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = dayStrip.current;
+    const on = strip?.querySelector<HTMLElement>('[data-on="true"]');
+    if (!strip || !on || strip.scrollWidth <= strip.clientWidth) return;
+    strip.scrollTo({ left: strip.scrollLeft + on.getBoundingClientRect().left - strip.getBoundingClientRect().left - 8 });
+  }, [day]);
   /* 공정 마감 뒤 다음 공정으로 넘어왔는가 - 그때만 그 카드로 화면을 옮긴다 */
   const [advanced, setAdvanced] = useState(false);
-  const pickOp = (id: string | null) => { setAdvanced(false); setOpId(id); };
+  /*
+   * 폰에서 공정 타일을 누르면 그 카드로 화면을 옮긴다 (사용자 2026-12-17 «앱화면 최적화»).
+   * 폰은 카드가 공정 타일 열두 개 아래에 붙어, 눌러도 아무 일이 없는 것처럼 보였다.
+   * 패드도 옮긴다 - 패드에서도 카드가 화면 아래에 열려 «눌러도 아무 일 없다» 처럼 보였다.
+   */
+  const [tapped, setTapped] = useState(false);
+  const pickOp = (id: string | null) => {
+    setAdvanced(false);
+    setTapped(id !== null);
+    setOpId(id);
+  };
   const [showEarlier, setShowEarlier] = useState(false);
 
   /*
@@ -144,8 +164,10 @@ export default function WorkPanel({
   const pickedDate = dayDate.get(day);
   const notToday = !!pickedDate && pickedDate !== today;
 
-  const locked = lockedDays.includes(day);
-  const dayRecords = myRecords.filter((r) => r.day_no === day);
+  /* 보기 전용이면 모두 닫힌 것으로 본다 - 시작 · 고치기 · 마감 자리를 내지 않는다 */
+  const locked = view || lockedDays.includes(day);
+  /* 보기 전용은 누구 기록이든 그 일차 것을 다 센다 (타일 상태 · 마감 수) */
+  const dayRecords = (view ? records : myRecords).filter((r) => r.day_no === day);
   const op = ops.find((o) => o.id === opId) ?? null;
   const rec = op ? dayRecords.find((r) => r.operation_id === op.id && !r.ended_at)
                  ?? dayRecords.filter((r) => r.operation_id === op.id).at(-1) ?? null
@@ -267,7 +289,7 @@ export default function WorkPanel({
         * 오늘 날짜인 일차가 있으면 그리로, 없으면 새 일차로 보낸다. 옮기기만
         * 하고 아무것도 적지 않는다.
         */}
-      <PrepCard ops={ops} records={records} lots={lots}
+      {!view && <PrepCard ops={ops} records={records} lots={lots}
                 productLots={productLots} skips={skips} woId={woId}
                 canManage={canManage} woDone={woDone}
                 sheets={sheets} loadUnit={loadUnit}
@@ -276,7 +298,7 @@ export default function WorkPanel({
                   : null}
                 goLabel={dayToday !== null && dayToday !== day
                   ? `${dayToday}일차로 가기`
-                  : null} />
+                  : null} />}
 
       {/* 일차 --------------------------------------------------------------- */}
       <section className="card py-5">
@@ -284,7 +306,14 @@ export default function WorkPanel({
           <h2 className="text-base font-semibold text-ink">일차</h2>
           <span className="text-sm text-muted">지시서별 실작업일 순번</span>
         </div>
-        <div className="mt-3.5 flex flex-wrap gap-2">
+        {/*
+          * 폰에서는 일차 타일을 한 줄로 옆으로 굴린다 (사용자 2026-12-17 «앱화면 최적화»).
+          * 30일차 배치면 타일이 열 줄 넘게 쌓여 공정 카드가 한참 아래로 밀렸다.
+          * 고른 일차는 처음 열 때 보이는 자리로 옮긴다. 패드도 같다 (사용자 12-17 «패드에 최적화» -
+          * 패드 세로에서 타일이 서너 줄 쌓여 공정이 한 화면 아래로 밀렸다).
+          */}
+        <div ref={dayStrip}
+             className="mt-3.5 flex snap-x gap-2 overflow-x-auto pb-1 [&>*]:shrink-0 [&>*]:snap-start">
           {days.map((n) => {
             const mineHere = myRecords.filter((r) => r.day_no === n).length;
             return (
@@ -325,7 +354,7 @@ export default function WorkPanel({
               <span title={gapLabel(n)} className="max-w-full truncate text-xs text-faint">{gapLabel(n)}</span>
             </button>
           ))}
-          {!days.includes(nextDay) && (
+          {!view && !days.includes(nextDay) && (
             <button onClick={() => { setDay(nextDay); setOpId(null); }}
                     data-on={day === nextDay}
                     className="tile no-select w-[6.5rem] items-center gap-0.5 border-dashed text-center">
@@ -335,11 +364,11 @@ export default function WorkPanel({
             </button>
           )}
           {/* 일차 건너뛰기 - 누를 때마다 새 일차가 하루씩 뒤로 간다 (사용자 2026-11-20) */}
-          <button type="button" onClick={() => { setSkip((s) => s + 1); setDay(nextDay + 1); setOpId(null); }}
+          {!view && <button type="button" onClick={() => { setSkip((s) => s + 1); setDay(nextDay + 1); setOpId(null); }}
                   className="tile no-select w-[6.5rem] items-center justify-center gap-0.5 border-dashed px-2 text-center">
             <span className="text-sm font-semibold">일차 건너뛰기</span>
             <span className="text-xs text-muted">하루 넘김</span>
-          </button>
+          </button>}
           {skip > 0 && (
             <button type="button" onClick={() => { setSkip(0); setDay(lastDay + 1); setOpId(null); }}
                     className="btn-ghost self-center">건너뛰기 취소</button>
@@ -373,7 +402,7 @@ export default function WorkPanel({
           *
           * 사실만 적는다. 판정 문구를 쓰지 않는다 (§8.5).
           */}
-        {notToday && !locked && (
+        {notToday && !locked && !view && (
           <p className="mt-3 rounded-md border border-warn/40 bg-warn-bg px-3 py-2
                         text-sm leading-relaxed text-ink">
             고른 <b>{day}일차</b>의 작업일은 <b className="tnum">{pickedDate}</b>이고
@@ -383,7 +412,7 @@ export default function WorkPanel({
           </p>
         )}
 
-        {locked && (
+        {locked && !view && (
           <p className="mt-3 rounded-md border border-ok/30 bg-ok-bg px-3 py-2.5 text-sm leading-relaxed text-ink">
             {/* 잠금은 인쇄가 아니라 마감 때 걸린다 (전수 감사 U-12) */}
             <b>{day}일차는 마감되어 고칠 수 없습니다.</b> 아직 기록서를 인쇄하지 않았다면 인쇄하십시오.
@@ -432,7 +461,7 @@ export default function WorkPanel({
                 앞 일차에 마감한 공정 <b className="tnum text-ink">{earlier.length}</b>
               </span>
               <span className="text-xs text-faint">
-                {showEarlier ? '접기' : '기록 보기 · 재작업은 펼치십시오'}
+                {showEarlier ? '접기' : view ? '기록 보기' : '기록 보기 · 재작업은 펼치십시오'}
               </span>
             </button>
 
@@ -460,7 +489,7 @@ export default function WorkPanel({
           key={op.id}
           allEquipment={allEquipment}
           onEnded={(d) => goNext(op, d)}
-          scrollOnMount={advanced}
+          scrollOnMount={advanced || tapped}
           doneLotIds={op.after_cutting ? [...lotsDone(op).done] : []}
           skips={skips.filter((s) => s.operation_id === op.id)}
           flags={flags.filter((f) => f.ref === op.code)}
@@ -469,10 +498,12 @@ export default function WorkPanel({
           lotsLeft={op.after_cutting
             && lotsDone(op).total > 0 && lotsDone(op).done.size < lotsDone(op).total}
           /* 이 화면의 내 일차 기록(rec 쪽) 밖에서 마감한 기록 - 다른 일차 · 다른 사람 */
+          view={view}
+          /* 보기 전용이면 이 공정의 기록 전부(진행 중이던 것까지)를 보기 단추로 낸다 */
           pastRecs={records
-            .filter((r) => r.operation_id === op.id && r.ended_at && !dayRecords.includes(r))
+            .filter((r) => r.operation_id === op.id && (view || (r.ended_at && !dayRecords.includes(r))))
             .sort((a, b) => b.day_no - a.day_no || b.attempt - a.attempt)}
-          woId={woId} day={day} op={op} rec={rec} lots={lots} people={people}
+          woId={woId} day={day} op={op} rec={view ? null : rec} lots={lots} people={people}
           productLots={productLots} locked={locked} sheets={sheets}
           splitOp={splitOp} loadUnit={loadUnit} expiryWarnDays={expiryWarnDays}
           cutDate={pickedDate ?? today}
@@ -495,7 +526,7 @@ export default function WorkPanel({
       )}
 
       {/* 일차 마감 ----------------------------------------------------------- */}
-      {!locked && dayRecords.length > 0 && (
+      {!view && !locked && dayRecords.length > 0 && (
         <CloseDayCard woId={woId} day={day} batchNo={batchNo} dayDate={dayDate.get(day) ?? ''}
                       openOps={dayRecords
                         .filter((r) => !r.ended_at)
@@ -506,7 +537,7 @@ export default function WorkPanel({
                         })} />
       )}
 
-      {locked && (
+      {!view && locked && (
         <div className="flex justify-end">
           <Link href={`/print/day-record/${woId}/${day}/${meId}`}
                 className="btn-ghost">

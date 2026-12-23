@@ -111,7 +111,7 @@ async function lookup(raw: string): Promise<FindHit[]> {
         `select code, name from equipment
           where is_active and (code ilike $1 or name ilike $1)
           order by (code ilike $2) desc, code limit ${PER}`, [like, head]);
-      for (const r of eq) out.push({ kind: '설비', title: r.code, sub: r.name, href: '/equipment' });
+      for (const r of eq) out.push({ kind: '설비', title: r.code, sub: r.name, href: `/equipment?q=${encodeURIComponent(r.code)}` });
     }
 
     return out;

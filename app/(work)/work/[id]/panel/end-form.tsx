@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useEffect, useState, useId } from 'react';
+import { useEffect, useState, useId } from 'react';
+import { useActionState } from '@/components/keep-form';
 import type { FormState } from '@/lib/forms';
 import { chem } from '@/lib/fmt';
 import { Msg, Tag } from '@/components/ui';
@@ -89,10 +90,13 @@ export function EndForm({ woId, rec, op, missing, unused = [], flags = [], compa
       <Msg state={state} />
 
       {!confirm ? (
-        <button type="button" onClick={() => setConfirm(true)}
-                className="btn-primary w-full">
-          공정 마감
-        </button>
+        /* 폰에서는 이 단추가 화면 아래에 붙어 따라온다 (.phone-dock · 사용자 2026-12-17) */
+        <div className="phone-dock">
+          <button type="button" onClick={() => setConfirm(true)}
+                  className="btn-primary w-full">
+            공정 마감
+          </button>
+        </div>
       ) : (
         <div className="space-y-3">
           <div>

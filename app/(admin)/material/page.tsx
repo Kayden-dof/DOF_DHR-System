@@ -166,7 +166,7 @@ export default async function MaterialLotsPage({ searchParams }: { searchParams:
             {due && <input type="hidden" name="due" value={due} />}
             <input aria-label="자재 로트 찾기" name="q" defaultValue={q ?? ''} autoComplete="off"
                    placeholder="로트번호 · 품목 · 성적서" className="input w-64" />
-            <button className="btn-ghost">검색</button>
+            <button className="btn-ghost">찾기</button>
           </form>
         }
       />

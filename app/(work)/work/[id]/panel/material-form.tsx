@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
+import { useActionState } from '@/components/keep-form';
 import Link from 'next/link';
 import type { FormState } from '@/lib/forms';
 import { daysUntilKST } from '@/lib/kst';
@@ -272,9 +273,12 @@ export function MaterialForm({ woId, rec, op, lots, sheets, loadUnit, expiryWarn
 
       <Msg state={state} />
 
-      <button type="submit" disabled={pending || !lotId} className="btn-primary w-full">
-        {pending ? '기록하는 중' : '자재 기록'}
-      </button>
+      {/* 폰에서는 이 단추가 화면 아래에 붙어 따라온다 - 로트 목록이 길다 (.phone-dock · 사용자 2026-12-17) */}
+      <div className="phone-dock">
+        <button type="submit" disabled={pending || !lotId} className="btn-primary w-full">
+          {pending ? '기록하는 중' : '자재 기록'}
+        </button>
+      </div>
     </form>
     </>
   );

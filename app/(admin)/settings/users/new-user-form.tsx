@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { useActionState } from '@/components/keep-form';
 import { Dialog, useDialog } from '@/components/dialog';
 import { PIN_MIN_LENGTH } from '@/lib/auth-const';
 import type { FormState } from '@/lib/forms';

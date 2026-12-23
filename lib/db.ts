@@ -2,6 +2,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { Pool, types, type PoolClient } from 'pg';
 import { isReadOnly, type RoleCode } from './roles';
 import { pgSsl } from './pgssl';
+import { FIELD_LABEL, TABLE_LABEL, valueLabel } from './forms';
 
 /* ---------------------------------------------------------------------------
    DB 접근 계층
@@ -203,6 +204,7 @@ interface PgError {
   detail?: string;
   column?: string;
   constraint?: string;
+  table?: string;
 }
 
 const CONSTRAINT_LABEL: Record<string, string> = {
@@ -262,7 +264,7 @@ export function dbMessage(e: unknown): string {
     return '권한이 없어 거부되었습니다';
   }
   if (code === '23505') {
-    return CONSTRAINT_LABEL[err.constraint ?? ''] ?? '이미 등록된 값입니다';
+    return CONSTRAINT_LABEL[err.constraint ?? ''] ?? duplicate(err);
   }
   if (code === '23502') {
     const col = COLUMN_LABEL[err.column ?? ''] ?? err.column ?? '필수 항목';
@@ -292,6 +294,30 @@ export function dbMessage(e: unknown): string {
   if (msg && /[가-힣]/.test(msg)) return msg;
   console.error('dbMessage', code ?? '-', err?.message);
   return code ? `처리하지 못했습니다 (오류 코드 ${code})` : '처리하지 못했습니다. 잠시 뒤 한 번 더 누르십시오.';
+}
+
+/*
+ * 겹친 값은 어느 칸의 무슨 값인지까지 말한다 (사용자 2026-12-23 · 전체 UX 점검 5). «이미 등록된 값입니다» 만으로는
+ * 칸이 여럿인 폼에서 무엇을 고쳐야 하는지 알 수 없었다. 칸과 값은 DB 가 detail 에 적어 준다
+ * («Key (po_no)=(PO-261125-01) already exists.»). 번호로 된 이음 열(…_id)은 사람이 읽을 값이 아니라 뺀다.
+ */
+export function duplicate(err: { detail?: string; table?: string }): string {
+  const m = /^Key \((.+)\)=\((.*)\) already exists/.exec(err.detail ?? '');
+  if (!m) return '이미 등록된 값입니다';
+  const cols = m[1].split(', ').map((c) => c.replace(/^(?:lower|upper|btrim)\((\w+)(?:::text)?\)$/, '$1'));
+  const vals = m[2].split(', ');
+  if (cols.length !== vals.length) return '이미 등록된 값입니다';
+  const seen = cols.map((c, i) => ({ c, v: vals[i] }))
+    .filter(({ c, v }) => FIELD_LABEL[c] && !/_id$|^id$/.test(c) && v && v !== 'null' && !/^[tf]$/.test(v));
+  if (!seen.length) return '이미 등록된 값입니다';
+  const of = err.table && TABLE_LABEL[err.table] ? `${TABLE_LABEL[err.table]} ` : '';
+  const name = ({ c }: { c: string }) => {
+    const label = FIELD_LABEL[c];
+    /* «코드» · «이름» 처럼 어느 것의 칸인지 모르는 이름에만 표 이름을 앞에 붙인다 */
+    return /^(code|name|seq|revision|label|title|status|kind|type)$/.test(c) ? `${of}${label}` : label;
+  };
+  return `이미 있는 ${seen.map(name).join(' · ')}입니다 (${seen.map((x) =>
+    valueLabel(err.table ?? '', x.c, x.v) ?? x.v).join(' · ')})`;
 }
 
 /** 사양 문장 머리의 규정 번호 «S04: » 를 뗀다. 번호는 감사추적 · DB 문장에 남는다 */

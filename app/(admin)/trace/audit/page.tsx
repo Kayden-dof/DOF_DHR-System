@@ -29,7 +29,33 @@ const ACTIONS = [
   { code: 'PURGE', label: '비우기' },
 ];
 
-type Search = Promise<{ table?: string; action?: string; actor?: string; page?: string }>;
+/*
+ * 거르는 조건은 건수와 목록이 같이 쓴다.
+ *
+ * 번호 찾기는 줄에 적힌 글자만 보지 않는다. 자재 투입 · 공정 기록 · 인쇄는 로트나 배치를 번호가 아니라
+ * 이음(uuid)으로 가리키므로, 그 번호를 가진 것을 먼저 찾고 그것을 가리키는 줄까지 함께 낸다.
+ * 비밀을 떼어 낸 뷰(v_audit_entry)만 뒤지므로 가린 값이 찾기로 새지 않는다.
+ */
+const FOUND = `with found as materialized (
+  select id::text as id from work_order   where $6::text is not null and (lower(batch_no) = lower($6) or lower(wo_no) = lower($6))
+  union select id::text from material_lot   where $6::text is not null and lower(lot_no) = lower($6)
+  union select id::text from product_lot    where $6::text is not null and lower(lot_no) = lower($6)
+  union select id::text from purchase_order where $6::text is not null and lower(po_no) = lower($6)
+  union select id::text from equipment      where $6::text is not null and lower(code) = lower($6)
+  union select id::text from item           where $6::text is not null and lower(code) = lower($6))`;
+const WHERE = `($1::text is null or a.table_name = $1)
+          and ($2::text is null or a.action = $2)
+          and ($3::uuid is null or a.actor_id = $3)
+          and ($4::date is null or a.acted_at >= ($4::date)::timestamp at time zone 'Asia/Seoul')
+          and ($5::date is null or a.acted_at < ($5::date + 1)::timestamp at time zone 'Asia/Seoul')
+          and ($6::text is null
+               or position(lower($6) in lower(coalesce(a.label, '') || ' ' || coalesce(a.reason, '') || ' '
+                    || coalesce(a.new_value::text, '') || ' ' || coalesce(a.old_value::text, ''))) > 0
+               or a.record_id::text in (select id from found)
+               or exists (select 1 from found f
+                    where position(f.id in coalesce(a.new_value::text, '') || coalesce(a.old_value::text, '')) > 0))`;
+
+type Search = Promise<{ table?: string; action?: string; actor?: string; page?: string; from?: string; to?: string; q?: string }>;
 
 export default async function AuditPage({ searchParams }: { searchParams: Search }) {
   const user = await requireUser();
@@ -41,6 +67,11 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
   const table = sp.table || null;
   const action = sp.action || null;
   const actor = sp.actor || null;
+  /* 기간과 번호 (사용자 2026-12-23 · 전체 UX 점검 7). 날짜 꼴이 아니면 없는 것으로 */
+  const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null);
+  const from = day(sp.from);
+  const to = day(sp.to);
+  const q = sp.q?.trim().slice(0, 60) || null;
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
 
   /*
@@ -61,11 +92,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
 
   const data = await withUser(user, async (db) => ({
     total: await db.val<number>(
-      `select count(*)::int from audit_log a
-        where ($1::text is null or a.table_name = $1)
-          and ($2::text is null or a.action = $2)
-          and ($3::uuid is null or a.actor_id = $3)`,
-      [table, action, actor],
+      `${FOUND} select count(*)::int from v_audit_entry a where ${WHERE}`,
+      [table, action, actor, from, to, q],
     ),
     entries: await db.rows<AuditEntry>(
       /*
@@ -93,15 +121,14 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
        * 여기와 현황 화면이 각자 찾으면 갈라진다 (§10). 비밀도 그 뷰에서
        * 이미 떼어 내므로 화면으로는 나가지 않는다.
        */
-      `select id::text as id, table_name, record_id::text as record_id, action,
+      `${FOUND}
+       select id::text as id, table_name, record_id::text as record_id, action,
               acted_at, reason, actor_name, old_value, new_value, label
-         from v_audit_entry
-        where ($1::text is null or table_name = $1)
-          and ($2::text is null or action = $2)
-          and ($3::uuid is null or actor_id = $3)
-        order by v_audit_entry.id desc   /* 번호로. 별칭 id(글자)로 정렬하면 999 가 1000 보다 앞선다 (감사 C-09) */
-        limit $4 offset $5`,
-      [table, action, actor, PER_PAGE, (page - 1) * PER_PAGE],
+         from v_audit_entry a
+        where ${WHERE}
+        order by a.id desc   /* 번호로. 별칭 id(글자)로 정렬하면 999 가 1000 보다 앞선다 (감사 C-09) */
+        limit $7 offset $8`,
+      [table, action, actor, from, to, q, PER_PAGE, (page - 1) * PER_PAGE],
     ),
     tables: await db.rows<{ table_name: string }>(
       /*
@@ -124,7 +151,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const qs = (over: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
-    const merged = { table, action, actor, page, ...over };
+    const merged = { table, action, actor, from, to, q, page, ...over };
     for (const [k, v] of Object.entries(merged)) {
       if (v !== null && v !== undefined && v !== '' && !(k === 'page' && v === 1)) {
         p.set(k, String(v));
@@ -157,7 +184,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
           있는지가 한눈에 보이는 편이 낫다.
       --------------------------------------------------------------------- */}
       <div className="card flex flex-wrap items-center gap-2 py-3">
-        <form className="flex items-center gap-2">
+        <form className="flex flex-wrap items-center gap-2">
           {action && <input type="hidden" name="action" value={action} />}
           {actor && <input type="hidden" name="actor" value={actor} />}
           <label htmlFor="tbl" className="text-xs font-semibold tracking-wide text-muted">
@@ -174,9 +201,19 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
               </option>
             ))}
           </select>
-          <button className="btn-ghost">보기</button>
+          <label htmlFor="from" className="ml-2 text-xs font-semibold tracking-wide text-muted">기간</label>
+          <input id="from" type="date" name="from" defaultValue={from ?? ''} aria-label="기간 시작" className="input tnum w-40" />
+          <span aria-hidden className="text-faint">~</span>
+          <input id="to" type="date" name="to" defaultValue={to ?? ''} aria-label="기간 끝" className="input tnum w-40" />
+          <label htmlFor="q" className="ml-2 text-xs font-semibold tracking-wide text-muted">번호</label>
+          <input id="q" type="search" name="q" defaultValue={q ?? ''} autoComplete="off"
+                 placeholder="배치 · 로트 · 발주 · 설비" className="input w-52" />
+          <button className="btn-primary">찾기</button>
+          {(table || action || actor || from || to || q) && (
+            <Link href="/trace/audit" className="qd-text-action">모두 풀기</Link>
+          )}
         </form>
-        <span className="h-5 w-px bg-line" />
+        <span className="h-0 w-full" />
         <Filters
           label="작업"
           current={action}
@@ -207,8 +244,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
           <p className="px-4 py-8 text-center text-sm text-faint">
             해당하는 기록이 없습니다.
             {/* 거른 결과가 빈 것이면 푸는 길을 둔다 (UI/UX 검수 2026-11-11) */}
-            {(table || action || actor) && (
-              <> <Link href="/trace/audit" className="qd-text-action">거르개 풀기</Link></>
+            {(table || action || actor || from || to || q) && (
+              <> <Link href="/trace/audit" className="qd-text-action">모두 풀기</Link></>
             )}
           </p>
         ) : (

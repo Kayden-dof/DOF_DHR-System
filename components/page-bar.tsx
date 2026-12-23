@@ -8,6 +8,7 @@ import { Star } from '@/components/icons/Star';
 import { toggleFavorite } from '@/app/ui-pref-actions';
 import { screenGuide } from '@/app/guide-actions';
 import type { FindScreen } from '@/components/find-unit';
+import { BackIcon, useBack } from '@/components/back-fab';
 import Toasts from '@/components/toast';
 import type { FormState } from '@/lib/forms';
 
@@ -46,11 +47,14 @@ function pageTitle(): string {
   return document.title.split(' · ')[0].trim();
 }
 
-export default function PageBar({ screens, favorites, who }: {
+export default function PageBar({ screens, favorites, who, tools }: {
   screens: FindScreen[];
   favorites: string[];
   who: string;
+  /** 시각 · 찾기 · 질문 · 알림. 전에는 이 위에 한 줄을 따로 차지했다 (2026-12-23 · 전체 UX 점검 9) */
+  tools?: React.ReactNode;
 }) {
+  const { go: back } = useBack();
   const path = usePathname();
   const search = useSearchParams();
   const router = useRouter();
@@ -132,9 +136,11 @@ export default function PageBar({ screens, favorites, who }: {
   }
 
   return (
-    <div className="qd-pagebar hidden lg:block">
+    <>
       <Toasts states={[note]} />
-      <div className="flex min-h-9 items-center gap-2">
+      <div className="dhr-topbar hidden lg:block">
+      <div className="dhr-topbar-row">
+        <button type="button" onClick={back} aria-label="뒤로" title="뒤로" className="dhr-topbar-back"><BackIcon className="size-4" /></button>
         <nav aria-label="지금 위치" className="min-w-0 flex-1">
           <ol className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
             {crumbs.map((c, i) => (
@@ -162,10 +168,13 @@ export default function PageBar({ screens, favorites, who }: {
           <span aria-hidden className="inline-flex h-4 w-4 items-center justify-center border border-current text-[10px] leading-none">?</span>
           도움말
         </button>
+        {tools}
+      </div>
       </div>
 
       {tabs.length > 1 && (
-        <div className="mt-1 flex items-stretch gap-0 border-b border-line">
+        <div className="qd-pagebar hidden lg:block">
+        <div className="flex items-stretch gap-0 border-b border-line">
           <ul className="flex min-w-0 flex-1 items-stretch overflow-x-auto" aria-label="열린 화면">
             {tabs.map((t) => {
               const on = t.path === path;
@@ -185,6 +194,7 @@ export default function PageBar({ screens, favorites, who }: {
           <button type="button" onClick={closeOthers} className="shrink-0 px-2 text-xs text-faint hover:text-ink">
             이 탭만 두기
           </button>
+        </div>
         </div>
       )}
 
@@ -213,7 +223,7 @@ export default function PageBar({ screens, favorites, who }: {
         </div>,
         document.body,
       )}
-    </div>
+    </>
   );
 }
 

@@ -11,6 +11,9 @@ import { NewRequestForm } from './request-forms';
 import { REQUEST_PURPOSES as PURPOSES, REQUEST_PURPOSE_LABEL as PURPOSE_LABEL } from '@/lib/request-ledger';
 import { todayKST } from '@/lib/kst';
 
+/* 브라우저 탭 · 열린 화면 탭의 이름. 없으면 모두 시스템 이름으로 떠 어느 화면인지 알 수 없다 (2026-12-23) */
+export const metadata = { title: '요청' };
+
 /* ---------------------------------------------------------------------------
    요청 대장 (0201 · 사용자 2026-12-03 «A F705 올리기»)
 

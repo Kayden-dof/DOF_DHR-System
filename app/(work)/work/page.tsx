@@ -44,6 +44,14 @@ interface BatchTile {
   last_day_open: boolean;
 }
 
+/** 지난 배치 - 보기 전용으로 여는 목록 (사용자 2026-12-17) */
+interface PastTile {
+  id: string; batch_no: string; wo_no: string; item_name: string;
+  dmr_revision: string; research: boolean;
+  first_date: string | null; last_date: string | null;
+  total_records: number; lot_count: number; last_day: number | null;
+}
+
 /* ---------------------------------------------------------------------------
    현장 첫 화면
 
@@ -173,6 +181,34 @@ export default async function WorkHome(
       [user.id]),
   );
 
+  /*
+   * 지난 배치 (사용자 2026-12-17 «여기서 쓰진 못해도 구버전 배치를 볼수있게»).
+   *
+   * 종료된 배치를 **보기 전용**으로 연다 (?view=1). 적는 자리는 열지 않는다 - 종료 뒤
+   * 정정은 지금처럼 관리자 역할이 찍어서 연다. 취소된 배치는 넣지 않는다. 날짜는 공정
+   * 기록의 작업일에서 읽는다 (work_order 에는 종료 시각 칸이 없다).
+   */
+  const past = await withActor(user.id, (db) =>
+    db.rows<PastTile>(
+      `select wo.id, wo.batch_no, wo.wo_no, i.name as item_name, wo.dmr_revision,
+              wo_is_research(wo.id) as research,
+              (select to_char(min(pr.work_date), 'YYYY-MM-DD') from process_record pr
+                where pr.work_order_id = wo.id) as first_date,
+              (select to_char(max(pr.work_date), 'YYYY-MM-DD') from process_record pr
+                where pr.work_order_id = wo.id) as last_date,
+              (select count(*)::int from process_record pr
+                where pr.work_order_id = wo.id) as total_records,
+              (select count(*)::int from product_lot pl
+                where pl.work_order_id = wo.id) as lot_count,
+              (select max(pr.day_no) from process_record pr
+                where pr.work_order_id = wo.id) as last_day
+         from work_order wo
+         join device_master dm on dm.id = wo.device_master_id
+         join item i on i.id = dm.item_id
+        where wo.status::text = 'DONE'
+        order by wo.issued_at desc
+        limit 60`));
+
   return (
     <div className="space-y-5">
       <div>
@@ -191,7 +227,16 @@ export default async function WorkHome(
         <p className="card bg-warn-bg px-4 py-3 text-base leading-relaxed text-ink">
           <b className="font-mono">{closed.map((c) => c.batch_no).join(', ')}</b>
           {closed.length > 1 ? ' · 모두 ' : ' · '}
-          <b>끝난 배치</b>입니다. 현장 화면에서는 진행 중인 배치만 엽니다.
+          <b>끝난 배치</b>입니다. 현장 화면에서는 기록을 더하지 않고 보기만 합니다.
+          {closed.some((c) => c.status === 'DONE') && (
+            <span className="mt-2 flex flex-wrap gap-2">
+              {closed.filter((c) => c.status === 'DONE').map((c) => (
+                <Link key={c.id} href={`/work/${c.id}?view=1`} className="btn-ghost">
+                  <span className="font-mono">{c.batch_no}</span>&nbsp;보기 전용으로 열기
+                </Link>
+              ))}
+            </span>
+          )}
         </p>
       )}
       {scan !== '' && picked.length === 0 && closed.length === 0 && (
@@ -332,6 +377,53 @@ export default async function WorkHome(
       )}
         </div>
       </details>
+
+      {/*
+        * 지난 배치 - 보기 전용 (사용자 2026-12-17). 진행 중 목록과 같은 얼굴이면 적을 데로
+        * 읽히므로 접어 두고, 펼친 줄은 작게 «보기 전용» 을 단다.
+        */}
+      {past.length > 0 && (
+        <details className="group/past">
+          <summary className="flex h-[var(--tap)] cursor-pointer list-none items-center justify-between gap-3 rounded-lg
+                              border border-ctl px-5 text-base text-muted transition-colors
+                              hover:bg-surface-sub [&::-webkit-details-marker]:hidden">
+            <span>지난 배치 <b className="text-ink">보기</b> <span className="text-sm">· 종료된 배치, 보기 전용</span></span>
+            <span className="flex items-center gap-2">
+              <span className="tnum">{past.length}건</span>
+              <svg viewBox="0 0 24 24" aria-hidden className="size-5 transition-transform group-open/past:rotate-180"
+                   fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </summary>
+          <div className="mt-3 grid gap-2"
+               style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(20rem, 100%), 1fr))' }}>
+            {past.map((b) => (
+              <Link key={b.id} href={`/work/${b.id}?view=1`}
+                    className="tile no-select gap-1 px-5 py-3">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-lg font-semibold text-ink">{b.batch_no}</span>
+                  <Tag tone="quiet">보기 전용</Tag>
+                  {b.research && <Tag tone="warn">연구용 샘플</Tag>}
+                </span>
+                <span className="text-sm text-body">
+                  {b.item_name} · 개정 <span className="font-mono">{b.dmr_revision}</span>
+                </span>
+                {/* 조각마다 끊지 않는다 - «제품 / 로트» 처럼 낱말 가운데서 줄이 갈리지 않게 */}
+                <span className="flex flex-wrap gap-x-3 text-sm tnum text-muted [&>*]:whitespace-nowrap">
+                  {b.first_date ? (
+                    <>
+                      <span>{b.first_date}{b.last_date && b.last_date !== b.first_date ? ` ~ ${b.last_date}` : ''}</span>
+                      <span>{b.last_day}일차 · 기록 {b.total_records}건</span>
+                    </>
+                  ) : <span>공정 기록 없음</span>}
+                  {b.lot_count > 0 && <span>제품 로트 {b.lot_count}건</span>}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </details>
+      )}
 
       {/*
         * 안내는 흰 카드에 담지 않는다.

@@ -6,7 +6,8 @@
    F705 작업요청서 1 · 2번 칸(요청부서 · 요청자 · 목적 · 긴급 · 품목 다섯 줄 · 특이사항)을 종이 그대로 옮겨 적는다.
    3번 칸(완료예정일 · 지시사항)은 지시마다라 배치 화면의 «작업요청» 에서 적는다.
 --------------------------------------------------------------------------- */
-import { useActionState, useEffect, useId } from 'react';
+import { useEffect, useId } from 'react';
+import { useActionState } from '@/components/keep-form';
 import { useRouter } from 'next/navigation';
 import type { FormState } from '@/lib/forms';
 import { REQUEST_PURPOSES } from '@/lib/request-ledger';

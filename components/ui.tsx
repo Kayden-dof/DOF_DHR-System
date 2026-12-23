@@ -322,7 +322,7 @@ export function ListSearch({ q, label, placeholder, keep }: {
       {Object.entries(keep ?? {}).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
       <input aria-label={label} name="q" defaultValue={q ?? ''} autoComplete="off"
              placeholder={placeholder} className="input w-64" />
-      <button className="btn-ghost">검색</button>
+      <button className="btn-ghost">찾기</button>
       {q && (
         <a className="btn-ghost"
            href={`?${new URLSearchParams(Object.entries(keep ?? {}).filter((e): e is [string, string] => !!e[1])).toString()}`}>

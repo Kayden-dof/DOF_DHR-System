@@ -8,6 +8,9 @@ import RecordSheetClient from './sheet-client';
 import IssuePanel, { type IssueLot } from './issue-panel';
 import { chem } from '@/lib/fmt';
 
+/* 브라우저 탭 · 열린 화면 탭의 이름. 없으면 모두 시스템 이름으로 떠 어느 화면인지 알 수 없다 (2026-12-23) */
+export const metadata = { title: '공정 기록 상세' };
+
 export const dynamic = 'force-dynamic';
 
 /* ---------------------------------------------------------------------------

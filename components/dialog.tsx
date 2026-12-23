@@ -28,6 +28,21 @@ import { markOpened } from './dialog-notice';
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), '
   + 'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** 창 안에 적은 값을 한 줄로. 연 뒤 바뀌었는지 견준다 - 이름 있는 칸만 */
+function written(el: HTMLElement | null): string {
+  if (!el) return '';
+  return Array.from(el.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+    'form input[name], form select[name], form textarea[name]',
+  )).filter((n) => !n.name.startsWith('$'))
+    .map((n) => `${n.name}=${n instanceof HTMLInputElement && /^(checkbox|radio)$/.test(n.type) ? n.checked : n.value}`)
+    .join('\n');
+}
+
+/*
+ * 겹쳐 뜬 창 (증감 창 위의 입고 창). Esc 와 Tab 은 맨 위 창만 듣는다 - 아니면 Esc 한 번에 둘 다 닫힌다.
+ */
+const stack: symbol[] = [];
+
 export function useDialog(...states: FormState[]) {
   const [open, setOpenRaw] = useState(false);
   const ok = states.some((s) => s.ok);
@@ -52,17 +67,42 @@ export function Dialog({
   title: string;
   note?: React.ReactNode;
   children: React.ReactNode;
-  /** 숫자판처럼 넓은 것이 들어갈 때 */
-  wide?: boolean;
+  /** 숫자판처럼 넓은 것이 들어갈 때. 한 줄에 칸이 여섯이면 'xl' (수주 형명 줄) */
+  wide?: boolean | 'xl';
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
   const box = useRef<HTMLDivElement>(null);
 
   /*
+   * 바깥을 누르거나 Esc 를 누르면, 적은 것이 있을 때 한 번 묻는다 (사용자 2026-12-23 · 전체 UX 점검 2).
+   * 창 바깥을 스친 것만으로 적던 발주가 사라졌다. «닫기» 단추는 뜻이 분명하므로 묻지 않는다.
+   * 사람이 손대기 직전의 값과 견준다 - 열리며 저절로 채워지는 칸은 적은 것이 아니다.
+   */
+  const [asking, setAsking] = useState(false);
+  const before = useRef<string | null>(null);
+  const pressed = useRef(false);
+  const askBox = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!open) { setAsking(false); before.current = null; } }, [open]);
+  const touch = () => { if (before.current === null) before.current = written(box.current); };
+  const leave = () => {
+    if (before.current !== null && before.current !== written(box.current)) setAsking(true);
+    else onClose();
+  };
+  const leaveRef = useRef(leave);
+  useEffect(() => { leaveRef.current = asking ? () => setAsking(false) : leave; });
+
+  /*
    * 열리면 초점을 창으로 옮기고 Tab 은 창 안에서만 돈다. 닫히면 연 단추로 돌아간다 (전수 감사 U-07).
    * 첫 입력칸이 아니라 창 자체에 둔다 - 현장 패드에서 입력칸에 초점이 가면 화면 자판이 올라와 숫자판을 가린다.
    */
+  const me = useRef(Symbol('dialog'));
+  useEffect(() => {
+    if (!open) return;
+    const id = me.current;
+    stack.push(id);
+    return () => { stack.splice(stack.indexOf(id), 1); };
+  }, [open]);
   useEffect(() => {
     if (!open || !mounted) return;
     const el = box.current;
@@ -70,7 +110,9 @@ export function Dialog({
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     el.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
+      if (e.key !== 'Tab' || stack.at(-1) !== me.current) return;
+      const el = askBox.current ?? box.current;   // 되묻는 동안은 되묻는 칸 안에서만 돈다
+      if (!el) return;
       const list = Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((n) => n.offsetParent !== null);
       if (!list.length) { e.preventDefault(); return; }
       const first = list[0], last = list[list.length - 1];
@@ -99,10 +141,10 @@ export function Dialog({
   /* Esc 로도 닫힌다. 팝업에 갇히는 화면을 만들지 않는다 */
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && stack.at(-1) === me.current) leaveRef.current(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   /*
    * 본문 밖(body)에 그린다.
@@ -116,9 +158,16 @@ export function Dialog({
    */
   if (!open || !mounted) return null;
 
+  /* 바깥에서 누르기 시작해 바깥에서 뗀 것만 센다. 칸의 글자를 끌어 고르다 밖에서 떼면 닫히던 것을 막는다 */
+  const press = (e: React.PointerEvent) => { pressed.current = e.target === e.currentTarget; };
+  const outside = (e: React.MouseEvent) => {
+    if (e.target === e.currentTarget && pressed.current) leave();
+  };
+
   return createPortal(
     <div
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onPointerDown={press}
+      onClick={outside}
       className="qd-dialog-backdrop fixed inset-0 z-[60] overflow-y-auto"
     >
       {/*
@@ -126,11 +175,13 @@ export function Dialog({
         * 팝업의 위쪽이 화면 밖으로 잘려 닫기 단추에 닿지 못한다.
         */}
       <div className="flex min-h-full items-center justify-center p-4"
-           onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+           onPointerDown={(e) => { press(e); e.stopPropagation(); }} onClick={outside}>
         {/* 면 · 머리 · 몸은 정본 대화상자(.qd-dialog-*)다. 층(z)은 이 시스템 사다리를 지킨다 -
             자리 비움 잠금(100)이 대화상자 위에 서야 한다 */}
         <div role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1}
-             className={`qd-dialog-content w-full outline-none${wide ? ' qd-dialog-content--wide' : ''}`}>
+             onPointerDownCapture={touch} onKeyDownCapture={touch}
+             onFocusCapture={(e) => { if (e.target !== box.current) touch(); }}
+             className={`qd-dialog-content w-full outline-none${wide === 'xl' ? ' qd-dialog-content--xl' : wide ? ' qd-dialog-content--wide' : ''}`}>
           <header className="qd-dialog-header">
             <div className="min-w-0">
               <h2 className="qd-dialog-title">{title}</h2>
@@ -144,6 +195,22 @@ export function Dialog({
           <div className="qd-dialog-body">{children}</div>
         </div>
       </div>
+      {asking && (
+        <div className="qd-dialog-backdrop fixed inset-0 z-[61] flex items-center justify-center p-4">
+          <div role="alertdialog" ref={askBox} aria-modal="true" aria-label="적은 내용을 버리고 닫을까요?"
+               className="qd-dialog-content w-full max-w-sm">
+            <div className="qd-dialog-body">
+              <p className="text-base font-semibold text-ink">적은 내용을 버리고 닫을까요?</p>
+              <p className="mt-1.5 text-sm text-muted">아직 저장하지 않았습니다.</p>
+              <div className="mt-5 flex gap-2">
+                <button type="button" autoFocus
+                        onClick={() => { setAsking(false); box.current?.focus({ preventScroll: true }); }} className="btn-primary">계속 적기</button>
+                <button type="button" onClick={onClose} className="btn-danger">버리고 닫기</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>,
     document.body,
   );

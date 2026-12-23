@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireUser, hasRole, blocksScreen } from '@/lib/session';
 import Denied from '@/components/denied';
 import { PageShell } from '@/components/shell';
+import { FormWindow } from '@/components/form-window';
 import { Panel, Empty, Tag } from '@/components/ui';
 import { Table, Th, Td } from '@/components/table';
 import { RowLink } from '@/components/row-link';
@@ -233,9 +234,14 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         )}
       </Panel>
 
-      <Panel title="배치 계획" note={`${d.plans.length}건`} info="시간표는 설정 > 제품표준서 > 공정 시간표에서 고칩니다">
+      <Panel title="배치 계획" note={`${d.plans.length}건`} info="시간표는 설정 > 제품표준서 > 공정 시간표에서 고칩니다"
+             action={writable && (
+               <FormWindow label="새 계획" title="새 배치 계획">
+                 <PlanForm dms={liveDms} wos={d.wos} suggest={suggest} />
+               </FormWindow>
+             )}>
         {d.plans.length === 0 ? (
-          <Empty hint={writable ? '아래 «새 계획» 에서 넣습니다.' : undefined}>배치 계획이 없습니다</Empty>
+          <Empty hint={writable ? '오른쪽 위 «새 계획» 에서 넣습니다.' : undefined}>배치 계획이 없습니다</Empty>
         ) : (
           <Table grow={0}>
             <thead><tr>
@@ -272,12 +278,6 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             </tbody>
           </Table>
         )}
-        {writable && (
-          <div className="border-t border-line-soft">
-            <p className="px-4 pt-3 text-xs font-semibold text-ink">새 계획</p>
-            <PlanForm dms={liveDms} wos={d.wos} suggest={suggest} />
-          </div>
-        )}
       </Panel>
 
       {cur && (
@@ -292,6 +292,14 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                    {writable && (!cur.wo || cur.wo_status === 'CANCELLED') && !cur.line_cancelled && !cur.dm_state && (
                      <Link href={`/production?plan=${cur.id}`} className="btn-primary">이 계획으로 지시 발행</Link>
                    )}
+                   {writable && (
+                     <FormWindow kind="ghost" label="계획 고치기" title={`계획 ${cur.label} 고치기`}>
+                       <PlanForm dms={dmsFor(cur.dm)} wos={wosFor(cur)} value={{
+                         id: cur.id, label: cur.label, dm: cur.dm, start_on: cur.start_on,
+                         start_time: hhmm(cur.start_min), wo: cur.wo, note: cur.note,
+                       }} />
+                     </FormWindow>
+                   )}
                    {writable && <DeletePlan id={cur.id} label={cur.label} wo={cur.wo_no} />}
                  </span>
                )}>
@@ -301,10 +309,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
               <p className="qd-notice block" data-tone="warning" role="note">
                 {cur.line_cancelled && <>이 계획의 주문이 취소됐습니다. 자재 소요에서는 빠졌고, 이 배치를 만들지 않으면 계획을 지우십시오. </>}
                 {cur.wo_status === 'CANCELLED' && <>이은 작업 지시 {cur.wo_no} 가 취소됐습니다. 이 계획은 지시 없는 계획으로 다시 셉니다. 새 지시를 내거나 이으십시오. </>}
-                {cur.loose && <>이 주문 줄에는 계획에 잇지 않은 지시 {cur.loose} 가 걸려 있습니다. 같은 배치면 아래에서 그 지시를 이으십시오. 잇지 않으면 덮인 개수 · 자재 소요를 두 번 셉니다. </>}
+                {cur.loose && <>이 주문 줄에는 계획에 잇지 않은 지시 {cur.loose} 가 걸려 있습니다. 같은 배치면 «계획 고치기» 에서 그 지시를 이으십시오. 잇지 않으면 덮인 개수 · 자재 소요를 두 번 셉니다. </>}
                 {cur.dm_state && (!cur.wo || cur.wo_status === 'CANCELLED') && (
                   <>이 계획의 판 {cur.dm_label} 은(는) 지금 {cur.dm_state} 이라 지시로 낼 수 없습니다. 자재 소요에는 그대로 셉니다.
-                    판이 다시 시행되면 그대로 내고, 새 개정이 현행이면 아래에서 계획의 판을 그 개정으로 바꾸십시오.</>
+                    판이 다시 시행되면 그대로 내고, 새 개정이 현행이면 «계획 고치기» 에서 계획의 판을 그 개정으로 바꾸십시오.</>
                 )}
               </p>
             </div>
@@ -329,14 +337,6 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
               </dl>
               <ScheduleTable start={cur.start_on} plan={plan} cal={d.cal} />
             </>
-          )}
-          {writable && (
-            <div className="border-t border-line-soft">
-              <PlanForm dms={dmsFor(cur.dm)} wos={wosFor(cur)} value={{
-                id: cur.id, label: cur.label, dm: cur.dm, start_on: cur.start_on,
-                start_time: hhmm(cur.start_min), wo: cur.wo, note: cur.note,
-              }} />
-            </div>
           )}
         </Panel>
       )}

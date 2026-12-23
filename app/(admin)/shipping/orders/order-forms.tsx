@@ -1,9 +1,11 @@
 'use client';
 
-import { useActionState, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useActionState } from '@/components/keep-form';
 import type { FormState } from '@/lib/forms';
 import { Msg, Tag } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
+import { useFormWindow } from '@/components/form-window';
 import { InfoTip, InfoLine } from '@/components/info-tip';
 import { findModel } from '@/lib/model-find';
 import { createOrder, updateOrder, cancelOrder, cancelLine, saveCustomer, estimateOrder, type ShipByEstimate, type OrderEstimate, type StockCheck } from './actions';
@@ -249,7 +251,7 @@ function ShipByNote({ est }: { est: ShipByEstimate | null }) {
    모자라는 것이 없으면 «자재 충분» 한 줄. 셈 근거는 접어 둔다.
 --------------------------------------------------------------------------- */
 const q3 = (v: number) => v.toLocaleString('ko-KR', { maximumFractionDigits: 3 });
-const md = (d: string | null) => (d ? d.slice(5, 10) : '');
+const md = (d: string | null) => (d ? d.slice(5, 10).replace('-', '/') : '');
 
 function StockWhen({ r }: { r: StockRow }) {
   if (r.type === 'SOLUTION') return <Tag tone="warn">자체 제조 필요</Tag>;
@@ -370,6 +372,7 @@ export function NewOrderForm({ customers, models, today }: {
 }) {
   const uid = useId();
   const [state, action, pending] = useActionState<FormState, FormData>(createOrder, {});
+  useFormWindow(state);
   const [gen, setGen] = useState(0);
   const [customer, setCustomer] = useState('');
   const ship = useOrderEstimate();

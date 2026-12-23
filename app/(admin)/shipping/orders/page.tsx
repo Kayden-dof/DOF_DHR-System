@@ -3,6 +3,7 @@ import Denied from '@/components/denied';
 import { isViewerOnly } from '@/lib/roles';
 import { withUser } from '@/lib/db';
 import { PageShell } from '@/components/shell';
+import { FormWindow } from '@/components/form-window';
 import { SubNav } from '../../nav';
 import { SHIPPING_NAV } from '../../sections';
 import { fmtDate } from '@/lib/fmt';
@@ -121,19 +122,19 @@ export default async function SalesOrdersPage({ searchParams }: { searchParams: 
       title="수주"
       lede="고객 주문을 형명 줄로 적습니다. 출고는 출고 화면에서 이 주문 줄을 골라서 합니다."
       nav={<SubNav items={SHIPPING_NAV} />}
-    >
-      {!viewer && (
-        <Panel title="주문 등록" info="형명 · UDI 칸에 형명 코드나 라벨 바코드를 넣으면 형명을 고릅니다">
+      action={viewer ? null : (
+        <FormWindow label="주문 등록" wide="xl" note="형명 · UDI 칸에 형명 코드나 라벨 바코드를 넣으면 형명을 고릅니다">
           <NewOrderForm customers={d.customers} models={d.models} today={d.today ?? ''} />
-        </Panel>
+        </FormWindow>
       )}
+    >
 
       <Panel title="진행 중인 주문" note="출고 마감일 · 납품요청일이 이른 것부터"
              action={<ListSearch q={q} label="주문 찾기" placeholder="고객 발주번호 · 거래처 · 형명" />}>
         {open.length === 0 && q ? (
           <Empty hint="찾는 주문이 끝난 주문이면 아래에 있습니다">진행 중인 주문 가운데 찾는 것이 없습니다</Empty>
         ) : open.length === 0 ? (
-          <Empty hint="위에서 거래처 · 고객 발주번호 · 형명 줄을 적어 등록합니다">진행 중인 주문이 없습니다</Empty>
+          <Empty hint="오른쪽 위 «주문 등록» 에서 거래처 · 고객 발주번호 · 형명 줄을 적습니다">진행 중인 주문이 없습니다</Empty>
         ) : (
           <div className="space-y-4">
             {[...open].sort((a, b) => (a.ship_by ?? '9999').localeCompare(b.ship_by ?? '9999')

@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useState, useId } from 'react';
+import { useEffect, useState, useId } from 'react';
+import { useActionState } from '@/components/keep-form';
+import { useFormWindow } from '@/components/form-window';
 import { MOVEMENT_TYPES, MOVEMENT_REASONS, type FormState } from '@/lib/forms';
 import { todayKST } from '@/lib/kst';
 import { Msg } from '@/components/ui';
@@ -52,6 +54,7 @@ export function MovementForm({ lots, orders, fix, lotless = [], receive }: {
    * 전에는 목록 첫 로트와 «반납» 이 말없이 골라져 있어, 고르지 않은 로트의 재고가
    * 움직일 수 있었다.
    */
+  useFormWindow(state);
   const [type, setType] = useState('');
   const [lotId, setLotId] = useState('');
   /* 고른 로트 없는 품목 (입고 등록으로 연다). 고를 때마다 폼을 새로 붙여 그 품목으로 연다 */
@@ -68,7 +71,7 @@ export function MovementForm({ lots, orders, fix, lotless = [], receive }: {
 
   return (
     <>
-    <form action={action} className="p-4">
+    <form action={action}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="lg:col-span-2 has-tip">
           <label className="label" htmlFor={`${uid}-material_lot_id`}>자재 로트</label>

@@ -12,6 +12,9 @@ import { SubNav } from '../../../nav';
 import { TRACE_NAV } from '../../../sections';
 import SolutionCorrectForm, { type RawLotOpt } from '../../../material/solution-correct-form';
 
+/* 브라우저 탭 · 열린 화면 탭의 이름. 없으면 모두 시스템 이름으로 떠 어느 화면인지 알 수 없다 (2026-12-23) */
+export const metadata = { title: '추적 상세' };
+
 export const dynamic = 'force-dynamic';
 
 /**

@@ -37,6 +37,7 @@
 @import './dof-design.b4.css';
 /* Maison 에서 가져온 UX 부품 (사용자 2026-12-21) - B4 위에 */
 @import './dof-design.ux.css';
+@import './dof-design.mobile.css';
 
 
 /* ---------------------------------------------------------------------------

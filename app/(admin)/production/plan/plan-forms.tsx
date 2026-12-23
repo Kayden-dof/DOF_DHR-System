@@ -1,10 +1,12 @@
 'use client';
 
-import { useActionState, useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { useActionState } from '@/components/keep-form';
 import { useRouter } from 'next/navigation';
 import type { FormState } from '@/lib/forms';
 import { Msg, Caution } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
+import { useFormWindow } from '@/components/form-window';
 import { DOW } from '@/lib/timeline';
 import { batchNoExample } from '@/lib/kst';
 import { savePlan, deletePlan, saveCalendar } from './actions';
@@ -31,10 +33,11 @@ export function PlanForm({ dms, wos, value, suggest }: {
   const uid = useId();
   const [state, action, pending] = useActionState<FormState, FormData>(savePlan, {});
   useGo(state);
+  useFormWindow(state);
   const [dm, setDm] = useState(value?.dm ?? suggest?.dm ?? dms[0]?.id ?? '');
   const choice = wos.filter((w) => w.dm === dm);
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2 px-4 py-3">
+    <form action={action} className="flex flex-wrap items-end gap-3">
       {value && <input type="hidden" name="id" value={value.id} />}
       <div>
         <label className="label" htmlFor={`${uid}-l`}>배치번호 (예정)</label>

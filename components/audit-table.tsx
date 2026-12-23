@@ -34,7 +34,7 @@ export default function AuditTable({ entries, collapseTo }: {
   return (
     <>
       <div className="qd-table-scroll">
-        <table className="qd-table qd-table--hangul" data-grow="4">
+        <table data-sort="off" className="qd-table qd-table--hangul" data-grow="4">
           <thead>
             <tr>
               <th className="th">일시</th>
