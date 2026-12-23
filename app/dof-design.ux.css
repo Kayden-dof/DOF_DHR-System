@@ -376,3 +376,50 @@
 @media screen and (min-width: 1024px) and (pointer: fine) {
   .dhr-row-acts .qd-text-action { min-height: 26px; height: 26px; }
 }
+
+/* 달별 흐름 그래프 (경영 현황 · 디자인 감사 24)
+   두 색은 색각 이상에서도 갈리는지 재고 골랐다 (밝은 바탕 ΔE 20.2, 어두운 바탕은 따로 고른 값). */
+.dhr-flow {
+  --flow-1: #6b3fa8;
+  --flow-2: #009985;
+  container-type: inline-size;
+  padding: 16px;
+}
+.dhr-flow-grid { display: grid; gap: 24px 32px; }
+@container (min-width: 560px) {
+  .dhr-flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dhr-flow-one:last-child { grid-column: 1 / -1; }
+}
+@container (min-width: 860px) {
+  .dhr-flow-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dhr-flow-one:last-child { grid-column: auto; }
+}
+:root[data-theme="dark"] .dhr-flow { --flow-1: #9a74d0; --flow-2: #1d9c8c; }
+.dhr-flow-one { min-width: 0; margin: 0; }
+.dhr-flow-read { display: flex; flex-wrap: wrap; gap: 2px 12px; min-height: 42px; margin-top: 4px; font-size: 12px; line-height: 20px; align-content: flex-start; }
+.dhr-flow-read b { font-weight: 600; }
+.dhr-flow-key { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
+.dhr-flow-1 { background: var(--flow-1); }
+.dhr-flow-2 { background: var(--flow-2); }
+.dhr-flow-body { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; margin-top: 8px; }
+.dhr-flow-ticks { display: flex; flex-direction: column; justify-content: space-between; height: 174px; margin: -7px 0; min-width: 34px; font-size: 11px; line-height: 14px; text-align: right; color: var(--color-faint); }
+.dhr-flow-plot {
+  position: relative; display: flex; height: 160px; cursor: default; touch-action: pan-y;
+  border-bottom: 1px solid var(--color-line-strong);
+  background:
+    linear-gradient(var(--color-line-soft), var(--color-line-soft)) 0 0 / 100% 1px no-repeat,
+    linear-gradient(var(--color-line-soft), var(--color-line-soft)) 0 50% / 100% 1px no-repeat;
+}
+.dhr-flow-plot:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.dhr-flow-col { display: flex; flex: 1 1 0; min-width: 0; align-items: flex-end; justify-content: center; gap: 2px; }
+.dhr-flow-col[data-on] { background: color-mix(in srgb, var(--color-ink) 7%, transparent); }
+.dhr-flow-bar { width: min(24px, 34%); }
+/* 있는데 안 보이는 값이 없게 - 아주 작은 달도 한 줄은 그린다 */
+.dhr-flow-bar[data-some] { min-height: 2px; }
+.dhr-flow-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.dhr-flow-line path { fill: none; stroke: var(--flow-1); stroke-width: 2px; stroke-linejoin: round; }
+.dhr-flow-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--flow-1); box-shadow: 0 0 0 2px var(--color-canvas); pointer-events: none; }
+.dhr-flow-dot[data-on] { width: 10px; height: 10px; margin: -5px 0 0 -5px; }
+.dhr-flow-months { grid-column: 2; display: flex; margin-top: 6px; font-size: 11px; line-height: 14px; color: var(--color-faint); }
+.dhr-flow-months > span { flex: 1 1 0; min-width: 0; text-align: center; white-space: nowrap; }
+.dhr-flow-months > [data-on] { color: var(--color-ink); font-weight: 600; }

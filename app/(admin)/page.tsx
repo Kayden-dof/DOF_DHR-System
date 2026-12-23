@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { requireUser, hasRole, blocksScreen } from '@/lib/session';
-import { canOpen } from '@/lib/access';
 import Denied from '@/components/denied';
 import { withUser } from '@/lib/db';
 import { openBatches, pendingDays } from '@/lib/production-db';
+import { todoRows, openTodos } from '@/lib/todo-db';
+import { TODO_DAYS } from '@/lib/todo';
+import { TodoLine } from '@/components/todo-line';
 import { getBrand, EXPIRY_WARN_SQL } from '@/lib/brand';
 import { fmtDate, num, chem } from '@/lib/fmt';
 import {
@@ -57,18 +59,6 @@ interface Lists {
   so_open:        { customer_po_no: string; left_qty: number; days_left: number | null }[];
 }
 
-/*
- * 오늘 조치할 일 (사용자 2026-12-21 · Maison «오늘 조치할 일»). 기한이 14일 안이거나 지난 것을
- * 한 줄에 모은다. 새 표를 만들지 않고 이미 있는 기한을 읽는다 - 설비 유효일 · 자재 유효기한 ·
- * 수주 출고 마감일 · 요청의 완료예정일(지시마다) · 지시가 아직 없는 배치 계획의 시작일.
- * 누르면 그 줄이 있는 화면으로 간다.
- */
-const TODO_DAYS = 14;
-const TODO_KIND: Record<string, string> = {
-  EQ: '설비', LOT: '자재', SO: '수주', REQ: '요청', PLAN: '배치 계획',
-};
-interface TodoRow { kind: string; title: string; sub: string | null; days_left: number | null; href: string }
-
 export default async function Dashboard() {
   const user = await requireUser();
   /* 경영열람은 경영 현황으로 보낸다 (사용자 결정 2026-11-27 · lib/access.ts) */
@@ -79,48 +69,7 @@ export default async function Dashboard() {
     /* 계정에 저장한 현황 배치 (0228). 없으면 기본 */
     board: await db.val<unknown>(
       `select board from user_ui_pref where user_id = $1`, [user.id]),
-    todo: await db.rows<TodoRow>(
-      `with t as (select (timezone('Asia/Seoul', now()))::date as d)
-       select kind, title, sub, days_left, href from (
-         /* 설비 - 검교정 대상만, 기록이 없으면 맨 위 (설비 화면 «기한» 과 같은 잣대) */
-         select 'EQ' as kind, s.code as title, s.name as sub,
-                (s.valid_until - t.d) as days_left, '/equipment?f=due' as href
-           from v_equipment_status s, t
-          where s.is_active
-            and not exists (select 1 from equipment e where e.id = s.id and e.check_cycle = 'NONE')
-            and (s.valid_until is null or s.valid_until <= t.d + ${TODO_DAYS})
-         union all
-         /* 쓸 수 있는 자재 로트의 유효기한 */
-         select 'LOT', ml.lot_no, i.name, (ml.expiry_date - t.d), '/trace/material/' || ml.id
-           from material_lot ml join item i on i.id = ml.item_id, t
-          where ml.status = 'AVAILABLE' and ml.expiry_date is not null
-            and ml.expiry_date <= t.d + ${TODO_DAYS}
-         union all
-         /* 출고할 수주의 출고 마감일 (0173) */
-         select 'SO', o.customer_po_no, c.name, (o.ship_by - t.d), '/shipping/orders?q=' || o.customer_po_no
-           from sales_order o join customer c on c.id = o.customer_id, t
-          where so_status(o.id) in ('OPEN','PARTIAL') and o.ship_by is not null
-            and o.ship_by <= t.d + ${TODO_DAYS}
-         union all
-         /* 열린 요청에 이은 지시의 완료예정일 - 지시가 끝났거나 취소되면 뺀다 */
-         select 'REQ', r.request_no, concat(wo.batch_no, ' · 완료예정일 ', x.complete_by::text), (x.complete_by - t.d), '/production/requests/' || r.id
-           from request_ledger_wo x
-           join request_ledger r on r.id = x.request_id
-           join work_order wo on wo.id = x.work_order_id, t
-          where x.unlinked_at is null and r.status = 'OPEN'
-            and wo.status not in ('DONE','CANCELLED')
-            and x.complete_by is not null and x.complete_by <= t.d + ${TODO_DAYS}
-         union all
-         /* 시작일이 다가왔는데 지시를 아직 안 낸 배치 계획 (지난 지 7일 넘은 것은 묵은 계획으로 본다) */
-         select 'PLAN', bp.label, i.name, (bp.start_on - t.d), '/production/plan'
-           from batch_plan bp
-           join device_master dm on dm.id = bp.device_master_id
-           join item i on i.id = dm.item_id, t
-          where bp.work_order_id is null
-            and bp.start_on between t.d - 7 and t.d + ${TODO_DAYS}
-       ) x
-       order by days_left nulls first, kind, title
-       limit 30`),
+    todo: await todoRows(db, TODO_DAYS, 30),
     c: await db.one<Counts>(
       `select
         (select count(*)::int from work_order
@@ -389,10 +338,7 @@ export default async function Dashboard() {
   /* 계정에 저장한 배치대로 숫자 칸과 판을 고르고 늘어놓는다 (현황 편집 · 0228) */
   const layout = normalizeBoard(d.board);
   /* 열 수 없는 화면으로 가는 일은 빼 둔다 - 눌러도 «권한 없음» 만 나온다 */
-  const TODO_SCREEN: Record<string, string> = {
-    EQ: '/equipment', LOT: '/trace', SO: '/shipping/orders', REQ: '/production/requests', PLAN: '/production/plan',
-  };
-  const todo = d.todo.filter((t) => canOpen(TODO_SCREEN[t.kind] ?? t.href, user.seat, user.screens));
+  const todo = openTodos(d.todo, user);
   const stats: StatItem[] = layout.stats.map((k) => statOf[k]);
 
   const hour = Number(new Intl.DateTimeFormat('en-US', {
@@ -423,21 +369,7 @@ export default async function Dashboard() {
         ) : (
           <ul className="-mb-px">
             {todo.map((t) => (
-              <li key={`${t.kind}-${t.title}-${t.href}`} className="border-b border-line-soft">
-                <Link href={t.href} className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface-sub">
-                  <span className="w-16 shrink-0 text-xs text-faint">{TODO_KIND[t.kind] ?? t.kind}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="font-mono text-sm text-ink">{t.title}</span>
-                    {t.sub && <span className="ml-2 truncate text-xs text-muted">{t.sub}</span>}
-                  </span>
-                  <span className={`tnum shrink-0 text-xs font-semibold ${
-                    t.days_left === null || t.days_left < 0 ? 'text-danger'
-                      : t.days_left <= 3 ? 'text-warn' : 'text-muted'}`}>
-                    {t.kind === 'EQ' && t.days_left === null ? '기록 없음'
-                      : t.days_left === 0 ? '오늘' : dLeft(t.days_left, '')}
-                  </span>
-                </Link>
-              </li>
+              <TodoLine key={`${t.kind}-${t.title}-${t.href}`} row={t} />
             ))}
           </ul>
         )}

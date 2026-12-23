@@ -9,6 +9,7 @@ import { PATH_HEADER } from '@/lib/auth-const';
 import Watermark from '@/components/watermark';
 import { stamp } from '@/lib/watermark';
 import BackFab from '@/components/back-fab';
+import MorningBrief from '@/components/morning-brief';
 import DemoBanner from '@/components/demo-banner';
 import FindUnit from '@/components/find-unit';
 import HelpAsk from '@/components/help-ask';
@@ -402,6 +403,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       )}
       <Watermark text={stamp(user.full_name, user.login_code)} name={user.full_name} loginCode={user.login_code} />
       <BackFab narrow />
+      {/* 그날 처음 열 때 급한 일 (0230) */}
+      {canOpen('/', seat, user.screens) && <MorningBrief />}
       {/* 폰에서 표를 카드 목록으로 (components/phone-cards.tsx · 사용자 2026-12-17) */}
       <PhoneCards />
     </div>

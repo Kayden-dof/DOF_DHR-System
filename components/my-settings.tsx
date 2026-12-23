@@ -2,8 +2,9 @@ import Link from 'next/link';
 import type { SessionUser } from '@/lib/session';
 import { isAdmin, isWorker, ROLE_LABEL } from '@/lib/roles';
 import { withActor } from '@/lib/db';
+import { canOpen } from '@/lib/access';
 import { Panel } from '@/components/ui';
-import { IdleLockForm, LockMinutesForm } from './my-settings-forms';
+import { IdleLockForm, LockMinutesForm, MorningForm } from './my-settings-forms';
 import { InstallApp } from './install-app';
 import ThemeToggle from './theme-toggle';
 import { themePref } from '@/lib/theme';
@@ -37,9 +38,9 @@ export async function MySettings({ user, pad = false }: {
 }) {
   const row = await withActor(user.id, (db) =>
     db.one<{ off: boolean; desk: number | null; pad: number | null;
-             theme: string | null; theme_pad: string | null }>(
+             theme: string | null; theme_pad: string | null; morning: boolean }>(
       `select u.idle_lock_off as off, u.idle_lock_desk_min as desk, u.idle_lock_pad_min as pad,
-              p.theme, p.theme_pad
+              p.theme, p.theme_pad, coalesce(p.morning, true) as morning
          from app_user u left join user_ui_pref p on p.user_id = u.id
         where u.id = $1`, [user.id]));
 
@@ -75,6 +76,13 @@ export async function MySettings({ user, pad = false }: {
           {desk && <LockMinutesForm place="desk" value={row?.desk ?? null} unused={off} />}
           {worker && <LockMinutesForm place="pad" value={row?.pad ?? null} />}
           {admin && <IdleLockForm off={row?.off === true} worker={worker} />}
+        </Panel>
+      )}
+
+      {/* 아침 알림 (0230 · 사용자 2026-12-23). 현황을 여는 자리에만 뜨므로 거기서만 끈다 */}
+      {!pad && canOpen('/', user.seat, user.screens) && (
+        <Panel title="아침 알림">
+          <MorningForm on={row?.morning !== false} />
         </Panel>
       )}
 

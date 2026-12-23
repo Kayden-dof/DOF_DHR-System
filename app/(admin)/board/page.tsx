@@ -16,6 +16,8 @@ import { canOpen } from '@/lib/access';
 import { CONTRACTS_SQL, type CustomerContract } from '@/lib/customer-contract';
 import { CUSTOMER_MONTHLY_SQL, groupByCustomer, type CustomerMonthRow } from '@/lib/customer-monthly';
 import { InfoLine } from '@/components/info-tip';
+import MonthCharts from '@/components/month-charts';
+import { monthFlow } from '@/lib/month-flow';
 import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
@@ -302,6 +304,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
    * 이 화면의 판으로 대신 보낸다 - 눌러서 막히는 링크를 만들지 않는다.
    */
   const canShip = canOpen('/shipping/ship', user.seat, user.screens);
+  const flow = monthFlow(d.buckets.filter((b) => b.period === 'month'), d.money, thisMonth);
   const thisMoney = d.money.find((m) => m.month.slice(0, 7) === thisMonth);
   /* 주문서 수. 줄이 아니라 주문서를 센다 - 현황의 «출고할 수주» 와 같다 */
   const orderCount = new Set(d.orders.map((o) => o.order_id)).size;
@@ -344,7 +347,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
         .filter((b) => b.bucket.slice(0, 7) === thisMonth && b.produced > 0)
         .map((b) => ({ left: fmtDate(b.bucket), right: `${num(b.produced)}개` })),
         '이번 달 생산이 없습니다.') },
-    { label: '이번 달 불량률', value: pct(month?.scrap_pct), href: '#board-month',
+    /* 생산이 없던 달은 0% 가 아니라 없음이다 - 아래 표 · 그래프와 같은 말을 한다 */
+    { label: '이번 달 불량률', value: month?.produced ? pct(month.scrap_pct) : '–', href: '#board-month',
       tone: Number(month?.scrap_pct ?? 0) > 0 ? 'danger' : undefined,
       detail: rows(ncOf('SCRAP', `${thisMonth}-01`).map((n) => ({
         left: <b className="font-mono">{n.lot_no}</b>,
@@ -593,6 +597,22 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
                      hint="생산과 출고가 기록되면 날짜별로 나뉩니다" />
       </Panel>
       </div>
+
+      {/* 달별 흐름 ── 표의 숫자를 그림으로 (디자인 감사 24) ---------------- */}
+      {flow.length > 0 && (
+        <div id="board-flow" className="scroll-mt-6">
+          <Panel title="달별 흐름">
+            <MonthCharts data={flow} />
+            <div className="px-4 pb-3">
+              <InfoLine label="그래프 읽는 법">
+                그래프의 달을 짚으면 제목 아래에 그 달의 값이 나옵니다. 짚지 않으면 이번 달입니다.
+                숫자는 아래 «달별» · «수입 · 지출» 표와 같습니다. 단가가 없는 출고는 출고 금액에 들지 않고,
+                생산이 없던 달은 불량률을 그리지 않습니다.
+              </InfoLine>
+            </div>
+          </Panel>
+        </div>
+      )}
 
       {/* 달별 ── 어디쯤인가 ------------------------------------------------ */}
       <div id="board-month" className="scroll-mt-6">

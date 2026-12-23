@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { useActionState } from '@/components/keep-form';
 import { setIdleLock, setLockMinutes } from '@/app/me-actions';
 import { Msg } from '@/components/ui';
+import { setMorning } from '@/app/morning-actions';
 import { InfoTip } from '@/components/info-tip';
 import type { FormState } from '@/lib/forms';
 import {
@@ -106,6 +107,47 @@ export function IdleLockForm({ off, worker }: { off: boolean; worker: boolean })
             className="size-4 accent-brand"
           />
           <span className="text-sm text-body">{on ? '관리 화면을 잠그지 않음' : '자리를 비우면 잠금'}</span>
+        </label>
+        <Msg state={state} />
+      </div>
+    </form>
+  );
+}
+
+/** 아침 알림 (0230). 켠 것이 기본이다 */
+export function MorningForm({ on: saved }: { on: boolean }) {
+  const uid = useId();
+  const [state, action, pending] = useActionState<FormState, FormData>(setMorning, {});
+  const [on, setOn] = useState(saved);
+
+  useEffect(() => { setOn(saved); }, [saved]);
+  useEffect(() => { if (state.error) setOn(saved); }, [state, saved]);
+
+  return (
+    <form action={action} className="dhr-set-row">
+      <div className="dhr-set-name">
+        <label htmlFor={`${uid}-on`}>오늘 조치할 일 알리기</label>
+        <InfoTip label="오늘 조치할 일 알리기">
+          그날 관리 화면을 처음 열 때 기한이 지났거나 사흘 안에 닿는 일을 창으로 띄웁니다.
+          하루 한 번이며, 급한 일이 없는 날은 뜨지 않습니다.
+        </InfoTip>
+      </div>
+      <div className="dhr-set-ctl">
+        <label className="flex min-h-10 cursor-pointer items-center gap-3">
+          <input
+            id={`${uid}-on`}
+            type="checkbox"
+            name="on"
+            value="1"
+            checked={on}
+            disabled={pending}
+            onChange={(e) => {
+              setOn(e.target.checked);
+              e.currentTarget.form?.requestSubmit();
+            }}
+            className="size-4 accent-brand"
+          />
+          <span className="text-sm text-body">{on ? '하루 한 번 띄움' : '띄우지 않음'}</span>
         </label>
         <Msg state={state} />
       </div>
