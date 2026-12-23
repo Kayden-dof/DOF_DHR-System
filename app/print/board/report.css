@@ -20,7 +20,7 @@
 .brd-head p { margin: 1mm 0 0; font-size: 8pt; color: var(--b-gray); }
 .brd-logo { height: 8mm; max-width: 34mm; font-size: 12pt; }
 
-.brd-stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; column-gap: 7mm; padding: 4mm 0 4.5mm; }
+.brd-stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; column-gap: 7mm; padding: 3.6mm 0 3.6mm; }
 .brd-stat dt { font-size: 8pt; color: var(--b-gray); }
 .brd-stat dd { margin: 0; }
 .brd-stat .v { font-size: 25pt; font-weight: 700; line-height: 1.2; letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -29,7 +29,8 @@
 .brd-stat[data-key] .v { color: var(--b-accent); }
 
 .brd-cols { display: grid; column-gap: 9mm; }
-.brd-cols > div { display: flex; flex-direction: column; gap: 5mm; min-width: 0; }
+.brd-cols > div { display: flex; flex-direction: column; gap: 4mm; min-width: 0; }
+.brd-cols section { flex: none; }
 .brd-sect { display: flex; align-items: center; gap: 1.6mm; margin: 0 0 1.2mm; font-size: 10.5pt; font-weight: 700; line-height: 1.3; }
 .brd-sect::before { content: ''; flex: none; width: 1mm; height: 3.6mm; background: var(--b-accent); }
 .brd-sect span { margin-left: .8mm; font-size: 7.5pt; font-weight: 400; color: var(--b-gray); }
@@ -46,7 +47,7 @@
 .brd-t :is(th, td).r { text-align: right; }
 .brd-t .r + :not(.r) { padding-left: 4.5mm; }
 .brd-t small { font-size: 7.5pt; color: var(--b-gray); }
-.brd-t .brd-prod td { padding-top: 1.8mm; color: var(--b-ink2); font-size: 8pt; }
+.brd-t .brd-prod td { padding-top: 1.3mm; color: var(--b-ink2); font-size: 8pt; }
 
 .brd-st { white-space: nowrap; }
 .brd-st::before { content: ''; display: inline-block; width: 1.7mm; height: 1.7mm; margin-right: 1.2mm; border-radius: 50%; background: var(--b-gray); }
@@ -77,5 +78,6 @@
 .brd-end { margin-top: auto; }
 .brd-concl { display: flex; gap: 5mm; padding-top: 2.4mm; border-top: .75pt solid var(--b-hair); font-size: 10pt; line-height: 1.45; }
 .brd-concl b { flex: none; font-size: 9.5pt; color: var(--b-accent); }
-.brd-concl p { margin: 0; }
-.brd-foot { display: flex; justify-content: space-between; gap: 6mm; padding-top: 3mm; font-size: 7pt; color: var(--b-gray); }
+/* 늘 두 줄 자리 - 글이 한 줄이어도 «결론» 이 같은 높이에 선다 */
+.brd-concl p { margin: 0; min-height: 2.9em; }
+.brd-foot { display: flex; justify-content: space-between; gap: 6mm; padding-top: 2mm; font-size: 7pt; color: var(--b-gray); }

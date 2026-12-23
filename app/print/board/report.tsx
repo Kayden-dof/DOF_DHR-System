@@ -23,6 +23,12 @@ import './report.css';
 const SHEET = 'sheet sheet--land brd';
 const ORD = 8, RUN = 5, MAT = 9, MON = 6, YLD = 7, CUS = 5;
 
+/* 위 칸은 줄이 꽉 찼을 때의 높이를 늘 차지한다 - 줄이 적은 날에도 아래 제목이 같은 자리에 있다
+   (사용자 2026-12-23 «줄이 줄어도 제목의 위치는 고정하는 형태»). ORD · YLD 를 바꾸면 같이 바꾼다 */
+const SLOT = {
+  orders: { height: '70mm' }, pipe: { height: '45.5mm' }, flow: { height: '46.5mm' }, yields: { height: '64mm' },
+};
+
 const n1 = (v: number) => num(Math.round(v * 10) / 10);
 const n2 = (v: number) => num(Math.round(v * 100) / 100);
 const won = (v: number | string | null | undefined) =>
@@ -113,7 +119,7 @@ export default function Report({ d, f, canOrders, user, at }: {
         <div className="brd-cols" style={{ gridTemplateColumns: '1.32fr 1fr' }}>
           <div>
             {canOrders && (
-              <section>
+              <section style={SLOT.orders}>
                 <Sect note="지금 생산 차례로 마감 안에 드는지">출고할 수주</Sect>
                 {orders.length === 0 ? <None>출고할 수주 없음</None> : (
                   <table className="brd-t">
@@ -169,7 +175,7 @@ export default function Report({ d, f, canOrders, user, at }: {
           </div>
 
           <div>
-            <section>
+            <section style={SLOT.pipe}>
               <Sect note="시료 · 출고분 제외">출고 대기 물량</Sect>
               {!ol.pipe ? <None>셀 수 없음</None> : (
                 <table className="brd-t">
@@ -230,7 +236,7 @@ export default function Report({ d, f, canOrders, user, at }: {
 
         <div className="brd-cols" style={{ gridTemplateColumns: '1.18fr 1fr' }}>
           <div>
-            <section>
+            <section style={SLOT.flow}>
               <Sect>달별 흐름</Sect>
               {flow.length === 0 ? <None>기록 없음</None> : (
                 <div className="brd-charts">
@@ -268,7 +274,7 @@ export default function Report({ d, f, canOrders, user, at }: {
           </div>
 
           <div>
-            <section>
+            <section style={SLOT.yields}>
               <Sect note="원가는 개당, 진행 중 배치는 덜 듦">배치별 수율 · 원가</Sect>
               {!ol.yields ? <None>셀 수 없음</None> : yields.length === 0 ? <None>재단한 배치 없음</None> : (
                 <table className="brd-t">

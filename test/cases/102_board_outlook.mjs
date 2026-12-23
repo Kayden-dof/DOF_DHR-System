@@ -150,6 +150,7 @@ export default [
     t.eq((report.match(/<div className=\{SHEET\}>/g) ?? []).length, 2, '종이는 두 장');
     t.ok(report.includes('sheet--land'), '가로 A4');
     t.eq((report.match(/<Stat key_ /g) ?? []).length, 2, '퍼플 핵심 수치는 한 장에 하나');
+    t.eq((report.match(/<section style=\{SLOT\./g) ?? []).length, 4, '위 칸 넷은 높이가 고정 - 줄이 줄어도 아래 제목이 안 움직인다');
     t.ok(paper.includes("blocksScreen(user, '/board')"), '종이도 경영 현황 문을 지난다');
   },
 },
