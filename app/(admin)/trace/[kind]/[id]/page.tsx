@@ -303,7 +303,7 @@ async function MaterialView({ me, id, openCorrect = false }: {
                       <td className="td tnum text-right">{b.sheet_count}</td>
                       <td className="td ">{statusLabel('work_order', b.status)}</td>
                       <td className="td text-right">
-                        <Link href={`/trace/batch/${b.id}`} className="btn-ghost">
+                        <Link href={`/trace/batch/${b.id}`} className="qd-text-action">
                           계보
                         </Link>
                       </td>

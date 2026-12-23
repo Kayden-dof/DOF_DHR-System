@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
  * 이름이 붙어야 한다. 전부 "DOF DHR" 이면 탭을 여러 개 열어도 어느 것이
  * 무엇인지 알 수 없어 여는 의미가 없다.
  */
-export const metadata = { title: '조회' };
+export const metadata = { title: '계보 추적' };
 
 /* ---------------------------------------------------------------------------
    계보 추적 (§8.3)
@@ -79,7 +79,28 @@ export default async function TracePage({ searchParams }: { searchParams: Search
     <PageShell
       section="조회"
       title="계보 추적"
-      lede="제조번호 · 자재 로트번호 · 배치번호 · 성적서 번호 중 아무거나 입력하십시오."
+      lede={<>
+          제조번호 · 자재 로트번호 · 배치번호 · 성적서 번호 중 아무거나 입력하십시오.
+          <b className="mt-3 block text-ink">계보가 성립하는 방식</b>
+          <ul className="mt-1 space-y-1.5 text-muted">
+            <li>
+              · <b className="text-ink">원재료</b>는 작업 지시에 직접 붙습니다. 배치당 하나이므로
+              제품 로트에서 배치를 거쳐 원재료 로트까지 한 줄로 이어집니다.
+            </li>
+            <li>
+              · <b className="text-ink">시약과 공정 자재</b>는 배치 단위 공정 기록에 붙습니다.
+              배치 전체에 걸립니다.
+            </li>
+            <li>
+              · <b className="text-ink">포장재</b>는 제품 로트 단위 공정 기록에 붙습니다. 로트별로
+              갈립니다.
+            </li>
+            <li>
+              · 투입 기록에는 작업 지시를 중복 저장하지 않습니다. 공정 기록을 경유하면 배치와
+              제품 로트 양쪽이 나오므로 경로가 하나면 충분하고, 둘이면 어긋납니다.
+            </li>
+          </ul>
+        </>}
       nav={<SubNav items={TRACE_NAV} />}
     >
       <form className="card flex gap-2 py-3">
@@ -115,29 +136,6 @@ export default async function TracePage({ searchParams }: { searchParams: Search
         </Panel>
       )}
 
-      {!q && (
-        <section className="card py-4">
-          <h3 className="text-xs font-semibold text-ink">계보가 성립하는 방식</h3>
-          <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
-            <li>
-              · <b className="text-ink">원재료</b>는 작업 지시에 직접 붙습니다. 배치당 하나이므로
-              제품 로트에서 배치를 거쳐 원재료 로트까지 한 줄로 이어집니다.
-            </li>
-            <li>
-              · <b className="text-ink">시약과 공정 자재</b>는 배치 단위 공정 기록에 붙습니다.
-              배치 전체에 걸립니다.
-            </li>
-            <li>
-              · <b className="text-ink">포장재</b>는 제품 로트 단위 공정 기록에 붙습니다. 로트별로
-              갈립니다.
-            </li>
-            <li>
-              · 투입 기록에는 작업 지시를 중복 저장하지 않습니다. 공정 기록을 경유하면 배치와
-              제품 로트 양쪽이 나오므로 경로가 하나면 충분하고, 둘이면 어긋납니다.
-            </li>
-          </ul>
-        </section>
-      )}
     </PageShell>
   );
 }

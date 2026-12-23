@@ -2,7 +2,7 @@ import { requireUser, blocksScreen } from '@/lib/session';
 import { fixAt } from '@/lib/unblock';
 import Denied from '@/components/denied';
 import { withActor } from '@/lib/db';
-import { PageShell } from '@/components/shell';
+import { PageShell, FilterBar } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { settingsNav } from '../../sections';
 import { ITEM_TYPES } from '@/lib/forms';
@@ -102,25 +102,22 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
       nav={<SubNav items={settingsNav(user.seat, user.screens)} />}
     >
 
-      <div className="card flex flex-wrap items-center gap-2 py-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <a href={link()} className={`chip ${!type ? 'bg-brand text-on-accent' : 'bg-canvas text-muted'}`}>
-            전체 {total}
-          </a>
-          {ITEM_TYPES.map((x) => (
-            <a key={x.code} href={link(x.code)}
-               className={`chip ${type === x.code ? 'bg-brand text-on-accent' : 'bg-canvas text-muted'}`}>
-              {x.label} {byType.get(x.code) ?? 0}
-            </a>
-          ))}
-        </div>
-        <form className="ml-auto flex gap-2">
-          {type && <input type="hidden" name="type" value={type} />}
-          <input aria-label="품목 찾기" name="q" defaultValue={q ?? ''} placeholder="코드 또는 품목명"
-                 className="input w-56" autoComplete="off" />
-          <button className="btn-ghost">찾기</button>
-        </form>
-      </div>
+      <FilterBar
+        items={[
+          { href: link(), label: '전체', count: total, on: !type },
+          ...ITEM_TYPES.map((x) => ({
+            href: link(x.code), label: x.label, count: byType.get(x.code) ?? 0, on: type === x.code,
+          })),
+        ]}
+        extra={
+          <form className="flex gap-2">
+            {type && <input type="hidden" name="type" value={type} />}
+            <input aria-label="품목 찾기" name="q" defaultValue={q ?? ''} placeholder="코드 또는 품목명"
+                   className="input w-56" autoComplete="off" />
+            <button className="btn-ghost">찾기</button>
+          </form>
+        }
+      />
 
       <Panel>
         {items.length === 0 ? (
@@ -156,9 +153,8 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
         )}
       </Panel>
 
-      <section className="card py-4">
-        <h3 className="text-xs font-semibold text-ink">유형</h3>
-        <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
+      <Panel title="유형">
+        <dl className="grid pt-3 gap-x-6 gap-y-1.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
           {ITEM_TYPES.map((x) => (
             <div key={x.code} className="flex gap-2">
               <dt className="min-w-24 shrink-0"><Tag tone={x.code === 'FIN' ? 'brand' : 'quiet'}>{x.label}</Tag></dt>
@@ -166,7 +162,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
             </div>
           ))}
         </dl>
-      </section>
+      </Panel>
     </PageShell>
   );
 }

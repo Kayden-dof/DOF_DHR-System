@@ -240,9 +240,3 @@
   html body :is(.card, .qd-panel, .card-raised):has(.phone-dock) { overflow: clip; }
   body:has(.phone-tabs) .phone-dock { inset-block-end: var(--phone-tabs-h); padding-block-end: 10px; }
 }
-
-/* 떠 있는 «뒤로»(.back-fab, 641px 이상에서만 보임)가 고정 단추 오른쪽 끝을 덮었다 (패드 가로 «자재 기록»).
-   foundation 의 .fab-clear 와 같은 방식으로 그 자리를 비운다 */
-@media screen and (min-width: 641px) and (max-width: 1023.98px), screen and (min-width: 641px) and (pointer: coarse) {
-  .phone-dock { padding-inline-end: 5.5rem; }
-}

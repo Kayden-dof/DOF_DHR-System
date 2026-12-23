@@ -140,7 +140,7 @@ export default function AmendLotForm({ lot }: { lot: AmendLot }) {
           ) : (
             <div className="flex gap-2">
               <button type="submit" disabled={pending} className="btn-primary flex-1">
-                {pending ? '고치는 중' : '고친다'}
+                {pending ? '고치는 중' : '고치기'}
               </button>
               <button type="button" onClick={() => setConfirm(false)}
                       className="btn-ghost flex-1">

@@ -171,8 +171,6 @@ export function NewItemForm({ materialOnly = false }: { materialOnly?: boolean }
       <button onClick={() => setOpen(true)} className="btn-primary">품목 등록</button>
       <Dialog open={open} onClose={() => setOpen(false)} wide title="품목 등록">
         <form action={action}>
-      <h3 className="mb-3 text-sm font-semibold text-ink">새 품목</h3>
-
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="label" htmlFor="code">품목 코드</label>
@@ -207,15 +205,13 @@ export function NewItemForm({ materialOnly = false }: { materialOnly?: boolean }
           <input id="conversion" name="conversion" type="number" step="any" min="0.0001"
                  defaultValue={1} className="input tnum" />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="label" htmlFor="min_stock">최소 재고선</label>
-            <input id="min_stock" name="min_stock" type="number" step="any" className="input tnum" />
-          </div>
-          <div>
-            <label className="label" htmlFor="lead_days">리드타임(일)</label>
-            <input id="lead_days" name="lead_days" type="number" className="input tnum" />
-          </div>
+        <div>
+          <label className="label" htmlFor="min_stock">최소 재고선</label>
+          <input id="min_stock" name="min_stock" type="number" step="any" className="input tnum" />
+        </div>
+        <div>
+          <label className="label" htmlFor="lead_days">리드타임(일)</label>
+          <input id="lead_days" name="lead_days" type="number" className="input tnum" />
         </div>
         <div className="sm:col-span-2 lg:col-span-4">
           <NoLotBox id="no_lot" defaultChecked={false} />
@@ -370,7 +366,7 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
         <td className="td tnum text-right text-muted">{it.lot_count || ''}</td>
         <td className="td text-right">
           <button onClick={() => setOpen(true)} className="qd-text-action">
-            수정
+            고치기
           </button>
         </td>
       </tr>
@@ -380,11 +376,11 @@ export function ItemRowView({ it, suppliers, products = [], recipe = [], inputs 
         * 내려가고, 고친 뒤에도 열린 채로 남아 한 번 더 누르기 쉽다.
         */}
       <Dialog open={open} onClose={() => setOpen(false)} wide
-              title="품목 수정"
+              title="품목 고치기"
               note={<><span className="font-mono">{it.code}</span> · {it.name}</>}>
             <form action={action} className="grid gap-3 sm:grid-cols-2">
               <input type="hidden" name="id" value={it.id} />
-              <div className="lg:col-span-2">
+              <div className="sm:col-span-2">
                 <label className="label" htmlFor={`${uid}-name`}>품목명</label>
                 <input id={`${uid}-name`} name="name" defaultValue={it.name} required className="input" />
               </div>
@@ -656,7 +652,6 @@ export function GenerateFinished({ schemes, fix }: {
       <button onClick={() => setOpen(true)} className="btn-ghost">완제품 형명 생성</button>
       <Dialog open={open} onClose={() => setOpen(false)} wide title="완제품 형명 생성">
         <form action={action}>
-      <h3 className="text-sm font-semibold text-ink">완제품 형명 생성</h3>
       <InfoLine className="mt-1">
         형명 규칙은 <b className="text-ink">형명 체계</b>가 정합니다. 크기와 구간을 입력하고
         미리보기를 누르면 만들어질 형명이 격자로 펼쳐집니다. 만들지 않을 칸은 체크를

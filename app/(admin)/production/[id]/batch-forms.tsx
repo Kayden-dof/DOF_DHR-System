@@ -269,10 +269,10 @@ export function LotDeleteForm({ lot, woId }: { lot: LotRow; woId: string }) {
           </div>
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
-            <button type="submit" disabled={pending || !why} className="btn-primary flex-1">
+            <button type="submit" disabled={pending || !why} className="btn-primary">
               {pending ? '지우는 중' : '지운다'}
             </button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
           </div>
         </form>
       </Dialog>
@@ -295,11 +295,11 @@ export function LotStatusForm({ lot, woId }: { lot: LotRow; woId: string }) {
 
   return (
     <>
-      <button onClick={() => { setStatus(lot.status); setWhy(''); setOpen(true); }} className="qd-text-action">수정</button>
+      <button onClick={() => { setStatus(lot.status); setWhy(''); setOpen(true); }} className="qd-text-action">고치기</button>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="제품 로트 수정"
+        title="제품 로트 고치기"
         note={<><span className="font-mono">{lot.lot_no}</span> · {lot.item_code}</>}
       >
         <form action={action} className="space-y-3">
@@ -778,10 +778,10 @@ export function FinishForm({ id, batchNo, remaining = [], pages = 0, lots = 0, p
 
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
-            <button type="submit" disabled={pending} className="btn-primary flex-1">
+            <button type="submit" disabled={pending} className="btn-primary">
               {pending ? '종료하는 중' : '배치를 종료한다'}
             </button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
           </div>
         </form>
       </Dialog>
@@ -824,10 +824,10 @@ export function EndOperationForm({ id, ops, current }: {
           </div>
           <Msg state={state} />
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
-            <button type="submit" disabled={pending} className="btn-primary flex-1">
+            <button type="submit" disabled={pending} className="btn-primary">
               {pending ? '바꾸는 중' : '끝 공정을 바꾼다'}
             </button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
           </div>
         </form>
       </Dialog>

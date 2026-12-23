@@ -127,6 +127,10 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         <>
           제품마다 그 구성표에 드는 자재를 모읍니다. 자재는 품목별 합계, 완제품은
           <b className="text-ink"> 유효기한 순</b>으로 정렬합니다.
+          <br /><br />
+          최소 재고선 다시 셈은 자재 구성표에 든 품목의 선을 4배치 기준으로 다시 잡습니다.
+          표의 최소 재고선 숫자를 눌러 바로 고칠 수 있고, 직접 고친 선(<b className="text-ink">직접</b>)은
+          다시 셈이 덮지 않습니다.
         </>
       }
       action={viewer ? null : (<StockTools alerts={d.alerts ?? 0} expirable={d.expirable ?? 0} />)}
@@ -143,7 +147,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
 
       {current === OUT && (
         <p className="rounded-md border border-line bg-canvas px-3 py-2 text-xs leading-relaxed text-body">
-          어느 제품에도 이어지지 않은 자재입니다. 자재 &gt; 품목의 수정에서 쓰는 제품을 고르거나, 설정 &gt;
+          어느 제품에도 이어지지 않은 자재입니다. 자재 &gt; 품목의 «고치기» 에서 쓰는 제품을 고르거나, 설정 &gt;
           제품표준서에서 공정 구성표 · 판의 원료에 넣으면 그 제품 탭으로 옮겨 갑니다.
         </p>
       )}

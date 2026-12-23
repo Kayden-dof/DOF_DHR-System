@@ -3,11 +3,11 @@
 import { useId } from 'react';
 import { useActionState } from '@/components/keep-form';
 import { addLabourRate } from './actions';
-import { Msg, Empty } from '@/components/ui';
+import { Msg, Empty, Panel } from '@/components/ui';
+import { FormWindow, useFormWindow, WindowClose } from '@/components/form-window';
 import { Table, Th, Td } from '@/components/table';
 import { ROLE_LABEL, ROLE_ORDER, type RoleCode } from '@/lib/roles';
 import type { FormState } from '@/lib/forms';
-import { InfoLine } from '@/components/info-tip';
 
 /* ---------------------------------------------------------------------------
    공수 단가 (사용자 요청 2026-09-01 · 0076)
@@ -40,70 +40,73 @@ export interface RateRow {
 
 const won = (v: string | number) => Number(v).toLocaleString('ko-KR');
 
-export function LabourRates({ rows, today, writable = true }: {
-  rows: RateRow[]; today: string;
-  /** 이 세션이 쓸 수 있는가. 못 쓰면 등록 칸을 그리지 않는다 */
-  writable?: boolean;
-}) {
+function LabourRateForm({ today }: { today: string }) {
   /* 라벨과 입력을 잇는다 (4차 감사 G2). 같은 부품이 여러 번 그려져도 겹치지 않는다 */
   const uid = useId();
-
   const [state, action, pending] = useActionState<FormState, FormData>(addLabourRate, {});
+  useFormWindow(state);
 
+  return (
+    <form action={action} className="grid gap-3 sm:grid-cols-2">
+      <div>
+        <label className="label" htmlFor={`${uid}-role`}>역할</label>
+        {/* 빈 선택지 (UI/UX 검수 2026-11-11). 첫 역할에 단가가 조용히 붙지 않게 한다 */}
+        <select id={`${uid}-role`} name="role" required defaultValue="" className="input">
+          <option value="">선택하십시오</option>
+          {ROLE_ORDER.filter((r) => r !== 'VIEWER').map((r) => (
+            <option key={r} value={r}>{ROLE_LABEL[r]}</option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor={`${uid}-hourly_rate`}>시간당 단가 (원)</label>
+        <input id={`${uid}-hourly_rate`} name="hourly_rate" inputMode="numeric" autoComplete="off"
+               required placeholder="25000" className="input tnum" />
+      </div>
+      <div>
+        <label className="label" htmlFor={`${uid}-effective_from`}>적용일</label>
+        <input id={`${uid}-effective_from`} type="date" name="effective_from" defaultValue={today}
+               required className="input tnum" />
+      </div>
+      <div>
+        <label className="label" htmlFor={`${uid}-note`}>비고</label>
+        <input id={`${uid}-note`} name="note" autoComplete="off" className="input" />
+      </div>
+
+      <div className="sm:col-span-2">
+        <Msg state={state} />
+        <button type="submit" disabled={pending} className="btn-primary">
+          {pending ? '등록하는 중' : '단가 등록'}
+        </button>{' '}
+        <WindowClose />
+      </div>
+    </form>
+  );
+}
+
+export function LabourRates({ rows, today, writable = true }: {
+  rows: RateRow[]; today: string;
+  /** 이 세션이 쓸 수 있는가. 못 쓰면 등록 단추를 그리지 않는다 */
+  writable?: boolean;
+}) {
   /* 단가가 아직 없는 역할. 있는 것만 적고 없으면 아무것도 적지 않는다 */
   const missing = ROLE_ORDER.filter(
     (r) => r !== 'VIEWER' && r !== 'QP' && !rows.some((x) => x.role === r));
 
   return (
-    <section className="card overflow-hidden">
-      <div className="section-head">
-        <h3 className="text-sm font-semibold text-ink">공수 단가</h3>
-        <InfoLine className="mt-0.5">
-          역할별 시간당 단가입니다. 기록의 시작 · 종료 시각으로 시간을 재어
-          생산 원가에 얹습니다. <b className="text-ink">고쳐 쓰지 않습니다</b> -
-          바꾸려면 새 줄을 넣고, 지난 단가는 그대로 남습니다.
-        </InfoLine>
-      </div>
-
-      {writable && (
-      <form action={action} className="grid gap-3 border-b border-line-soft px-4 py-3
-                                       sm:grid-cols-2 lg:grid-cols-5">
-        <div>
-          <label className="label" htmlFor={`${uid}-role`}>역할</label>
-          {/* 빈 선택지 (UI/UX 검수 2026-11-11). 첫 역할에 단가가 조용히 붙지 않게 한다 */}
-          <select id={`${uid}-role`} name="role" required defaultValue="" className="input">
-            <option value="">선택하십시오</option>
-            {ROLE_ORDER.filter((r) => r !== 'VIEWER').map((r) => (
-              <option key={r} value={r}>{ROLE_LABEL[r]}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor={`${uid}-hourly_rate`}>시간당 단가 (원)</label>
-          <input id={`${uid}-hourly_rate`} name="hourly_rate" inputMode="numeric" autoComplete="off"
-                 required placeholder="25000" className="input tnum" />
-        </div>
-        <div>
-          <label className="label" htmlFor={`${uid}-effective_from`}>적용일</label>
-          <input id={`${uid}-effective_from`} type="date" name="effective_from" defaultValue={today}
-                 required className="input tnum" />
-        </div>
-        <div className="lg:col-span-2">
-          <label className="label" htmlFor={`${uid}-note`}>비고</label>
-          <input id={`${uid}-note`} name="note" autoComplete="off" className="input" />
-        </div>
-
-        <div className="sm:col-span-2 lg:col-span-5">
-          <Msg state={state} />
-          <button type="submit" disabled={pending} className="btn-ghost">
-            {pending ? '등록하는 중' : '단가 등록'}
-          </button>
-        </div>
-      </form>
-      )}
-
+    <Panel title="공수 단가"
+           info={<>
+             역할별 시간당 단가입니다. 기록의 시작 · 종료 시각으로 시간을 재어
+             생산 원가에 얹습니다. <b className="text-ink">고쳐 쓰지 않습니다</b> -
+             바꾸려면 새 줄을 넣고, 지난 단가는 그대로 남습니다.
+           </>}
+           action={writable && (
+             <FormWindow label="단가 등록" title="공수 단가 등록" kind="ghost">
+               <LabourRateForm today={today} />
+             </FormWindow>
+           )}>
       {missing.length > 0 && (
-        <p className="border-b border-line-soft px-4 py-2.5 text-xs leading-relaxed text-muted">
+        <p className="border-b border-line-soft py-2.5 text-xs leading-relaxed text-muted">
           <b className="text-ink">
             {missing.map((r) => ROLE_LABEL[r]).join(' · ')}
           </b>{' '}
@@ -112,7 +115,7 @@ export function LabourRates({ rows, today, writable = true }: {
       )}
 
       {rows.length === 0 ? (
-        <Empty hint="위에서 역할별 시간당 단가를 넣으면 원가에 공수가 잡힙니다">
+        <Empty hint="오른쪽 단가 등록에서 역할별 시간당 단가를 넣으면 원가에 공수가 잡힙니다">
           등록된 공수 단가가 없습니다
         </Empty>
       ) : (
@@ -148,6 +151,6 @@ export function LabourRates({ rows, today, writable = true }: {
           </tbody>
         </Table>
       )}
-    </section>
+    </Panel>
   );
 }

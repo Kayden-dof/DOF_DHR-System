@@ -10,7 +10,7 @@ import { BrandCopyright, SystemName } from '@/components/brand-mark';
 import { yearKST } from '@/lib/kst';
 import Watermark from '@/components/watermark';
 import { stamp } from '@/lib/watermark';
-import BackFab from '@/components/back-fab';
+import { FieldBack } from '@/components/back-fab';
 import HelpAsk from '@/components/help-ask';
 import { helpLinkPaths } from '@/lib/help/links';
 import { ACCESS_ROWS, canOpen } from '@/lib/access';
@@ -87,6 +87,7 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
 
       <header className="band-solid sticky top-0 z-20">
         <div className="relative mx-auto flex max-w-[1240px] items-center gap-x-3 px-4 py-2 sm:gap-x-4 sm:px-5 sm:py-3 lg:flex-wrap lg:gap-y-3">
+          <FieldBack />
           <Link href="/work" className="flex h-12 shrink-0 items-center gap-2.5 sm:h-14 sm:gap-3" aria-label="배치 목록으로">
             {/* 어두운 바탕용 그림은 여백이 더 넓어 상자를 더 크게 잡는다 */}
             <BrandMark className="h-7 w-auto text-base sm:h-9 sm:text-lg" />
@@ -179,11 +180,6 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
       {/* 감사 04. 현장 패드는 여러 사람이 번갈아 쓴다. 바탕이 어두우니 밝게 깐다 */}
       <Watermark text={stamp(user.full_name, user.login_code)} name={user.full_name} loginCode={user.login_code} />
 
-      {/*
-        * 홈 화면에서 전체 화면으로 띄우면 브라우저 뒤로가기가 없다.
-        * 첫 화면에서는 스스로 숨는다 (components/back-fab.tsx).
-        */}
-      <BackFab />
       <PhoneCards />
     </div>
   );

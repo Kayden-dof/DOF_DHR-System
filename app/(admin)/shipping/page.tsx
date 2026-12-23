@@ -221,22 +221,23 @@ export default async function ShippingOverview() {
           <ul className="-mb-px grid sm:grid-cols-2 lg:grid-cols-3">
             {d.waiting.map((w) => (
               <li key={w.id} className="flex items-center justify-between gap-3 border-b border-line-soft px-3 py-2.5">
+                {/* 번호는 꺾지 않는다. 딸린 값(업체 · 보낸 날 · 배치)은 아랫줄로 (디자인 감사 1) */}
                 <span className="min-w-0">
-                  <Tag tone="info">회수 기다림</Tag>
-                  <span className="ml-2 font-mono text-sm">{w.batch_no}</span>
-                  <span className="ml-1.5 text-xs text-faint">{w.vendor_name}</span>
+                  <span className="block whitespace-nowrap font-mono text-sm">{w.batch_no}</span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    {w.vendor_name} · <span className="tnum">{fmtDate(w.shipped_at)} 보냄{sentDays(w.shipped_at) === '오늘 보냄' ? '' : ` · ${sentDays(w.shipped_at)}`} · {num(w.total)}개</span>
+                  </span>
                 </span>
-                <span className="tnum text-xs text-muted">{fmtDate(w.shipped_at)} 보냄{sentDays(w.shipped_at) === '오늘 보냄' ? '' : ` · ${sentDays(w.shipped_at)}`} · {num(w.total)}개</span>
+                <span className="shrink-0"><Tag tone="info">회수 기다림</Tag></span>
               </li>
             ))}
             {d.packed.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 border-b border-line-soft px-3 py-2.5">
                 <span className="min-w-0">
-                  <Tag tone="quiet">보낼 것</Tag>
-                  <span className="ml-2 font-mono text-sm">{p.lot_no}</span>
-                  <span className="ml-1.5 text-xs text-faint">{p.item_code}</span>
+                  <span className="block whitespace-nowrap font-mono text-sm">{p.lot_no}</span>
+                  <span className="tnum mt-0.5 block text-xs text-muted">{p.item_code} · {p.batch_no} · {num(p.qty)}개</span>
                 </span>
-                <span className="tnum text-xs text-muted">{p.batch_no} · {num(p.qty)}개</span>
+                <span className="shrink-0"><Tag tone="quiet">보낼 것</Tag></span>
               </li>
             ))}
           </ul>
@@ -251,9 +252,8 @@ export default async function ShippingOverview() {
               {d.shippable.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-3 border-b border-line-soft px-3 py-2.5">
                   <span className="min-w-0">
-                    <span className="font-mono text-sm">{s.lot_no}</span>
-                    <span className="ml-1.5 text-xs text-faint">{s.item_code}</span>
-                    {s.customer_po_no && <div className="text-xs text-muted">{s.customer_po_no}</div>}
+                    <span className="block whitespace-nowrap font-mono text-sm">{s.lot_no}</span>
+                    <span className="mt-0.5 block text-xs text-muted">{s.item_code}{s.customer_po_no && <> · {s.customer_po_no}</>}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
                     <span className="tnum text-sm">{num(s.ship_left)}개</span>

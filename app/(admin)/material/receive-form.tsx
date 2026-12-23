@@ -239,8 +239,7 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
       <Toasts states={[state]} />
       <Dialog open={open} onClose={() => setOpen(false)} wide title="자재 입고 등록">
         <form action={action}>
-      <h3 className="text-sm font-semibold text-ink">자재 입고</h3>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="lg:col-span-2">
           <label className="label" htmlFor={`${uid}-item_id`}>품목</label>
           <select id={`${uid}-item_id`} name="item_id" required value={item?.id ?? ''}
@@ -354,7 +353,7 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
         </div>
 
         <div>
-          <label className="label" htmlFor={`${uid}-purchase_qty`}>입고 수량 ({item?.purchase_uom})</label>
+          <label className="label" htmlFor={`${uid}-purchase_qty`}>입고 수량{item && ` (${item.purchase_uom})`}</label>
           <input id={`${uid}-purchase_qty`} name="purchase_qty" type="number" step="any" min="0.0001" required
                  value={qty} onChange={(e) => setQty(e.target.value)} className="input tnum" />
         </div>
@@ -370,13 +369,13 @@ export default function ReceiveForm({ items, suppliers, orders, today, presetPo,
           </div>
         )}
         <div>
-          <label className="label">재고 반영 ({item?.usage_uom})</label>
+          <label className="label">재고 반영{item && ` (${item.usage_uom})`}</label>
           <div className="readout tnum justify-end font-semibold">
             {qty ? usageQty.toLocaleString() : ''}
           </div>
         </div>
         <div>
-          <label className="label" htmlFor={`${uid}-unit_price`}>단가 ({item?.usage_uom}당)</label>
+          <label className="label" htmlFor={`${uid}-unit_price`}>단가{item && ` (${item.usage_uom}당)`}</label>
           <input id={`${uid}-unit_price`} name="unit_price" type="number" step="any" min="0"
                  value={price} onChange={(e) => setPrice(e.target.value)} className="input tnum"
                  placeholder={weighed ? '비우면 발주 금액으로 셈' : undefined} />

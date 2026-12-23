@@ -149,6 +149,27 @@ export default function WorkPanel({
     return names.length ? `${names.join(' · ')} 이어짐` : '건너뜀';
   };
   const isGap = (n: number) => !records.some((r) => r.day_no === n);
+  /*
+   * 기록 없이 이어진 일차가 셋 이상이면 한 타일로 접는다 (디자인 감사 17 · 2026-12-23). 3 ~ 29일차가 비면
+   * 빈 타일 스물일곱이 늘어서 30일차까지 한참을 밀어야 했다. 누르면 펼치고, 고른 일차가 그 안이면 펼쳐 둔다.
+   */
+  const [openGaps, setOpenGaps] = useState<number[]>([]);
+  const strip: ({ day: number } | { from: number; to: number })[] = [];
+  for (const n of [...days, ...skippedDays]) {
+    const last = strip.at(-1);
+    if (!isGap(n)) strip.push({ day: n });
+    else if (last && 'from' in last && last.to === n - 1) last.to = n;
+    else strip.push({ from: n, to: n });
+  }
+  const tiles = strip.flatMap((x): typeof strip => {
+    if ('day' in x) return [x];
+    const inside = Array.from({ length: x.to - x.from + 1 }, (_, i) => ({ day: x.from + i }));
+    return inside.length < 3 || openGaps.includes(x.from) || (day >= x.from && day <= x.to) ? inside : [x];
+  });
+  const gapRunLabel = (from: number, to: number) => {
+    const names = [...new Set(Array.from({ length: to - from + 1 }, (_, i) => gapLabel(from + i)))];
+    return names.length === 1 ? names[0] : `${names[0]} 외`;
+  };
 
   /*
    * 오늘 것을 적는다면 어느 일차인가.
@@ -314,13 +335,26 @@ export default function WorkPanel({
           */}
         <div ref={dayStrip}
              className="mt-3.5 flex snap-x gap-2 overflow-x-auto pb-1 [&>*]:shrink-0 [&>*]:snap-start">
-          {days.map((n) => {
+          {tiles.map((x) => {
+            if ('from' in x) {
+              return (
+                <button key={`gap-${x.from}`} type="button" onClick={() => setOpenGaps((g) => [...g, x.from])}
+                        aria-label={`${x.from} ~ ${x.to}일차 펼치기`} title={gapRunLabel(x.from, x.to)}
+                        className="tile no-select w-[9rem] items-center gap-0.5 border-dashed px-2 text-center">
+                  <span className="whitespace-nowrap text-lg font-semibold tnum text-muted">{x.from} ~ {x.to}일차</span>
+                  <span className="max-w-full truncate text-xs text-faint">{gapRunLabel(x.from, x.to)}</span>
+                  <span className="text-xs text-muted">눌러 펼치기</span>
+                </button>
+              );
+            }
+            const n = x.day;
+            const skippedDay = skippedDays.includes(n);
             const mineHere = myRecords.filter((r) => r.day_no === n).length;
             return (
               <button key={n} onClick={() => { setDay(n); setOpId(null); }}
                       data-on={day === n}
-                      className="tile no-select w-[6.5rem] items-center gap-0.5 px-2 text-center">
-                <span className="text-xl font-semibold tnum">{n}일차</span>
+                      className={`tile no-select w-[6.5rem] items-center gap-0.5 px-2 text-center ${skippedDay ? 'border-dashed' : ''}`}>
+                <span className={`text-xl font-semibold tnum ${skippedDay ? 'text-muted' : ''}`}>{n}일차</span>
                 {/*
                   * 그 일차가 언제였는지 붙인다 (4차 감사 E1).
                   *
@@ -344,16 +378,7 @@ export default function WorkPanel({
               </button>
             );
           })}
-          {/* 건너뛴 일차 - 새 일차에 기록을 남기면 그대로 선다 */}
-          {skippedDays.map((n) => (
-            <button key={n} onClick={() => { setDay(n); setOpId(null); }}
-                    data-on={day === n}
-                    className="tile no-select w-[6.5rem] items-center gap-0.5 border-dashed px-2 text-center">
-              <span className="text-xl font-semibold tnum text-muted">{n}일차</span>
-              <span className="whitespace-nowrap text-xs tnum text-faint">{gapDate(n)}</span>
-              <span title={gapLabel(n)} className="max-w-full truncate text-xs text-faint">{gapLabel(n)}</span>
-            </button>
-          ))}
+          {/* 건너뛴 일차(skippedDays)도 위 줄에 함께 선다 - 새 일차에 기록을 남기면 그대로 선다 */}
           {!view && !days.includes(nextDay) && (
             <button onClick={() => { setDay(nextDay); setOpId(null); }}
                     data-on={day === nextDay}

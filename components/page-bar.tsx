@@ -174,24 +174,23 @@ export default function PageBar({ screens, favorites, who, tools }: {
 
       {tabs.length > 1 && (
         <div className="qd-pagebar hidden lg:block">
-        <div className="flex items-stretch gap-0 border-b border-line">
+        <div className="dhr-tabs">
           <ul className="flex min-w-0 flex-1 items-stretch overflow-x-auto" aria-label="열린 화면">
             {tabs.map((t) => {
               const on = t.path === path;
               return (
-                <li key={t.path} className={`group flex shrink-0 items-center ${on ? 'bg-surface' : ''}`}
-                    style={on ? { boxShadow: 'inset 0 -2px 0 var(--color-ink)' } : undefined}>
+                <li key={t.path} className={`dhr-tab${on ? ' dhr-tab--on' : ''}`}>
                   <Link href={t.href} aria-current={on ? 'page' : undefined}
-                        className={`max-w-[14rem] truncate py-2 pl-3 pr-1 text-xs ${on ? 'font-semibold text-ink' : 'text-muted hover:text-ink'}`}>
+                        className="dhr-tab-link">
                     {t.title}
                   </Link>
                   <button type="button" onClick={() => closeTab(t.path)} aria-label={`${t.title} 탭 닫기`}
-                          className="px-2 py-2 text-xs text-faint hover:text-ink">×</button>
+                          className="dhr-tab-close">×</button>
                 </li>
               );
             })}
           </ul>
-          <button type="button" onClick={closeOthers} className="shrink-0 px-2 text-xs text-faint hover:text-ink">
+          <button type="button" onClick={closeOthers} className="shrink-0 px-3 text-xs text-muted hover:text-ink">
             이 탭만 두기
           </button>
         </div>

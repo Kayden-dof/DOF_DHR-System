@@ -120,7 +120,7 @@ export default async function MovementPage({ searchParams }: { searchParams: Pro
   return (
     <PageShell
       section="자재"
-      title="재고 증감"
+      title="증감"
       lede="반납은 원 로트로 복귀시킵니다. 성적서 연결을 유지하기 위함입니다."
       /*
        * 원액 제조는 생산 › 원액으로 옮겼다 (메뉴 위치 감사 2026-12-18) - 기록서가 있는 제조 일이다.

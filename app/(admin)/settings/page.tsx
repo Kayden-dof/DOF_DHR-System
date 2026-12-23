@@ -26,7 +26,7 @@ export const dynamic = 'force-dynamic';
  * 이름이 붙어야 한다. 전부 "DOF DHR" 이면 탭을 여러 개 열어도 어느 것이
  * 무엇인지 알 수 없어 여는 의미가 없다.
  */
-export const metadata = { title: '설정' };
+export const metadata = { title: '설정 개요' };
 
 interface Counts {
   items: number; finished: number; suppliers: number; approved: number;
@@ -279,7 +279,7 @@ export default async function SettingsHome() {
   return (
     <PageShell
       section="설정"
-      title="기준정보와 계정"
+      title="설정 개요"
       lede="여기서 정한 것이 생산 화면의 선택지가 됩니다."
       nav={<SubNav items={settingsNav(user.seat, user.screens)} />}
     >

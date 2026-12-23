@@ -71,7 +71,27 @@ export default async function BrandPage() {
     <PageShell
       section="설정"
       title="회사 표시"
-      lede="이름과 색, 로고를 정합니다. 화면과 인쇄물이 같은 것을 씁니다."
+      lede={<>
+          이름과 색, 로고를 정합니다. 화면과 인쇄물이 같은 것을 씁니다.
+          <b className="mt-3 block text-ink">이 화면이 하는 일과 하지 않는 일</b>
+          <ul className="mt-1 space-y-1.5 text-muted">
+          <li>· 회사 이름 · 강조색 · 로고를 정합니다. 화면과 인쇄물이 같은 것을 씁니다.</li>
+          <li>
+            · <b className="text-ink">기록이 아니라 표시입니다.</b> 판정에 관여하지 않고,
+            이미 발행된 인쇄물의 자료 식별자에도 영향이 없습니다.
+          </li>
+          <li>
+            · 로고는 두 칸입니다. 어두운 바탕용을 올리지 않아도 화면은 빈 곳 없이
+            돕니다 - 밝은 판 위에 위 로고를 얹습니다.
+          </li>
+          <li>
+            · 로고는 담습니다. 밖으로 나가도 회사가 영향을 받지 않는 파일이기 때문입니다.
+            <b className="text-ink"> 제조기록 · 제품표준서 · 성적서는 담지 않고 번호로
+            가리킵니다.</b>
+          </li>
+          <li>· 그림은 백업에 함께 들어갑니다. 복구하면 로고도 같이 돌아옵니다.</li>
+        </ul>
+        </>}
       nav={<SubNav items={settingsNav(user.seat, user.screens)} />}
     >
       <Panel title="회사"
@@ -90,26 +110,6 @@ export default async function BrandPage() {
         <LogoNote />
       </Panel>
 
-      <section className="card py-4">
-        <h3 className="text-xs font-semibold text-ink">이 화면이 하는 일과 하지 않는 일</h3>
-        <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
-          <li>· 회사 이름 · 강조색 · 로고를 정합니다. 화면과 인쇄물이 같은 것을 씁니다.</li>
-          <li>
-            · <b className="text-ink">기록이 아니라 표시입니다.</b> 판정에 관여하지 않고,
-            이미 발행된 인쇄물의 자료 식별자에도 영향이 없습니다.
-          </li>
-          <li>
-            · 로고는 두 칸입니다. 어두운 바탕용을 올리지 않아도 화면은 빈 곳 없이
-            돕니다 - 밝은 판 위에 위 로고를 얹습니다.
-          </li>
-          <li>
-            · 로고는 담습니다. 밖으로 나가도 회사가 영향을 받지 않는 파일이기 때문입니다.
-            <b className="text-ink"> 제조기록 · 제품표준서 · 성적서는 담지 않고 번호로
-            가리킵니다.</b>
-          </li>
-          <li>· 그림은 백업에 함께 들어갑니다. 복구하면 로고도 같이 돌아옵니다.</li>
-        </ul>
-      </section>
     </PageShell>
   );
 }

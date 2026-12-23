@@ -5,7 +5,7 @@ import { useActionState } from '@/components/keep-form';
 import type { FormState } from '@/lib/forms';
 import { Msg, Tag } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
-import { useFormWindow } from '@/components/form-window';
+import { useFormWindow, WindowClose } from '@/components/form-window';
 import { InfoTip, InfoLine } from '@/components/info-tip';
 import { findModel } from '@/lib/model-find';
 import { createOrder, updateOrder, cancelOrder, cancelLine, saveCustomer, estimateOrder, type ShipByEstimate, type OrderEstimate, type StockCheck } from './actions';
@@ -438,7 +438,8 @@ export function NewOrderForm({ customers, models, today }: {
       <StockNote stock={ship.est?.stock ?? null} />
       <Msg state={state} />
       <div className="mt-4">
-        <button type="submit" disabled={pending} className="btn-primary">주문 등록</button>
+        <button type="submit" disabled={pending} className="btn-primary">주문 등록</button>{' '}
+        <WindowClose />
       </div>
     </form>
   );

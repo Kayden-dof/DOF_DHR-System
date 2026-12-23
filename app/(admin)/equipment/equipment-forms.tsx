@@ -197,8 +197,7 @@ export function NewEquipment() {
       <button onClick={() => setOpen(true)} className="btn-primary">설비 등록</button>
       <Dialog open={open} onClose={() => setOpen(false)} wide title="설비 등록">
         <form action={action}>
-      <h3 className="text-sm font-semibold text-ink">설비 등록</h3>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="label">설비 코드</label>
           {/*
@@ -604,10 +603,9 @@ function ValidationPanel({ e, writable = true }: { e: EquipRow; writable?: boole
         <ul className="divide-y divide-line-soft border-t border-line-soft">
           {e.history.map((h, i) => (
             <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-xs">
-              <span className={`chip shrink-0 ${h.kind === 'CALIBRATION'
-                ? 'bg-canvas text-body' : 'bg-brand/10 text-brand'}`}>
+              <Tag tone={h.kind === 'CALIBRATION' ? 'quiet' : 'brand'} className="shrink-0">
                 {h.kind === 'CALIBRATION' ? '교정' : '밸리데이션'}
-              </span>
+              </Tag>
               <span className="tnum text-body">수행 {fmtDate(h.performed_on)}</span>
               <span className={`tnum font-semibold ${i === 0 ? 'text-ink' : 'text-muted'}`}>
                 {isNoExpiry(h.valid_until) ? '기한 없음' : `만료 ${fmtDate(h.valid_until)}`}

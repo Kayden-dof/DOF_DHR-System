@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import type { FormState } from '@/lib/forms';
 import { Msg, Caution } from '@/components/ui';
 import { Dialog, useDialog } from '@/components/dialog';
-import { useFormWindow } from '@/components/form-window';
+import { useFormWindow, WindowClose } from '@/components/form-window';
 import { DOW } from '@/lib/timeline';
 import { batchNoExample } from '@/lib/kst';
 import { savePlan, deletePlan, saveCalendar } from './actions';
@@ -75,6 +75,7 @@ export function PlanForm({ dms, wos, value, suggest }: {
       <button type="submit" className="btn-primary" disabled={pending || !dms.length}>
         {value ? '계획 고치기' : '계획 넣기'}
       </button>
+      <WindowClose />
       <Msg state={state} className="w-full" />
     </form>
   );

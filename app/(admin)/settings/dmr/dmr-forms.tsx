@@ -119,8 +119,6 @@ export function NewDeviceMaster({ items, fix, quiet, products = [], current }: {
       </div>
       <Dialog open={open} onClose={() => setOpen(false)} wide title="제품표준서 개정 추가">
         <form action={action}>
-      <h3 className="mb-3 text-sm font-semibold text-ink">새 개정</h3>
-
       {/* 어느 제품의 다음 판인가 (UI/UX 검수 2026-11-11). 고르면 아래 칸이 채워진다 */}
       {products.length > 0 && (
         <div className="mb-3">

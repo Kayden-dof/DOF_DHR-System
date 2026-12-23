@@ -61,6 +61,25 @@ export function BackIcon({ className = 'size-5' }: { className?: string }) {
 }
 
 /**
+ * 현장 머리 줄의 «뒤로» (디자인 감사 18 · 2026-12-23). 떠 있던 단추가 공정 타일과 바닥글을 덮었고, 배치 화면에는
+ * «배치 목록으로» 가 따로 있어 같은 일을 하는 것이 둘이었다. 머리 줄은 늘 붙어 있으므로 어디까지 내려가도 같은
+ * 자리에 있다. 배치 화면에서는 앞 화면이 무엇이든 배치 목록으로 간다. 첫 화면에는 갈 곳이 없어 그리지 않는다.
+ */
+export function FieldBack() {
+  const { go, path } = useBack();
+  const router = useRouter();
+  if (path === '/work') return null;
+  const batch = /^\/work\/[^/]+$/.test(path) && path !== '/work/me';
+  return (
+    <button type="button" onClick={batch ? () => router.push('/work') : go}
+            aria-label={batch ? '배치 목록으로' : '뒤로'} className="field-back no-select">
+      <BackIcon />
+      <span className="max-sm:sr-only">{batch ? '배치 목록' : '뒤로'}</span>
+    </button>
+  );
+}
+
+/**
  * narrow - 넓은 화면(1024px 이상)에서는 띄우지 않는다. 관리 화면은 머리 띠의 «뒤로»(components/page-bar.tsx)가
  * 대신한다. 떠 있는 단추가 표 끝의 «고치기» · «지우기» 를 덮었다 (사용자 2026-12-23 · 전체 UX 점검 3).
  */

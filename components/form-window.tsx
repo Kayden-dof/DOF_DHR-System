@@ -15,6 +15,13 @@ import Toasts from '@/components/toast';
 --------------------------------------------------------------------------- */
 
 const Done = createContext<((s: FormState) => void) | null>(null);
+const Close = createContext<(() => void) | null>(null);
+
+/** 등록 단추 오른쪽의 «닫기». 다른 등록 창과 같은 자리 · 같은 차례다. 창 안이 아니면 그리지 않는다 */
+export function WindowClose() {
+  const close = useContext(Close);
+  return close && <button type="button" onClick={close} className="btn-ghost">닫기</button>;
+}
 
 /** 저장되면 폼이 든 창을 닫는다. 창 안이 아니면 아무것도 하지 않는다 */
 export function useFormWindow(state: FormState) {
@@ -27,14 +34,16 @@ export function useFormWindow(state: FormState) {
   }, [state, done]);
 }
 
-export function FormWindow({ label, title, note, kind = 'primary', wide = true, children }: {
+export function FormWindow({ label, title, note, kind = 'primary', wide = true, start = false, children }: {
   label: string; title?: string; note?: React.ReactNode;
   /** 화면의 주 동작이면 primary, 판 머리의 딸린 동작이면 ghost */
   kind?: 'primary' | 'ghost';
   wide?: true | 'xl';
+  /** 다른 화면에서 «이걸 등록하러» 넘어왔으면 열린 채로 시작한다 */
+  start?: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(start);
   const [last, setLast] = useState<FormState | undefined>(undefined);
   const [done] = useState(() => (s: FormState) => { setOpen(false); setLast(s); });
   return (
@@ -42,7 +51,7 @@ export function FormWindow({ label, title, note, kind = 'primary', wide = true, 
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
               className={kind === 'primary' ? 'btn-primary' : 'btn-ghost'}>{label}</button>
       <Dialog open={open} onClose={() => setOpen(false)} wide={wide} title={title ?? label} note={note}>
-        <Done.Provider value={done}>{children}</Done.Provider>
+        <Close.Provider value={() => setOpen(false)}><Done.Provider value={done}>{children}</Done.Provider></Close.Provider>
       </Dialog>
       <Toasts states={[last]} />
     </>

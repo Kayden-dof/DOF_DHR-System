@@ -81,13 +81,10 @@ export default async function NumberingPage() {
       section="설정"
       title="채번 규칙"
       sub={<b className="text-ink">등록한 규칙은 수정할 수 없고, 번호는 재사용하지 않습니다.</b>}
-      lede="번호 형식은 코드에 박지 않고 여기서 정의합니다. 지시서를 취소해도 그 번호는 소멸합니다."
-      nav={<SubNav items={settingsNav(user.seat, user.screens)} />}
-    >
-
-      <div className="card py-4">
-        <h2 className="text-xs font-semibold text-ink">알아둘 것</h2>
-        <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
+      lede={<>
+          번호 형식은 코드에 박지 않고 여기서 정의합니다. 지시서를 취소해도 그 번호는 소멸합니다.
+          <b className="mt-3 block text-ink">알아둘 것</b>
+          <ul className="mt-1 space-y-1.5 text-muted">
           <li>
             · 규칙을 교체하면 <b className="text-ink">순번은 이어집니다.</b> 같은 대상·주기의
             기존 최대값에서 승계합니다.
@@ -106,7 +103,9 @@ export default async function NumberingPage() {
             제조번호 · 배치번호 · 작업 지시서 번호에 걸 수 있습니다.
           </li>
         </ul>
-      </div>
+        </>}
+      nav={<SubNav items={settingsNav(user.seat, user.screens)} />}
+    >
 
       <div className="space-y-4">
         {NUMBERING_TARGETS.map((t) => (

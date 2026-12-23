@@ -79,7 +79,7 @@ export function PageShell({
             * 때는 제목 오른쪽에 붙는다.
             */}
           {action && (
-            <div className="qd-page-head-actions has-[form]:block has-[form]:w-full">
+            <div className="qd-page-head-actions has-[form.card]:block has-[form.card]:w-full">
               {action}
             </div>
           )}

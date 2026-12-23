@@ -143,7 +143,7 @@ export default async function DocsCheckPage({ searchParams }: { searchParams: Se
   return (
     <PageShell
       section="설정"
-      title="작업표준서 · 제조기록서 대조"
+      title="문서 대조"
       lede="서면 작업표준서와 제조기록서를 항목마다 맞대어 본 결과입니다. 어긋난 줄은 빨간색으로 찍고, 그 자리에서 개정을 제안할 수 있습니다."
       action={d.product ? (
         <>

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { requireUser, canWrite, blocksScreen, hasRole } from '@/lib/session';
 import Denied from '@/components/denied';
 import { withActor } from '@/lib/db';
+import { FormWindow } from '@/components/form-window';
 import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { settingsNav } from '../../sections';
@@ -72,7 +73,7 @@ export default async function SuppliersPage({ searchParams }: {
   return (
     <PageShell
       section="설정"
-      title="공급자 · 단가"
+      title="공급자"
       lede="승인 상태는 경고 표시에만 쓰입니다. 미승인 공급자의 자재도 등록과 사용을 막지 않습니다."
       action={writable ? <NewSupplierForm /> : null}
       nav={<SubNav items={settingsNav(user.seat, user.screens)} />}
@@ -109,10 +110,16 @@ export default async function SuppliersPage({ searchParams }: {
       </Panel>
 
       <Truncated shown={d.prices.length} cap={20} hint="" />
-      <Panel title="단가 등록" note="사용 단위 기준 공급가액">
-        {writable && <PriceForm items={d.items} suppliers={d.suppliers} today={d.today ?? ''} />}
-        {d.prices.length > 0 && (
-          <div className="overflow-x-auto border-t border-line">
+      <Panel title="공급자 단가" note="사용 단위 기준 공급가액"
+             action={writable && (
+               <FormWindow label="단가 등록" title="공급자 단가 등록" kind="ghost">
+                 <PriceForm items={d.items} suppliers={d.suppliers} today={d.today ?? ''} />
+               </FormWindow>
+             )}>
+        {d.prices.length === 0 ? (
+          <Empty hint="오른쪽 단가 등록에서 품목 · 공급자 · 단가를 넣습니다">등록된 단가가 없습니다</Empty>
+        ) : (
+          <div className="qd-table-scroll">
             <table className="qd-table qd-table--hangul">
               <thead>
                 <tr>

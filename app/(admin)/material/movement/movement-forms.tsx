@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, useId } from 'react';
 import { useActionState } from '@/components/keep-form';
-import { useFormWindow } from '@/components/form-window';
+import { useFormWindow, WindowClose } from '@/components/form-window';
 import { MOVEMENT_TYPES, MOVEMENT_REASONS, type FormState } from '@/lib/forms';
 import { todayKST } from '@/lib/kst';
 import { Msg } from '@/components/ui';
@@ -161,7 +161,8 @@ export function MovementForm({ lots, orders, fix, lotless = [], receive }: {
       <div className="mt-3">
         <button type="submit" disabled={pending || lots.length === 0} className="btn-primary">
           기록
-        </button>
+        </button>{' '}
+        <WindowClose />
         {lots.length === 0 && (
           <Unblock fix={fix} align="start" className="mt-2"
                    why="기록할 자재 로트가 없습니다" todo="자재 입고 등록하기" />

@@ -177,14 +177,33 @@ export default async function CostPage() {
     <PageShell
       section="경영"
       title="원가"
-      lede={
-        <>
+      lede={<>
           <b className="text-ink">제품 원가</b>는 들어간 자재의 매입가에 공수와 설비
           감가상각을 더한 값입니다. 폐기분과 전기 · 멸균 위탁비는 아직 들어 있지
           않습니다. <b className="text-ink">자재 입고</b>는 기간에 발주로 사들인 금액이며
           어디에 쓰였는지와 무관합니다.
-        </>
-      }
+          <b className="mt-3 block text-ink">계산 방식</b>
+          <ul className="mt-1 space-y-1.5 text-muted">
+          <li>
+            · <b className="text-ink">원재료</b>는 로트 단가 x 장입 수량입니다.
+          </li>
+          <li>
+            · <b className="text-ink">배치 단위 공정 자재</b>는 원재료와 함께 배치 전체에 걸리므로
+            제품 로트에 <b className="text-ink">조각 면적(형명 넓이 x 생산 수량)</b>에 비례해 나눕니다.
+            경영 현황의 제품코드별 원가도 같은 몫입니다. 넓이를 모르는 형명이 섞인 배치는 생산 수량으로 나눕니다.
+          </li>
+          <li>
+            · 공정 자재는 <b className="text-ink">반납을 뺀 양</b>으로 셉니다. 제조기록서 결과 칸 · 편철 표지와 같은 양입니다.
+          </li>
+          <li>
+            · <b className="text-ink">제품 로트 단위 공정 자재</b>는 이미 로트별로 갈려 있어 그대로 붙습니다.
+          </li>
+          <li>
+            · <b className="text-ink">폐기분은 제품 원가에 넣지 않습니다.</b> 재고 증감으로 빠진
+            자재는 그 제품에 들어간 것이 아니기 때문입니다.
+          </li>
+        </ul>
+        </>}
       nav={<SubNav items={boardNav(true)} />}
     >
 
@@ -601,29 +620,6 @@ export default async function CostPage() {
       </Panel>
       </div>
 
-      <section className="card py-4">
-        <h3 className="text-xs font-semibold text-ink">계산 방식</h3>
-        <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
-          <li>
-            · <b className="text-ink">원재료</b>는 로트 단가 x 장입 수량입니다.
-          </li>
-          <li>
-            · <b className="text-ink">배치 단위 공정 자재</b>는 원재료와 함께 배치 전체에 걸리므로
-            제품 로트에 <b className="text-ink">조각 면적(형명 넓이 x 생산 수량)</b>에 비례해 나눕니다.
-            경영 현황의 제품코드별 원가도 같은 몫입니다. 넓이를 모르는 형명이 섞인 배치는 생산 수량으로 나눕니다.
-          </li>
-          <li>
-            · 공정 자재는 <b className="text-ink">반납을 뺀 양</b>으로 셉니다. 제조기록서 결과 칸 · 편철 표지와 같은 양입니다.
-          </li>
-          <li>
-            · <b className="text-ink">제품 로트 단위 공정 자재</b>는 이미 로트별로 갈려 있어 그대로 붙습니다.
-          </li>
-          <li>
-            · <b className="text-ink">폐기분은 제품 원가에 넣지 않습니다.</b> 재고 증감으로 빠진
-            자재는 그 제품에 들어간 것이 아니기 때문입니다.
-          </li>
-        </ul>
-      </section>
     </PageShell>
   );
 }

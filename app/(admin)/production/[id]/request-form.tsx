@@ -188,8 +188,8 @@ export function LinkRequestForm({ woId, options }: { woId: string; options: { id
           </div>
           <Msg state={state} />
           <div className="flex gap-2">
+            <button type="submit" disabled={pending} className="btn-primary">{pending ? '잇는 중' : '요청에 잇기'}</button>
             <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
-            <button type="submit" disabled={pending} className="btn-primary flex-1">{pending ? '잇는 중' : '요청에 잇는다'}</button>
           </div>
         </form>
       </Dialog>

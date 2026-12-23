@@ -85,8 +85,8 @@ export function RevisionButton({
 
           <Msg state={state} />
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-quiet">닫기</button>
             <button type="submit" disabled={pending} className="btn-primary">제안 적기</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-quiet">닫기</button>
           </div>
         </form>
       </Dialog>
@@ -119,8 +119,8 @@ export function StatusForm({ id, status }: { id: string; status: ReqStatus }) {
           </div>
           <Msg state={state} />
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-quiet">닫기</button>
             <button type="submit" disabled={pending} className="btn-primary">바꾸기</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-quiet">닫기</button>
           </div>
         </form>
       </Dialog>

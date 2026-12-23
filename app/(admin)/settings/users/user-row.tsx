@@ -65,9 +65,7 @@ export default function UserRowView(
         </td>
         <td className="td">
           <div className="flex flex-wrap gap-1">
-            <span className={`chip ${u.is_active ? 'bg-ok-bg text-ok' : 'bg-canvas text-faint'}`}>
-              {u.is_active ? '활성' : '비활성'}
-            </span>
+            <Tag tone={u.is_active ? 'ok' : 'faint'}>{u.is_active ? '활성' : '비활성'}</Tag>
             {!u.can_login && <Tag tone="quiet">로그인 불가</Tag>}
             {u.can_login && !u.has_pin && (
               <Tag tone="danger">비밀번호 없음</Tag>
@@ -79,7 +77,7 @@ export default function UserRowView(
         </td>
         {writable && (
           <td className="td text-right">
-            <button onClick={() => setOpen(true)} className="btn-ghost">
+            <button onClick={() => setOpen(true)} className="qd-text-action">
               관리
             </button>
           </td>

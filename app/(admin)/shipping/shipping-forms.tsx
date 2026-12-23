@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState, useId } from 'react';
+import { Fragment, useEffect, useState, useId } from 'react';
 import { useActionState } from '@/components/keep-form';
 import { fmtDate, num } from '@/lib/fmt';
 import { daysUntilKST } from '@/lib/kst';
@@ -76,8 +76,10 @@ export function SterilForm({ lots, today, boxQty, fix }: {
   const uid = useId();
 
   const [state, action, pending] = useActionState<FormState, FormData>(createSterilBatch, {});
-  const [open, setOpen] = useState(false);
+  const { open, setOpen } = useDialog(state);
   const [picked, setPicked] = useState<Record<string, number>>({});
+  /* 닫힌 창의 고른 로트가 다음에 열 때 셈에 남지 않게 */
+  useEffect(() => { if (!open) setPicked({}); }, [open]);
 
   const total = Object.values(picked).reduce((s, n) => s + n, 0);
   const boxes = boxQty && boxQty > 0 ? Math.ceil(total / boxQty) : null;
@@ -89,33 +91,25 @@ export function SterilForm({ lots, today, boxQty, fix }: {
       .filter((l) => (picked[l.id] ?? 0) > 0)
       .map((l) => ({ item_code: l.item_code, item_name: l.item_name, qty: picked[l.id] })));
 
-  if (!open) {
+  return (
     /*
      * 막힌 까닭은 단추 «왼쪽»에 둔다 (사용자 2026-11-10 «화면 위치 통일성»). 아래에 두면
      * 화면 머리가 아래 끝에 맞춰 서므로 이 화면만 단추가 제목 높이로 올라갔다.
      */
-    return (
-      <div className="flex flex-row-reverse flex-wrap items-end gap-x-4 gap-y-2">
-        <button onClick={() => setOpen(true)} className="btn-primary" disabled={lots.length === 0}>
-          멸균 배치 만들기
-        </button>
-        {lots.length === 0 && (
-          <Unblock fix={fix} why="포장을 마친 제품 로트가 없습니다. 포장까지 기록된 로트만 고를 수 있습니다."
-                   todo="작업 지시 보기" />
-        )}
-      {/*
-        * 결과는 화면 오른쪽 위에 띄운다. 여기 아래에 붙이면 뒤 내용이 밀린다
-        * (사용자 지시 2026-09-08).
-        */}
+    <div className="flex flex-row-reverse flex-wrap items-end gap-x-4 gap-y-2">
+      <button type="button" onClick={() => setOpen(true)} className="btn-primary" disabled={lots.length === 0}>
+        멸균 배치 만들기
+      </button>
+      {lots.length === 0 && (
+        <Unblock fix={fix} why="포장을 마친 제품 로트가 없습니다. 포장까지 기록된 로트만 고를 수 있습니다."
+                 todo="작업 지시 보기" />
+      )}
+      {/* 결과는 화면 오른쪽 위에 띄운다. 여기 아래에 붙이면 뒤 내용이 밀린다 (사용자 지시 2026-09-08) */}
       <Toasts states={[state]} />
-      </div>
-    );
-  }
-
-  return (
-    <form action={action} className="card w-full py-4">
-      <h3 className="text-sm font-semibold text-ink">멸균 위탁 발송</h3>
-      <InfoLine className="mt-1">
+      {/* 화면 머리에 펼쳐지던 양식을 다른 등록처럼 창으로 (디자인 감사 12 · 2026-12-23) */}
+      <Dialog open={open} onClose={() => setOpen(false)} wide="xl" title="멸균 배치 만들기" note="멸균 위탁 발송">
+    <form action={action}>
+      <InfoLine>
         한 박스에 여러 제품 로트가 들어갈 수 있습니다. 파괴검사용 2개를 박스에 동봉하는 것은
         제조번호를 붙일 때 시료 수량에 이미 반영되어 있습니다.
       </InfoLine>
@@ -208,6 +202,8 @@ export function SterilForm({ lots, today, boxQty, fix }: {
         <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
       </div>
     </form>
+      </Dialog>
+    </div>
   );
 }
 
@@ -467,7 +463,7 @@ export function SkipSterilReport({ id, lotNo }: { id: string; lotNo: string }) {
   const { open, setOpen } = useDialog(state);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="btn-ghost">생략</button>
+      <button type="button" onClick={() => setOpen(true)} className="qd-text-action">생략</button>
       <Dialog open={open} onClose={() => setOpen(false)} title={`${lotNo} 멸균 보고서 생략`}
               note="멸균 보고서 없이 내보내는 로트 (멸균 선량 시험용 샘플 등)">
         <form action={action}>

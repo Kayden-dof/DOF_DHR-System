@@ -11,6 +11,7 @@ import { SHIPPING_NAV } from '../../sections';
 import { fmtDate, num } from '@/lib/fmt';
 import { PL_STATUS_LABEL } from '@/lib/forms';
 import { Panel, Empty, Tag, ListSearch, Truncated } from '@/components/ui';
+import { RowMenu } from '@/components/row-menu';
 import { shipReview } from '@/lib/ship-review';
 import { specMessage, type CutRowCell } from '@/lib/ship-check';
 import {
@@ -297,7 +298,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
                         <td className="td text-right">
                           {on
                             ? <Tag tone="info">보는 중</Tag>
-                            : <Link href={href} className="btn-ghost">고르기</Link>}
+                            : <Link href={href} className="qd-text-action">고르기</Link>}
                         </td>
                       </tr>
                     );
@@ -452,8 +453,9 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
                     <td className="td text-sm">{s.customer_name}</td>
                     <td className="td font-mono text-sm">{s.po ?? <span className="text-faint">-</span>}</td>
                     <td className="td font-mono font-semibold">{s.lot_no}</td>
-                    <td className="td text-sm">{s.item_name}</td>
-                    <td className="td font-mono text-muted">{s.batch_no}</td>
+                    {/* 형명 이름은 세 줄로 꺾였다 - 코드를 앞에, 이름은 마우스를 올리면 (디자인 감사 4) */}
+                    <td className="td whitespace-nowrap font-mono text-sm" title={s.item_name}>{s.item_code}</td>
+                    <td className="td whitespace-nowrap font-mono text-muted">{s.batch_no}</td>
                     <td className="td font-mono ">
                       {s.report ?? (s.skip
                         ? <span title={s.skip}><Tag tone="warn">생략</Tag></span>
@@ -463,10 +465,10 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
                     <td className="td text-muted">{s.shipped_by_name}</td>
                     <td className="td text-right">
                       {!viewer && (
-                        <span className="inline-flex items-center gap-3">
+                        <RowMenu label="관리">
                           {s.line_id && <RelinkShipment id={s.id} current={s.po ?? '-'} options={relinkFor(s)} />}
                           <DeleteShipment id={s.id} lotNo={s.lot_no} qty={s.qty} />
-                        </span>
+                        </RowMenu>
                       )}
                     </td>
                   </tr>
@@ -509,7 +511,7 @@ export default async function ShipPage({ searchParams }: { searchParams: Search 
                     </td>
                     <td className="td text-sm">{h.request_dept ? `${h.request_dept} · ` : ''}{h.receiver}</td>
                     <td className="td font-mono font-semibold">{h.lot_no}</td>
-                    <td className="td text-sm">{h.item_name}{h.size_note ? ` · ${h.size_note}` : ''}</td>
+                    <td className="td font-mono text-sm" title={h.item_name}>{h.item_code}{h.size_note ? ` · ${h.size_note}` : ''}</td>
                     <td className="td font-mono text-muted">{h.batch_no}</td>
                     <td className="td tnum text-right font-semibold">{num(h.qty)}</td>
                     <td className="td text-muted">{h.by_name ?? ''}</td>

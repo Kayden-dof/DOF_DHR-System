@@ -9,7 +9,7 @@ import { settingsNav } from '../../sections';
 import NewUserForm from './new-user-form';
 import UserRowView, { type UserRow } from './user-row';
 import { LabourRates, type RateRow } from './labour-rate';
-import { InfoLine } from '@/components/info-tip';
+import { Panel } from '@/components/ui';
 import { todayKST } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
@@ -134,7 +134,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Search
   return (
     <PageShell
       section="설정"
-      title="사용자 · 역할"
+      title="사용자"
       lede="계정은 삭제하지 않고 비활성화합니다. 역할 부여와 회수는 모두 감사추적에 남습니다."
       action={writable ? <NewUserForm sysAdmin={hasRole(me, 'SYS_ADMIN')} /> : null}
       nav={<SubNav items={settingsNav(me.seat, me.screens)} />}
@@ -158,7 +158,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Search
         }
       />
 
-      <div className="card overflow-hidden">
+      <Panel>
         <div className="qd-table-scroll">
           <table className="qd-table qd-table--hangul" data-grow="2">
             <thead>
@@ -192,13 +192,15 @@ export default async function UsersPage({ searchParams }: { searchParams: Search
             </tbody>
           </table>
         </div>
-      </div>
+      </Panel>
 
       {showRates && <LabourRates rows={d.rates} today={d.rateToday ?? ''} writable={writable} />}
 
-      <section className="card py-4">
-        <h2 className="text-xs font-semibold text-ink">역할</h2>
-        <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-2">
+      <Panel title="역할" info={<>
+        개발 계정에는 품질책임자 역할을 부여할 수 없습니다. 반대로 품질책임자 역할을 가진
+        계정을 개발 계정으로 돌리는 것도 막혀 있습니다 - 둘 다 DB 계층에서 거부됩니다.
+      </>}>
+        <dl className="grid pt-3 gap-x-6 gap-y-1.5 text-xs sm:grid-cols-2">
           {ROLE_ORDER.map((r) => (
             <div key={r} className="flex gap-2">
               <dt className="w-24 shrink-0 font-semibold text-ink">{ROLE_LABEL[r]}</dt>
@@ -206,11 +208,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Search
             </div>
           ))}
         </dl>
-        <InfoLine className="mt-3">
-          개발 계정에는 품질책임자 역할을 부여할 수 없습니다. 반대로 품질책임자 역할을 가진
-          계정을 개발 계정으로 돌리는 것도 막혀 있습니다 - 둘 다 DB 계층에서 거부됩니다.
-        </InfoLine>
-      </section>
+      </Panel>
     </PageShell>
   );
 }

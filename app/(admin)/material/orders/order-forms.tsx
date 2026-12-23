@@ -119,7 +119,6 @@ export function NewOrder({ items, suppliers, today, presetItem, presetQty, label
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} wide title="발주 등록">
         <form action={action}>
-      <h3 className="mb-3 text-sm font-semibold text-ink">새 발주</h3>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="has-tip">
           <label className="label" htmlFor={`${uid}-po_no`}>발주번호</label>
@@ -383,51 +382,49 @@ export function EditOrder({ o }: { o: OrderRow }) {
 const num6 = (n: number) => n.toLocaleString('ko-KR', { maximumFractionDigits: 6 });
 
 export function CancelOrder({ id, poNo }: { id: string; poNo: string }) {
+  const uid = useId();
   const [state, action, pending] = useActionState<FormState, FormData>(cancelOrder, {});
-  const [ask, setAsk] = useState(false);
+  const { open, setOpen } = useDialog(state);
 
-  if (state.ok) return <span className="text-xs text-ok">취소됨</span>;
-  if (!ask) {
-    return (
-      <button onClick={() => setAsk(true)} className="qd-text-action">취소</button>
-    );
-  }
   return (
-    <form action={action} className="inline-flex flex-wrap items-center gap-1.5">
-      <input type="hidden" name="id" value={id} />
-      <span className="text-xs text-muted">{poNo} 취소?</span>
-      <input name="reason" required aria-label={`${poNo} 취소 사유`} placeholder="사유"
-             className="input w-40" />
-      <button type="submit" disabled={pending} className="qd-text-action qd-text-action--danger">예</button>
-      <button type="button" onClick={() => setAsk(false)} className="qd-text-action">
-        아니오
-      </button>
-      <Msg state={state} />
-    </form>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="qd-text-action">취소</button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="발주 취소" note={<span className="font-mono">{poNo}</span>}>
+        <form action={action}>
+          <input type="hidden" name="id" value={id} />
+          <label className="label" htmlFor={`${uid}-r`}>취소 사유</label>
+          <input id={`${uid}-r`} name="reason" required autoComplete="off" className="input" />
+          <Msg state={state} />
+          <div className="mt-4 flex gap-2">
+            <button type="submit" disabled={pending} className="btn-danger">발주 취소</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
+          </div>
+        </form>
+      </Dialog>
+    </>
   );
 }
 
 /* 취소한 발주 되돌리기 (0189). 되돌린 뒤에도 다시 취소할 수 있어 확인은 한 번만 묻는다 */
 export function RestoreOrder({ id, poNo }: { id: string; poNo: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(restoreOrder, {});
-  const [ask, setAsk] = useState(false);
+  const { open, setOpen } = useDialog(state);
 
-  if (state.ok) return <span className="text-xs text-ok">되돌림</span>;
-  if (!ask) {
-    return (
-      <button onClick={() => setAsk(true)} className="qd-text-action">취소 되돌리기</button>
-    );
-  }
   return (
-    <form action={action} className="inline-flex items-center gap-1.5">
-      <input type="hidden" name="id" value={id} />
-      <span className="text-xs text-muted">{poNo} 다시 발주중으로?</span>
-      <button type="submit" disabled={pending} className="qd-text-action">예</button>
-      <button type="button" onClick={() => setAsk(false)} className="qd-text-action">
-        아니오
-      </button>
-      <Msg state={state} />
-    </form>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="qd-text-action">되돌리기</button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="취소 되돌리기" note={<span className="font-mono">{poNo}</span>}>
+        <form action={action}>
+          <input type="hidden" name="id" value={id} />
+          <p className="text-sm text-body">이 발주를 다시 «발주중» 으로 돌립니다.</p>
+          <Msg state={state} />
+          <div className="mt-4 flex gap-2">
+            <button type="submit" disabled={pending} className="btn-primary">되돌리기</button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost">닫기</button>
+          </div>
+        </form>
+      </Dialog>
+    </>
   );
 }
 

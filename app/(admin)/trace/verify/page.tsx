@@ -99,7 +99,25 @@ export default async function VerifyPage({
     <PageShell
       section="조회"
       title="인쇄물 조회"
-      lede="종이 아래쪽에 찍힌 자료 식별자 12자리를 입력하십시오. 바코드를 읽어도 같은 값이 들어갑니다."
+      lede={<>
+          종이 아래쪽에 찍힌 자료 식별자 12자리를 입력하십시오. 바코드를 읽어도 같은 값이 들어갑니다.
+          <b className="mt-3 block text-ink">자료 식별자가 말해 주는 것과 아닌 것</b>
+          <ul className="mt-1 space-y-1.5 text-muted">
+          <li>
+            · <b className="text-ink">말해 주는 것.</b> 이 종이가 언제, 누가, 어떤 자료로
+            뽑았는지. 그리고 그 뒤에 같은 묶음을 재출력한 회차가 있는지.
+          </li>
+          <li>
+            · <b className="text-ink">말해 주지 않는 것.</b> 종이 자체의 진위. 식별자는
+            그 시점 자료의 해시일 뿐이라 종이를 베끼거나 고친 것은 잡지 못합니다.
+            그건 종이와 서명의 몫입니다.
+          </li>
+          <li>
+            · 시스템은 어느 종이가 유효한지 판정하지 않습니다. 사실만 보여 주고
+            판단은 보는 사람이 합니다.
+          </li>
+        </ul>
+        </>}
       nav={<SubNav items={TRACE_NAV} />}
     >
       <form className="card flex gap-2 py-3">
@@ -263,24 +281,6 @@ export default async function VerifyPage({
         </Panel>
       )}
 
-      <section className="card py-4">
-        <h3 className="text-xs font-semibold text-ink">자료 식별자가 말해 주는 것과 아닌 것</h3>
-        <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
-          <li>
-            · <b className="text-ink">말해 주는 것.</b> 이 종이가 언제, 누가, 어떤 자료로
-            뽑았는지. 그리고 그 뒤에 같은 묶음을 재출력한 회차가 있는지.
-          </li>
-          <li>
-            · <b className="text-ink">말해 주지 않는 것.</b> 종이 자체의 진위. 식별자는
-            그 시점 자료의 해시일 뿐이라 종이를 베끼거나 고친 것은 잡지 못합니다.
-            그건 종이와 서명의 몫입니다.
-          </li>
-          <li>
-            · 시스템은 어느 종이가 유효한지 판정하지 않습니다. 사실만 보여 주고
-            판단은 보는 사람이 합니다.
-          </li>
-        </ul>
-      </section>
     </PageShell>
   );
 }

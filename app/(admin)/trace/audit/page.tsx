@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { requireUser, hasRole, blocksScreen } from '@/lib/session';
 import { withUser } from '@/lib/db';
 import Denied from '@/components/denied';
-import { PageShell } from '@/components/shell';
+import { PageShell, FilterBar } from '@/components/shell';
+import { Panel } from '@/components/ui';
 import { SubNav } from '../../nav';
 import { TRACE_NAV } from '../../sections';
 import { tableLabel } from '@/lib/forms';
@@ -180,13 +181,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
           같은 무게라 눈이 걸릴 데가 없었다. 표는 고르는 것이지 훑는 것이 아니므로
           목록에서 고르게 한다. 자바스크립트 없이 폼 제출로 넘긴다.
 
-          작업과 수행자는 서넛뿐이라 조각 그대로 둔다. 지금 무엇으로 걸러 보고
-          있는지가 한눈에 보이는 편이 낫다.
+          작업은 다른 목록과 같은 밑줄 탭이다 (디자인 감사 10 · 2026-12-23). 수행자는 사람이 늘수록
+          길어지므로 표처럼 목록에서 고른다.
       --------------------------------------------------------------------- */}
       <div className="card flex flex-wrap items-center gap-2 py-3">
         <form className="flex flex-wrap items-center gap-2">
           {action && <input type="hidden" name="action" value={action} />}
-          {actor && <input type="hidden" name="actor" value={actor} />}
           <label htmlFor="tbl" className="text-xs font-semibold tracking-wide text-muted">
             표
           </label>
@@ -201,6 +201,15 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
               </option>
             ))}
           </select>
+          {data.actors.length > 0 && (
+            <>
+              <label htmlFor="actor" className="ml-2 text-xs font-semibold tracking-wide text-muted">수행자</label>
+              <select id="actor" name="actor" defaultValue={actor ?? ''} className="input w-36">
+                <option value="">전체</option>
+                {data.actors.map((a) => <option key={a.id} value={a.id}>{a.full_name}</option>)}
+              </select>
+            </>
+          )}
           <label htmlFor="from" className="ml-2 text-xs font-semibold tracking-wide text-muted">기간</label>
           <input id="from" type="date" name="from" defaultValue={from ?? ''} aria-label="기간 시작" className="input tnum w-40" />
           <span aria-hidden className="text-faint">~</span>
@@ -213,33 +222,18 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
             <Link href="/trace/audit" className="qd-text-action">모두 풀기</Link>
           )}
         </form>
-        <span className="h-0 w-full" />
-        <Filters
-          label="작업"
-          current={action}
-          all="전체"
-          base={(v) => qs({ action: v, page: 1 })}
-          options={ACTIONS.map((a) => ({ code: a.code, label: a.label }))}
-        />
-        {data.actors.length > 0 && (
-          <>
-            <span className="h-5 w-px bg-line" />
-            <Filters
-              label="수행자"
-              current={actor}
-              all="전체"
-              base={(v) => qs({ actor: v, page: 1 })}
-              options={data.actors.map((a) => ({ code: a.id, label: a.full_name }))}
-            />
-          </>
-        )}
-        <span className="ml-auto text-xs tnum text-muted">
-          {total}건 · {page}/{pages} 쪽
-        </span>
       </div>
 
+      <FilterBar
+        items={[
+          { href: qs({ action: undefined, page: 1 }), label: '전체', on: !action },
+          ...ACTIONS.map((a) => ({ href: qs({ action: a.code, page: 1 }), label: a.label, on: action === a.code })),
+        ]}
+        extra={<span className="pb-2 text-xs tnum text-muted">{total}건 · {page}/{pages} 쪽</span>}
+      />
+
       {/* 목록 --------------------------------------------------------------- */}
-      <div className="card overflow-hidden">
+      <Panel>
         {data.entries.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-faint">
             해당하는 기록이 없습니다.
@@ -251,7 +245,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
         ) : (
           <AuditTable entries={entries} />
         )}
-      </div>
+      </Panel>
 
       {pages > 1 && (
         <div className="flex items-center justify-center gap-2">
@@ -277,44 +271,5 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
                      ? { at: purge.backupAt, daysAgo: purge.backupDays ?? 0 } : null} />
       )}
     </PageShell>
-  );
-}
-
-function Filters({
-  label, current, all, options, base,
-}: {
-  label: string;
-  current: string | null;
-  all: string;
-  options: { code: string; label: string }[];
-  base: (v: string | undefined) => string;
-}) {
-  return (
-    // 표 이름이 20종 넘는다. 한 줄에 밀어 넣으면 오른쪽이 잘려 안 보이는 거르개가
-    // 생긴다. 줄바꿈해서 전부 보이게 둔다.
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="w-10 shrink-0 text-xs font-semibold tracking-wide text-muted">
-        {label}
-      </span>
-      <Link
-        href={base(undefined)}
-        className={`chip ${!current
-          ? 'bg-brand text-on-accent'
-          : 'bg-surface-sub text-muted ring-1 ring-line hover:text-ink'}`}
-      >
-        {all}
-      </Link>
-      {options.map((o) => (
-        <Link
-          key={o.code}
-          href={base(o.code)}
-          className={`chip ${current === o.code
-            ? 'bg-brand text-on-accent'
-            : 'bg-surface-sub text-muted ring-1 ring-line hover:text-ink'}`}
-        >
-          {o.label}
-        </Link>
-      ))}
-    </div>
   );
 }

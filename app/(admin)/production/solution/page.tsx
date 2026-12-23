@@ -65,7 +65,7 @@ export default async function SolutionPage() {
   return (
     <PageShell
       section="생산"
-      title="원액 제조"
+      title="원액"
       lede="원료 로트를 차감해 원액 로트를 세우고, 그 로트의 제조기록서를 한 번 적습니다. 만든 원액 로트는 자재 로트 · 재고에 그대로 보입니다."
       nav={<SubNav items={PRODUCTION_NAV} />}
     >

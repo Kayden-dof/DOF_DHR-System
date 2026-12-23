@@ -104,10 +104,25 @@ export default async function SterilPage({ searchParams }: { searchParams: Promi
        *
        * 50은 DX2401 의 값이지 프로그램의 성질이 아니다.
        */
-      lede={(d.boxQtys.length === 1
+      lede={<>
+          {(d.boxQtys.length === 1
               ? `${num(d.boxQtys[0].qty)}개 박스 단위로 발송합니다. `
               : '박스 단위로 발송합니다. ')
             + '한 박스에 여러 제품 로트가 들어갈 수 있습니다.'}
+          <b className="mt-3 block text-ink">이 화면이 하는 일과 하지 않는 일</b>
+          <ul className="mt-1 space-y-1.5 text-muted">
+          <li>· 배치가 끝나면 포장 완료된 제품 로트를 멸균 위탁으로 보냅니다.</li>
+          <li>· 발송하면 제품 로트가 멸균 중으로, 회수하면 멸균 회수로 넘어갑니다.</li>
+          <li>
+            · <b className="text-ink">회수일과 멸균 보고서 번호를 모두 적어야 출고할 수 있습니다.</b>
+            {' '}적합 여부는 서면 멸균 보고서로 판정하며, 시스템은 그 번호를 붙들어 두는 역할만 합니다.
+          </li>
+          <li>
+            · 파괴검사용 2개는 제조번호를 붙일 때 시료 수량에 이미 반영되어 있어 출하 가능 수량에서
+            빠져 있습니다. 회수되어도 복귀하지 않습니다.
+          </li>
+        </ul>
+        </>}
       action={<SterilForm lots={d.lots} today={d.today ?? ''}
                           boxQty={d.boxQtys.length === 1 ? Number(d.boxQtys[0].qty) : null}
                           fix={fixAt(user, '/production')} />}
@@ -151,21 +166,6 @@ export default async function SterilPage({ searchParams }: { searchParams: Promi
         )}
       </Panel>
 
-      <section className="card py-4">
-        <h3 className="text-xs font-semibold text-ink">이 화면이 하는 일과 하지 않는 일</h3>
-        <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
-          <li>· 배치가 끝나면 포장 완료된 제품 로트를 멸균 위탁으로 보냅니다.</li>
-          <li>· 발송하면 제품 로트가 멸균 중으로, 회수하면 멸균 회수로 넘어갑니다.</li>
-          <li>
-            · <b className="text-ink">회수일과 멸균 보고서 번호를 모두 적어야 출고할 수 있습니다.</b>
-            {' '}적합 여부는 서면 멸균 보고서로 판정하며, 시스템은 그 번호를 붙들어 두는 역할만 합니다.
-          </li>
-          <li>
-            · 파괴검사용 2개는 제조번호를 붙일 때 시료 수량에 이미 반영되어 있어 출하 가능 수량에서
-            빠져 있습니다. 회수되어도 복귀하지 않습니다.
-          </li>
-        </ul>
-      </section>
     </PageShell>
   );
 }

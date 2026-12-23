@@ -95,7 +95,7 @@ export default [
       '원액 제조 폼 · 원액 로트 목록 · 기록서 링크');
     const mv = src('app/(admin)/material/movement/page.tsx');
     t.ok(!mv.includes('SolutionLotForm') && !mv.includes('solution_br_entry') && mv.includes('<MovementForm'), '증감 화면에는 반납 · 폐기 · 조정만');
-    t.ok(mv.includes('title="재고 증감"'), '증감 화면 제목');
+    t.ok(mv.includes('title="증감"'), '증감 화면 제목');
     t.ok(has('app/(admin)/production/solution/[id]/page.tsx') && src('app/(admin)/production/solution/[id]/page.tsx').includes("blocksScreen(user, '/production/solution')"),
       '원액 로트 기록서는 생산 주소 · 원액 화면과 같은 문');
     t.ok(src('app/(admin)/material/solution/[id]/page.tsx').includes('redirect(`/production/solution/${encodeURIComponent(id)}`)'), '옛 기록서 주소는 넘김');

@@ -10,6 +10,7 @@ import { InfoTip, InfoLine } from '@/components/info-tip';
 import { Unblock } from '@/components/unblock';
 import type { Fix } from '@/lib/unblock';
 import { Dialog, useDialog } from '@/components/dialog';
+import { useFormWindow, WindowClose } from '@/components/form-window';
 import { saveSupplier, savePrice, saveShelfLife, approveSupplier } from './actions';
 
 export interface SupplierRow {
@@ -111,7 +112,6 @@ export function NewSupplierForm() {
       <button onClick={() => setOpen(true)} className="btn-primary">공급자 등록</button>
       <Dialog open={open} onClose={() => setOpen(false)} wide title="공급자 등록">
         <form action={action}>
-      <h3 className="mb-3 text-sm font-semibold text-ink">새 공급자</h3>
       <Fields />
       <InfoLine className="mt-3">
         미승인 공급자의 자재도 등록과 사용을 막지 않습니다. 작업 지시 발행 화면에서
@@ -178,14 +178,14 @@ export function SupplierRowView({ s, writable = true, canApprove = false }: {
             <span className="inline-flex items-center gap-3">
               {canApprove && s.status !== 'APPROVED' && <ApproveButton id={s.id} />}
               <button onClick={() => setOpen(true)} className="qd-text-action">
-                수정
+                고치기
               </button>
             </span>
           </td>
         )}
       </tr>
       <Dialog open={open} onClose={() => setOpen(false)} wide
-              title="공급자 수정"
+              title="공급자 고치기"
               note={<><span className="font-mono">{s.code}</span> · {s.name}</>}>
         <form action={action}>
           <input type="hidden" name="id" value={s.id} />
@@ -211,20 +211,21 @@ export function PriceForm({ items, suppliers, today }: {
   const uid = useId();
 
   const [state, action, pending] = useActionState<FormState, FormData>(savePrice, {});
+  useFormWindow(state);
   /*
    * 품목 · 공급자에 빈 선택지를 둔다 (UI/UX 검수 2026-11-11 «공급자 select 빈 선택지
    * 없음»). 전에는 첫 품목과 첫 공급자가 조용히 골라져, 단가만 적고 누르면 엉뚱한 짝에
    * 단가가 붙었다. 단가는 이력으로 남아 지워지지 않는다.
    */
   return (
-    <form action={action} className="p-4">
+    <form action={action}>
       {/*
         * 단가 · 적용일을 한 칸 안의 작은 격자로 묶어 두었더니, 나란히 선 두 판 안에서 그
         * 칸이 140px 로 줄어 적용일이 «2026» 까지만 보였다 (사용자 2026-11-25). 네 칸을 같은
         * 격자의 칸으로 두고 줄 바꿈은 입력칸 격자 규칙에 맡긴다.
         */}
-      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-5">
-        <div className="lg:col-span-2">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="sm:col-span-2">
           <label className="label" htmlFor={`${uid}-item_id`}>품목</label>
           <select id={`${uid}-item_id`} name="item_id" required defaultValue="" className="input">
             <option value="">선택하십시오</option>
@@ -253,8 +254,9 @@ export function PriceForm({ items, suppliers, today }: {
         사용 단위 기준 공급가액입니다. 이전 단가는 이력으로 남고 지워지지 않습니다.
       </p>
       <Msg state={state} />
-      <div className="mt-3">
+      <div className="mt-4 flex gap-2">
         <button type="submit" disabled={pending} className="btn-primary">단가 등록</button>
+        <WindowClose />
       </div>
     </form>
   );
@@ -264,18 +266,19 @@ export function ShelfLifeForm({ items, today, fix, pick }: {
   items: ItemOption[]; today: string;
   /** 완제품 형명이 없을 때 만들러 가는 자리 (lib/unblock.ts) */
   fix?: Fix;
-  /** 미리 고를 형명. 품목 수정 창의 «사용기간 이력으로 바꾸기» 가 실어 보낸다 (?shelf=) */
+  /** 미리 고를 형명. 품목 고치기 창의 «사용기간 이력으로 바꾸기» 가 실어 보낸다 (?shelf=) */
   pick?: string;
 }) {
   /* 라벨과 입력을 잇는다 (4차 감사 G2). 같은 부품이 여러 번 그려져도 겹치지 않는다 */
   const uid = useId();
 
   const [state, action, pending] = useActionState<FormState, FormData>(saveShelfLife, {});
+  useFormWindow(state);
   const fin = items.filter((i) => i.type === 'FIN');
   return (
-    <form action={action} className="p-4">
-      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-5">
-        <div className="lg:col-span-2">
+    <form action={action}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="sm:col-span-2">
           <label className="label" htmlFor={`${uid}-item_id`}>완제품 형명</label>
           {/*
             * 빈 선택지 (UI/UX 검수 2026-11-11). 첫 형명이 조용히 골라지면 보고서 번호와
@@ -322,10 +325,11 @@ export function ShelfLifeForm({ items, today, fix, pick }: {
         <b> 이후에 제조번호가 붙는 로트부터 </b>적용됩니다.
       </p>
       <Msg state={state} />
-      <div className="mt-3">
+      <div className="mt-4 flex gap-2">
         <button type="submit" disabled={pending || fin.length === 0} className="btn-primary">
           사용기간 등록
         </button>
+        <WindowClose />
       </div>
       {fin.length === 0 && (
         <Unblock fix={fix} align="start" className="mt-2"

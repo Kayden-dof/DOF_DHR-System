@@ -1,9 +1,8 @@
-const STYLE: Record<string, string> = {
-  INSERT: 'bg-ok-bg text-ok',
-  UPDATE: 'bg-warn-bg text-warn',
-  DELETE: 'bg-danger-bg text-danger',
-  LOCK:   'bg-danger-bg text-danger',
-  UNLOCK: 'bg-ok-bg text-ok',
+import { Tag } from './ui';
+
+/* 상태표는 화면마다 같은 꼬리표(Tag)로 낸다 (디자인 감사 13 · 2026-12-23). 전에는 여기만 속을 채운 조각이었다 */
+const TONE: Record<string, string> = {
+  INSERT: 'ok', UPDATE: 'warn', DELETE: 'danger', LOCK: 'danger', UNLOCK: 'ok',
 };
 
 const LABEL: Record<string, string> = {
@@ -15,9 +14,5 @@ const LABEL: Record<string, string> = {
 };
 
 export default function ActionChip({ action }: { action: string }) {
-  return (
-    <span className={`chip ${STYLE[action] ?? 'bg-canvas text-muted'}`}>
-      {LABEL[action] ?? action}
-    </span>
-  );
+  return <Tag tone={TONE[action] ?? 'quiet'}>{LABEL[action] ?? action}</Tag>;
 }

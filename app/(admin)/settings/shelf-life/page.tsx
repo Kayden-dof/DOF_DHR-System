@@ -2,6 +2,7 @@ import { requireUser, canWrite, blocksScreen } from '@/lib/session';
 import { fixAt } from '@/lib/unblock';
 import Denied from '@/components/denied';
 import { withActor } from '@/lib/db';
+import { FormWindow } from '@/components/form-window';
 import { PageShell } from '@/components/shell';
 import { SubNav } from '../../nav';
 import { settingsNav } from '../../sections';
@@ -61,15 +62,16 @@ export default async function ShelfLifePage({ searchParams }: {
       section="설정"
       title="사용기간"
       lede="완제품 형명별 사용기간입니다. 제품 로트의 유효기한이 이 값으로 정해지며, 근거인 안정성 시험 보고서 번호가 필요합니다."
+      action={writable && (
+        /* 품목 고치기에서 형명을 싣고 넘어왔으면 창을 연 채로 시작한다 */
+        <FormWindow label="사용기간 등록" start={!!pick}>
+          <ShelfLifeForm items={d.items} today={d.today ?? ''} pick={pick}
+                         fix={fixAt(user, '/settings/items', '?type=FIN')} />
+        </FormWindow>
+      )}
       nav={<SubNav items={settingsNav(user.seat, user.screens)} />}
     >
-      <div id="shelf-life" className="grid gap-5 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-        {writable && (
-          <Panel title="사용기간 등록">
-            <ShelfLifeForm items={d.items} today={d.today ?? ''} pick={pick}
-                           fix={fixAt(user, '/settings/items', '?type=FIN')} />
-          </Panel>
-        )}
+      <div id="shelf-life">
         <Panel title="등록 이력" note={`최근 ${d.shelf.length}건`}>
           {d.shelf.length === 0 ? (
             <Empty hint="형명마다 사용기간을 등록해야 제품 로트에 유효기한이 붙습니다.">

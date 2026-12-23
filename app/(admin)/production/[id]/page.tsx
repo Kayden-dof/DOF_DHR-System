@@ -408,7 +408,8 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
         <div className="min-w-0">
           <Link href="/production"
-                className="inline-flex h-8 items-center gap-1 text-sm font-semibold text-muted hover:text-ink">
+                className="inline-flex h-8 items-center gap-1 text-sm font-semibold text-muted hover:text-ink lg:hidden">
+            {/* 넓은 화면은 머리 띠의 «뒤로» · 경로가 대신한다 (디자인 감사 21) */}
             <span aria-hidden>‹</span> 생산으로
           </Link>
           <h1 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-semibold leading-[1.2] tracking-[-0.02em] text-ink">

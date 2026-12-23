@@ -233,8 +233,8 @@ export default async function MaterialOverview() {
                           <td className="td">
                             {n.solution ? <Tag tone="warn">자체 제조</Tag> : (
                               <span className={`tnum ${tone}`}>
-                                {n.orderBy ? `${md(n.orderBy)} · ${dLeft(left, '')}` : '-'}
-                                {n.leadDays == null && <span className="ml-1 text-xs text-muted">리드타임 미설정</span>}
+                                {n.orderBy ? <>{md(n.orderBy)}<span className="block text-xs">{dLeft(left, '')}</span></> : '-'}
+                                {n.leadDays == null && <span className="block text-xs text-muted">리드타임 미설정</span>}
                               </span>
                             )}
                           </td>
@@ -301,7 +301,7 @@ export default async function MaterialOverview() {
                           ) : <>{qty(p.received)} / {qty(p.qty)} {p.usage_uom}</>}
                         </td>
                         <td className={`td tnum ${left != null && left < 0 ? 'text-warn' : ''}`}>
-                          {p.expected_at ? `${md(p.expected_at)} · ${dLeft(left, '')}` : <span className="text-faint">예정일 없음</span>}
+                          {p.expected_at ? <>{md(p.expected_at)}<span className="block text-xs">{dLeft(left, '')}</span></> : <span className="text-faint">예정일 없음</span>}
                         </td>
                         {/* 입고 · 라벨 인쇄는 위아래로 - 좁은 끝 열 밖으로 밀려 표가 옆으로 굴러가지 않게 (사용자 2026-12-16) */}
                         <td className="td text-right">

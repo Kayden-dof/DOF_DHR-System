@@ -11,6 +11,7 @@ import { fmtDate, num } from '@/lib/fmt';
 import { Panel, Empty, Tag, ListSearch, Truncated } from '@/components/ui';
 import { NewOrder, EditOrder, CancelOrder, RestoreOrder, type OrderRow } from './order-forms';
 import ReceiveForm from '../receive-form';
+import { RowMenu } from '@/components/row-menu';
 
 export const dynamic = 'force-dynamic';
 
@@ -241,17 +242,19 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                         * 열고 거기서 이 발주를 다시 찾아야 했다.
                         */}
                       {/*
-                        * 단추는 낱말 안에서 꺾지 않고(«입고 / 등록» 꼴 · 사용자 12-21 «표기 상태 왜이래?») 오른쪽 끝에 한 줄에 하나씩
-                        * 세운다. 옆으로 두면 표가 칸(1240px)을 넘어 이 열이 가로 스크롤 안에 숨었다.
+                        * 단추는 낱말 안에서 꺾지 않는다(«입고 / 등록» 꼴 · 사용자 12-21 «표기 상태 왜이래?»). 늘 쓰는 «입고 등록» 만
+                        * 세우고 고치기 · 취소는 «관리» 안에 묶는다 (디자인 감사 9 · 2026-12-23) - 셋을 위아래로 세우니 줄이 130px 이었다.
                         */}
                       <td className="td text-right [&_button]:!whitespace-nowrap">
                         {o.status === 'ORDERED' && !viewer && (
-                          <span className="inline-flex flex-col items-end gap-0.5">
+                          <span className="dhr-row-acts">
                             <ReceiveForm items={d.receiveItems} suppliers={d.suppliers}
                                          orders={d.receiveOrders} today={d.today ?? ''}
                                          presetPo={o.id} label="입고 등록" />
-                            <EditOrder o={o} />
-                            <CancelOrder id={o.id} poNo={o.po_no} />
+                            <RowMenu label="관리">
+                              <EditOrder o={o} />
+                              <CancelOrder id={o.id} poNo={o.po_no} />
+                            </RowMenu>
                           </span>
                         )}
                         {/* 다 받은 발주도 단가 · 발주서 금액은 고친다 - 이은 로트 단가가 따라간다 (사용자 2026-12-18) */}
