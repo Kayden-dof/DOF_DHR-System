@@ -6,6 +6,8 @@
 
 import { readFileSync } from 'node:fs';
 import { expiryState, equipmentPlace, groupByPlace } from '../../lib/equipment-check.ts';
+import { masterData as master } from '../fixtures.mjs';
+import { equipmentSpots, spreadBadges } from '../../lib/floor-plan.ts';
 
 const src = (f) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
 const row = (code, room, note = null, to = null, room_code = null) => ({
@@ -51,6 +53,62 @@ export default [
     const g = groupByPlace(rows);
     t.eq(g.map((x) => `${x.place}:${x.rows.map((e) => e.code).join('+')}`).join(' | '),
       '자재실:M-1+M-10 | 자재실(→ 복도):M-2 | 포장실:M-3 | null:M-9', '차례');
+  },
+},
+
+{
+  id: 'EC-04', expect: '통과',
+  name: '배치도 자리 - 저장된 자리 그대로, 방만 정한 설비는 그 방 안, 방도 자리도 없으면 빠진다. 화면과 종이가 같은 함수 (사용자 2026-12-23)',
+  async run(t) {
+    const rooms = [{ id: 'r', rects: [{ x: 1000, y: 0, w: 3000, h: 3000 }] }];
+    const m = equipmentSpots(rooms, [
+      { id: 'a', room_id: 'r', x: 1500, y: 700 }, { id: 'b', room_id: 'r', x: null, y: null },
+      { id: 'c', room_id: null, x: null, y: null }, { id: 'd', room_id: null, x: 9000, y: 100 }]);
+    t.eq(JSON.stringify(m.get('a')), '{"x":1500,"y":700,"auto":false}', '저장된 자리');
+    const b = m.get('b');
+    t.ok(b.auto && b.x > 1000 && b.x < 4000 && b.y > 0 && b.y < 3000, '방 안');
+    t.eq([m.has('c'), m.has('d')].join(','), 'false,true', '자리 없음은 빠지고 방 밖 자리는 남는다');
+    for (const f of ['app/(admin)/equipment/plan/floor-plan.tsx', 'app/print/equipment-check/rows.ts']) {
+      t.ok(src(f).includes('equipmentSpots('), f);
+    }
+    for (const f of ['app/print/equipment-check/page.tsx', 'app/print/equipment-list/page.tsx']) {
+      t.ok(src(f).includes('planMarks(d.rooms, d.rows,') && src(f).includes('<PlanSheet'), `${f} 배치도 장`);
+    }
+  },
+},
+
+{
+  id: 'EC-05', expect: '통과',
+  name: '번호표 벌리기 - 같은 자리에 몰린 설비도 번호가 겹치지 않고 방 이름을 가리지 않으며 종이 안에 남는다',
+  async run(t) {
+    const pts = [...Array(8)].map((_, i) => ({ x: 50 + (i % 2), y: 40 }));
+    const name = { x: 40, y: 30, w: 20, h: 4 };
+    const out = spreadBadges(pts, 2.9, { w: 265, h: 90 }, [name]);
+    let near = Infinity;
+    out.forEach((a, i) => out.slice(i + 1).forEach((c) => { near = Math.min(near, Math.hypot(a.x - c.x, a.y - c.y)); }));
+    t.ok(near >= 5.8, `가장 가까운 두 번호 ${near.toFixed(2)} mm`);
+    t.ok(out.every((p) => p.x >= 2.9 && p.x <= 262.1 && p.y >= 2.9 && p.y <= 87.1), '종이 안');
+    t.ok(out.every((p) => p.y <= 27.2 || p.y >= 36.8 || p.x <= 37.2 || p.x >= 62.8), '방 이름을 비킨다');
+    t.eq(JSON.stringify(spreadBadges(pts, 2.9, { w: 265, h: 90 }, [name])), JSON.stringify(out), '늘 같은 결과');
+  },
+},
+
+{
+  id: 'EC-06', expect: '통과',
+  name: '장비 정리표 - 전체 탭에서 열고, 대상과 대상 아님을 갈라 빠지는 설비가 없다. 조회문이 돌고 최신 밸리데이션을 쓴다 (사용자 2026-12-23 «전체 탭에는 장비 정리표»)',
+  async run(t) {
+    const page = src('app/print/equipment-list/page.tsx');
+    t.ok(src('app/(admin)/equipment/page.tsx').includes('href="/print/equipment-list"'), '전체 탭 단추');
+    t.ok(page.includes("check_cycle !== 'NONE'") && page.includes("check_cycle === 'NONE'"), '두 갈래로 모두 담는다');
+    const sql = src('app/print/equipment-check/rows.ts').match(/`([\s\S]+?)`/)[1];
+    const m = await master(t);
+    const id = await t.val(`insert into equipment (code, name, check_items) values ('EC-06', '시험 저울', '무게') returning id`);
+    for (const [on, until] of [['2025-01-01', '2025-12-31'], ['2026-01-01', '2026-12-31']]) {
+      await t.rows(`insert into equipment_validation (equipment_id, performed_on, valid_until, report_no, registered_by, kind)
+                    values ($1,$2,$3,'R',$4,'VALIDATION')`, [id, on, until, m.admin]);
+    }
+    const mine = (await t.rows(sql)).filter((e) => e.code === 'EC-06');
+    t.eq(mine.map((e) => `${e.performed_on}~${e.valid_until}`).join(), '2026-01-01~2026-12-31', '한 줄 · 최신');
   },
 },
 

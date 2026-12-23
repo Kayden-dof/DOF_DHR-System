@@ -244,7 +244,10 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Se
       {d.equipment.length > 0 && (
         <FilterBar
           /* 들고 다니며 검교정 일자를 적어 오는 종이 (사용자 2026-12-22). 손볼 설비를 거른 화면에서만 낸다 */
-          extra={(f === 'soon' || f === 'gone' || f === 'due') && shown.length > 0 ? (
+          extra={!f ? (
+            /* 전체 장비의 검교정 항목 · 주기 · 날짜를 한두 장으로 (사용자 2026-12-23) */
+            <Link href="/print/equipment-list" className="btn-ghost">장비 정리표 인쇄</Link>
+          ) : (f === 'soon' || f === 'gone' || f === 'due') && shown.length > 0 ? (
             <Link href={`/print/equipment-check?f=${f}`} className="btn-ghost">점검표 인쇄</Link>
           ) : null}
           items={[

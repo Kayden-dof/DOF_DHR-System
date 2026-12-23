@@ -95,3 +95,68 @@ export function autoSpots(rect: Rect, n: number): { x: number; y: number }[] {
     };
   });
 }
+
+/**
+ * 설비마다 그릴 자리. 저장된 자리가 먼저고, 방만 정한 설비는 그 방 안에 줄 세운다(auto).
+ * 배치도 화면과 점검표 인쇄가 같은 셈을 써야 종이의 자리가 화면과 어긋나지 않는다.
+ */
+export function equipmentSpots(
+  rooms: { id: string; rects: Rect[] }[],
+  equipment: { id: string; room_id: string | null; x: number | null; y: number | null }[],
+): Map<string, { x: number; y: number; auto: boolean }> {
+  const rectsOf = new Map(rooms.map((r) => [r.id, r.rects]));
+  const m = new Map<string, { x: number; y: number; auto: boolean }>();
+  const pending = new Map<string, string[]>();
+  for (const e of equipment) {
+    if (e.x !== null && e.y !== null) m.set(e.id, { x: e.x, y: e.y, auto: false });
+    else if (e.room_id && rectsOf.get(e.room_id)?.length) {
+      pending.set(e.room_id, [...(pending.get(e.room_id) ?? []), e.id]);
+    }
+  }
+  for (const [rid, ids] of pending) {
+    autoSpots(mainRect(rectsOf.get(rid)!)!, ids.length)
+      .forEach((p, i) => m.set(ids[i], { ...p, auto: true }));
+  }
+  return m;
+}
+
+/**
+ * 번호표가 서로, 또 방 이름을 가리지 않게 벌린다 (종이 mm). 가까이 붙은 설비는 번호가 겹치면
+ * 읽을 수 없다. 옮긴 번호표는 그리는 쪽이 제자리와 선으로 잇는다. 같은 입력이면 늘 같은 결과다.
+ */
+export function spreadBadges(
+  points: { x: number; y: number }[], r: number, area: { w: number; h: number }, avoid: Rect[] = [],
+): { x: number; y: number }[] {
+  const out = points.map((p) => ({ ...p }));
+  const gap = r * 2 + 0.6;
+  for (let step = 0; step < 400; step++) {
+    let hit = false;
+    for (let i = 0; i < out.length; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        let dx = out[j].x - out[i].x, dy = out[j].y - out[i].y;
+        let d = Math.hypot(dx, dy);
+        if (d >= gap - 0.01) continue;
+        hit = true;
+        /* 꼭 겹친 점은 차례에 따라 다른 쪽으로 민다 */
+        if (d < 0.01) { dx = Math.cos(i * 2.4 + j); dy = Math.sin(i * 2.4 + j); d = 1; }
+        const push = (gap - Math.min(d, Math.hypot(out[j].x - out[i].x, out[j].y - out[i].y))) / 2;
+        out[i].x -= (dx / d) * push; out[i].y -= (dy / d) * push;
+        out[j].x += (dx / d) * push; out[j].y += (dy / d) * push;
+      }
+    }
+    for (const p of out) {
+      for (const a of avoid) {
+        const top = a.y - r - p.y, bottom = a.y + a.h + r - p.y;
+        const left = a.x - r - p.x, right = a.x + a.w + r - p.x;
+        if (top >= -0.01 || bottom <= 0.01 || left >= -0.01 || right <= 0.01) continue;
+        hit = true;
+        const m = [top, bottom, left, right].reduce((x, y) => (Math.abs(y) < Math.abs(x) ? y : x));
+        if (m === top || m === bottom) p.y += m; else p.x += m;
+      }
+      p.x = Math.min(Math.max(p.x, r), area.w - r);
+      p.y = Math.min(Math.max(p.y, r), area.h - r);
+    }
+    if (!hit) break;
+  }
+  return out;
+}

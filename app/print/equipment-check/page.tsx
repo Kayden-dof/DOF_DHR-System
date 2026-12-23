@@ -4,7 +4,9 @@ import { withUser } from '@/lib/db';
 import { getBrand } from '@/lib/brand';
 import { fmtDate } from '@/lib/fmt';
 import { chunkRows } from '@/lib/print-pages';
-import { expiryState, groupByPlace, type CheckSheetRow, type PlaceGroup } from '@/lib/equipment-check';
+import { expiryState, groupByPlace, type PlaceGroup } from '@/lib/equipment-check';
+import { loadCheckRows, loadPlanRooms, planMarks } from './rows';
+import PlanSheet from './plan-sheet';
 import PrintBar from '../docs-check/print-bar';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +18,9 @@ export const metadata = { title: '설비 검교정 점검표' };
 
    설비 화면에서 거른 그대로(만료 임박 · 경과 · 둘 다)를 장소별로 묶어 찍는다. 검교정 일자와
    비고는 빈칸이다 - 현장에서 손으로 적고, 돌아와 설비 화면에서 등록한다.
+
+   마지막 장은 배치도다 (사용자 2026-12-23 «점검표에 장비 배치도가 없다»). 목록의 번호를 그 자리에
+   찍는다. 양면으로 뽑으면 종이 한 장이다.
 
    기록이 아니다. 인쇄 대장에 남지 않고 아무것도 잠그지 않는다 (print-bar 와 같은 갈래).
 --------------------------------------------------------------------------- */
@@ -81,22 +86,8 @@ export default async function EquipmentCheckSheet({ searchParams }: {
   const { expiryWarnDays: warnDays } = await getBrand();
 
   const d = await withUser(user, async (db) => ({
-    /* 만료는 설비 화면 머리줄과 같이 공정 밸리데이션 가운데 가장 늦은 것이다 */
-    rows: await db.rows<CheckSheetRow>(
-      `select e.id, e.code, e.name, e.note, e.check_cycle, e.check_items,
-              r.code as room_code, r.name as room_name, tr.name as to_room_name,
-              v.valid_until::text as valid_until,
-              (v.valid_until - (timezone('Asia/Seoul', now()))::date) as days_left
-         from equipment e
-         left join room r on r.id = e.room_id and r.is_active
-         left join room tr on tr.id = e.to_room_id and tr.is_active
-         left join lateral (
-           select valid_until from equipment_validation
-            where equipment_id = e.id and kind = 'VALIDATION'
-            order by valid_until desc, performed_on desc limit 1
-         ) v on true
-        where e.is_active
-        order by e.code`),
+    rows: await loadCheckRows(db),
+    rooms: await loadPlanRooms(db),
     now: await db.val<string>(`select to_char(timezone('Asia/Seoul', now()), 'YYYY-MM-DD HH24:MI')`),
   }));
 
@@ -106,6 +97,9 @@ export default async function EquipmentCheckSheet({ searchParams }: {
   });
   const ordered = groupByPlace(picked).flatMap((g) => g.rows);
   const pages = chunkRows(ordered, ROWS, ROWS);
+  const marks = planMarks(d.rooms, d.rows, ordered);
+  const withPlan = marks.some((m) => m.spot);
+  const total = pages.length + (withPlan ? 1 : 0);
   const back = `/equipment?f=${f}`;
 
   return (
@@ -120,7 +114,7 @@ export default async function EquipmentCheckSheet({ searchParams }: {
                 {SCOPE[f](warnDays)} · {picked.length}대 · 출력 {d.now} · {user.full_name}
               </p>
             </div>
-            {pages.length > 1 && <span className="tnum text-[11px]">{k + 1} / {pages.length}</span>}
+            {total > 1 && <span className="tnum text-[11px]">{k + 1} / {total}</span>}
           </header>
           {rows.length === 0
             ? <p>해당 설비가 없습니다.</p>
@@ -130,6 +124,7 @@ export default async function EquipmentCheckSheet({ searchParams }: {
           </p>
         </div>
       ))}
+      {withPlan && <PlanSheet rooms={d.rooms} marks={marks} page={`${total} / ${total}`} listName="점검표" />}
     </>
   );
 }

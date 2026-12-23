@@ -50,22 +50,22 @@ export function equipmentPlace(
   return place && !place.startsWith('관리 ') ? place : null;
 }
 
-/** 점검표 한 줄 (/print/equipment-check) */
+/** 점검표 · 정리표 한 줄 (/print/equipment-check · /print/equipment-list) */
 export interface CheckSheetRow {
   id: string; code: string; name: string; note: string | null;
   check_cycle: string; check_items: string | null;
   room_code: string | null; room_name: string | null; to_room_name: string | null;
-  valid_until: string | null; days_left: number | null;
+  performed_on: string | null; valid_until: string | null; days_left: number | null;
 }
-export interface PlaceGroup { place: string | null; rows: CheckSheetRow[] }
+export interface PlaceGroup<T extends CheckSheetRow = CheckSheetRow> { place: string | null; rows: T[] }
 
 /**
  * 장소별로 묶는다. 한 방을 다 돌고 다음 방으로 가도록 방 번호 차례로 놓고, 패스박스처럼
  * 건너편 방이 붙은 곳은 그 방 바로 뒤에 온다. 장소를 모르는 설비는 맨 끝이다.
  */
-export function groupByPlace(rows: CheckSheetRow[]): PlaceGroup[] {
+export function groupByPlace<T extends CheckSheetRow>(rows: T[]): PlaceGroup<T>[] {
   const codeOf = new Map(rows.filter((e) => e.room_name && e.room_code).map((e) => [e.room_name!, e.room_code!]));
-  const by = new Map<string | null, CheckSheetRow[]>();
+  const by = new Map<string | null, T[]>();
   for (const e of rows) {
     const place = equipmentPlace(e);
     by.set(place, [...(by.get(place) ?? []), e]);

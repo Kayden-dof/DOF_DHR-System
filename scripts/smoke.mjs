@@ -146,6 +146,7 @@ const ADMIN = [
   ids.mat && `/print/label/${ids.mat}`,
   ids.eq && `/print/equipment-log/${ids.eq}`,
   '/print/equipment-check',
+  '/print/equipment-list',
   ids.lot && ids.wo && `/print/release-request/${ids.wo}?sel=${ids.lot}:1`,
   ids.lot && `/trace/product/${ids.lot}`,
   ids.wo && `/trace/batch/${ids.wo}`,

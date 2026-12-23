@@ -9,7 +9,7 @@ import { isNoExpiry } from '@/lib/equipment-check';
 import { Msg, Tag } from '@/components/ui';
 import { InfoTip, InfoLine } from '@/components/info-tip';
 import {
-  CLEAN_CLASSES, MIN_RECT_MM, autoSpots, bounds, inRects, mainRect, rectsText, snap,
+  CLEAN_CLASSES, MIN_RECT_MM, bounds, equipmentSpots, inRects, mainRect, rectsText, snap,
   type Rect,
 } from '@/lib/floor-plan';
 import {
@@ -79,23 +79,10 @@ export function FloorPlan({ rooms, equipment, writable }: {
   const roomById = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms]);
 
   /* 설비마다 그릴 자리. 저장된 자리 · 방만 정한 것(자리 미정) · 아직 안 놓은 것 */
-  const spots = useMemo(() => {
-    const m = new Map<string, { x: number; y: number; auto: boolean }>();
-    const pending = new Map<string, PlanEquip[]>();
-    for (const e of equipment) {
-      const o = moved[e.id];
-      if (o) { m.set(e.id, { x: o.x, y: o.y, auto: false }); continue; }
-      if (e.x !== null && e.y !== null) { m.set(e.id, { x: e.x, y: e.y, auto: false }); continue; }
-      if (e.room_id && roomById.get(e.room_id)?.rects.length) {
-        pending.set(e.room_id, [...(pending.get(e.room_id) ?? []), e]);
-      }
-    }
-    for (const [rid, list] of pending) {
-      const rect = mainRect(roomById.get(rid)!.rects)!;
-      autoSpots(rect, list.length).forEach((p, i) => m.set(list[i].id, { ...p, auto: true }));
-    }
-    return m;
-  }, [equipment, moved, roomById]);
+  const spots = useMemo(() => equipmentSpots(rooms, equipment.map((e) => {
+    const o = moved[e.id];
+    return o ? { ...e, x: o.x, y: o.y } : e;
+  })), [rooms, equipment, moved]);
 
   const box = useMemo(() => {
     const b = bounds(rooms.flatMap((r) => r.rects), [...spots.values()]);

@@ -2225,7 +2225,8 @@ input, textarea, [contenteditable] { caret-color: var(--color-brand); }
   .qd-table-scroll { overflow: visible; -webkit-mask-image: none; mask-image: none; }
   /* 따라오는 거르개 띠를 종이에서 제자리로 돌리고 찾기 폼을 걷는 규칙은 목록 정본(dof-design.list.css 의
      @media print)이 가진다. 여기 한 줄 따로 적어 두었던 것은 2026-09-25 에 걷었다(사본을 두 곳에 두지 않는다) */
-  .no-print, .watermark, .back-fab { display: none !important; }
+  /* 상단 진행선은 화면이 막 바뀐 때 뽑으면 종이 머리에 보라 줄로 찍혔다 (2026-12-23) */
+  .no-print, .watermark, .back-fab, .top-progress { display: none !important; }
 
   .sheet {
     width: auto;
